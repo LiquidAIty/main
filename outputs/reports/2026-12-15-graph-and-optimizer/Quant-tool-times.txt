@@ -1,0 +1,23 @@
+2026-12-15 19:34:16 main message_agent completed 6.51 s
+2026-12-15 19:34:29 main conversation_loop: Turn ended
+2026-12-15 19:34:33 main response ready:
+2026-12-15 19:34:36 main Sending response
+2026-12-15 19:35:42 main conversation_loop: Turn ended
+2026-12-15 19:35:45 main response ready:
+2026-12-15 19:35:46 main Sending response
+2026-12-15 19:46:00 main message_agent completed 4.84 s
+2026-12-15 19:46:21 main conversation_loop: Turn ended
+2026-12-15 19:46:28 main response ready:
+2026-12-15 19:46:38 main Sending response
+2026-12-15 19:34:27 quant-analyst mcp__liquidaity__trading_get_backtest completed 5.06 s
+2026-12-15 19:34:28 quant-analyst mcp__liquidaity__trading_get_backtest completed 0.38 s
+2026-12-15 19:34:33 quant-analyst mcp__liquidaity__trading_get_backtest completed 1.08 s
+2026-12-15 19:34:50 quant-analyst conversation_loop: Turn ended
+2026-12-15 19:34:56 quant-analyst response ready:
+2026-12-15 19:35:02 quant-analyst Sending response
+2026-12-15 19:46:11 quant-analyst mcp__liquidaity__trading_get_backtest completed 0.22 s
+2026-12-15 19:46:12 quant-analyst mcp__liquidaity__trading_get_backtest completed 0.19 s
+2026-12-15 19:46:12 quant-analyst mcp__liquidaity__trading_get_backtest completed 0.18 s
+2026-12-15 19:46:28 quant-analyst conversation_loop: Turn ended
+2026-12-15 19:46:35 quant-analyst response ready:
+2026-12-15 19:46:40 quant-analyst Sending response

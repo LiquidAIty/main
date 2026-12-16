@@ -1,13 +1,73 @@
 // Entity: Trading
-// Relationship: Executes daily long signals and optional entry permissions on one PineWASM dataset and returns position, timing and fill evidence.
+// Relationship: Executes daily signal batches and fill-dependent session orders in PineWASM and returns measured fill, account and timing results.
 import {readFileSync} from 'node:fs';
+import {createInterface} from 'node:readline';
 import {initSync,compile,PreparedProgram,PreparedDataset} from '@aiedge/pinewasm';
 
+const setup=performance.now();
+initSync({module:readFileSync(new URL(import.meta.resolve('@aiedge/pinewasm/pinewasm_bg.wasm')))});
+if(process.argv[2]==='--orders') await orders();
+else daily();
+
+// Each call is one actual order against one recorded candle. The strategy
+// receives the answer before deciding whether to submit another order on it.
+// Keep the original stop-first ordering even on a bar that crosses both levels.
+async function orders(){
+  const before=performance.now();
+  const compiled=compile(`//@version=6
+indicator("Session orders")
+cash = input.float(0.0)
+held = input.float(0.0)
+requested = input.float(0.0)
+level = input.float(0.0)
+kind = input.float(0.0)
+fee = input.float(0.0)
+vsOpen = input.float(0.0)
+vsLow = input.float(0.0)
+vsHigh = input.float(0.0)
+buy = requested > 0
+stop = kind == 1
+atOpen = kind == 0 or (stop == buy ? vsOpen <= 0 : vsOpen >= 0)
+eligible = atOpen or (vsLow >= 0 and vsHigh <= 0)
+price = atOpen ? open : level
+shares = eligible ? (buy ? math.min(requested, math.floor(cash / (price * (1 + fee)))) : requested) : 0.0
+cost = math.abs(shares) * price * fee
+plot(price)
+plot(shares)
+plot(cost)
+plot(cash - shares * price - cost)
+plot(held + shares)
+`);
+  if(!compiled.success||!compiled.program)throw Error(JSON.stringify(compiled.diagnostics));
+  const program=new PreparedProgram(compiled.program);
+  const compileMs=performance.now()-before;
+  const lines=createInterface({input:process.stdin,crlfDelay:Infinity});
+  try {
+    process.stdout.write(JSON.stringify({compileMs,setupMs:before-setup})+'\n');
+    for await(const line of lines){
+      const {bar,order}=JSON.parse(line);
+      if(bar.length!==6||order.length!==6||!bar.every(Number.isFinite)||!order.every(Number.isFinite))
+        throw Error('Invalid session order input');
+      // Pine comparisons round near-equal values. Preserve the source strategy's
+      // strict ordering without rounding the requested limit or the candle.
+      const comparisons=[bar[0],bar[2],bar[1]].map(value=>Math.sign(order[3]-value));
+      const inputs=new Map([...order,...comparisons].map((v,i)=>[i,{Float:v}]));
+      const data=new PreparedDataset(new Float64Array(bar),{open:[],high:[],low:[],close:[],volume:[],time:[],mintick:0.000001});
+      try{
+        const r=program.runDataset(data,{inputs},true);
+        const lane=r.plots.map(p=>p.values[0]);
+        if(r.runtimeErrors.length||r.barsExecuted!==1||lane.length!==5||!lane.every(Number.isFinite))
+          throw Error('Invalid session order result');
+        process.stdout.write(JSON.stringify(lane)+'\n');
+      }finally{data.free();}
+    }
+  }finally{program.free();lines.close();}
+}
+
+function daily(){
 const {rows,programs,capital,feeBps}=JSON.parse(readFileSync(0,'utf8'));
 if(!rows.length||rows.length>10000||!programs.length||programs.length>128||
    !Number.isFinite(capital)||capital<=0||!Number.isFinite(feeBps)||feeBps<0)throw Error('Invalid study size or costs');
-const setup=performance.now();
-initSync({module:readFileSync(new URL(import.meta.resolve('@aiedge/pinewasm/pinewasm_bg.wasm')))});
 const columns=new Float64Array(['open','high','low','close','volume','timestamp'].flatMap(
   k=>rows.map(row=>k==='timestamp'?Date.parse(row[k]):row[k])));
 if(!columns.every(Number.isFinite))throw Error('Incomplete candle');
@@ -115,3 +175,4 @@ function run(p){
   throw Error('Daily broker failed to settle '+p.id);
 }
 try{process.stdout.write(JSON.stringify(programs.map(run)));}finally{program.free();data.free();}
+}

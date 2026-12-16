@@ -26,6 +26,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.python_models.postgres import connect_postgres
 from app.python_models.quant_backtests import ANNUAL_STUDY, _attached_study, _read_report
 from app.python_models.quant_optimization import METRICS, equity_curve, frontier, receipt_metrics
+from app.python_models.quant_pine import SESSION_ENGINE
 from app.python_models.daily_strategy_rules import DISABLED_DEFAULT_DAILY_BOTS
 from app.python_models.indicator_bot_rules import DAILY_RULES, registered_daily_config
 from app.python_models.quant_study_policy import EXIT_COUNT_RULES, CountStudyPolicy, PROFIT_GATE, constraint_failures, opportunity_impact, original_policy, study_comparisons
@@ -692,8 +693,13 @@ def screen_plan(d,scope):
                     marketBarsBeforeStart=days.index(d.first),newForecasts=0))
 
 
-SESSION_ENGINE = 'LumiBot historical fills'
 SESSION_ORBS = ('bateman','saarva','ascendro','brusco','pderer','orb_reference','orb_reference_memory')
+SESSION_PERIOD=('2025-12-15','2026-12-11')
+SESSION_ROOT=DATA.parent/'annual-research-queue'/f'recent-{SESSION_PERIOD[0]}_to_{SESSION_PERIOD[1]}'
+
+
+def session_coverage():
+    return {row['ticker']:row for row in _read_report(SESSION_ROOT,'session-coverage.json') or []}
 
 
 def session_roster():
@@ -702,14 +708,15 @@ def session_roster():
 
 
 def session_plan(d):
+    from app.python_models.quant_pine import BRIDGE, PACKAGE as pine
     from app.python_models.native_intraday_rules import SCALP_RESEARCH_BOTS
     from importlib.metadata import version as package_version
     queue=DATA.parent/'annual-research-queue'
-    market=queue/'recent-2025-12-15_to_2026-12-11'/'market'
-    available={r['ticker']:r for r in _read_report(market.parent,'session-coverage.json') or []}
+    market=SESSION_ROOT/'market'
+    available=session_coverage()
     roster=session_roster()
     bots=[d.bot,*d.screenBots]
-    if (d.ticker not in available or d.first!='2025-12-15' or d.last!='2026-12-11' or d.timeframe!='5Min'
+    if (d.ticker not in available or (d.first,d.last)!=SESSION_PERIOD or d.timeframe!='5Min'
             or d.periodMode!='bot_only' or d.evolution or d.countWindow or d.volatilityArms or d.alternatives
             or d.exitCountStudy or d.parentStudyId or d.replayFrom or d.calibrationThrough or d.limits
             or len(bots)!=len(set(bots)) or d.budget!=len(bots) or not set(bots)<=set(roster)):
@@ -717,6 +724,7 @@ def session_plan(d):
     coverage=available[d.ticker]
     source=DATA.parent/'CountTrader-ORB-20261210'/'orb-source-comparison'
     files=[market/d.ticker/f for f in ('sessions-5min-sip.json.gz','market.json')]
+    files.extend([BRIDGE,BRIDGE.with_suffix('.py'),pine/'package.json',pine/'pinewasm_bg.wasm',pine/'pinewasm.js'])
     files.extend([source/'annual_public_orbs.py',DATA/'liquidity-aware-count'/'orb_reference.py',
                   queue/'session_controls.py',queue/'session_inputs.py',PACKAGE/'native_intraday_rules.py',
                   PACKAGE/'trading_chart_context.py',PACKAGE/'count_harvest.py',PACKAGE/'quant_study_runner.py'])
@@ -1112,12 +1120,50 @@ def launch(study_id):
                      stderr=subprocess.DEVNULL,creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
 
 
-def read_study_summary(project, deck, card_id, study_id):
+def read_study_summary(project, deck, card_id, study_id, *, solution=None, offset=0, limit=5):
     try:
         identity = UUID(study_id)
     except ValueError:
         raise TradingBoundaryError('Invalid Quant study ID.') from None
     with connect_postgres() as db, db.cursor(row_factory=dict_row) as cur:
+        if solution:
+            caller=_require_forecast_card(cur,project,deck,card_id,grant='trading.get_backtest')
+            if caller['runtime_profile']!='quant-analyst' or offset<0 or not 1<=limit<=40:
+                raise TradingBoundaryError('Choose an exact saved Quant backtest and a valid fill page.')
+            cur.execute(f"""SELECT data_provenance->'definition' AS definition,data_provenance->>'campaignId' AS campaign,
+                data_provenance->>'executionEngine' AS engine,data_provenance->'candidates' AS candidates,
+                data_provenance->'strategy' AS strategy,data_provenance->'coverage' AS coverage,
+                data_provenance->>'marketFeed' AS feed,finished_at,
+                data_provenance #>> '{{search,generations,-1,train_end}}' AS trained_through,
+                (data_provenance->'search'->'frozen') ? (e->'genome'->>'id') AS frozen,
+                e - ARRAY['decisions','equity','orders','months','positions','training'] AS event
+                FROM ag_catalog.trading_lifecycle_runs CROSS JOIN LATERAL jsonb_array_elements(lifecycle_events) e
+                WHERE {SCOPED} AND lifecycle_run_id=%s AND e->>'id'=%s LIMIT 1""",
+                (project,deck,card_id,identity,solution))
+            row=cur.fetchone()
+            if not row:
+                raise TradingBoundaryError('No such result in the requested study for this Quant Card.')
+            event=row['event']
+            definition=row['definition']
+            config=next((c for c in row['candidates'] or [] if c['id']==solution),{})
+            genome=event.get('genome') or {}
+            metrics={k:v for k,v in (event.get('metrics') or {}).items() if isinstance(v,(int,float))}
+            fills=event.get('fills') or []
+            return dict(studyId=study_id,campaignId=row['campaign'],solution=solution,status=event['status'],
+                reason=event.get('reason'),ticker=definition['ticker'],timeframe=definition.get('timeframe'),
+                period=[definition['first'],definition['last']],phase=event.get('phase'),coverage=row['coverage'],
+                evaluationClock=event.get('clock'),marketFeed=row.get('feed'),
+                publishedAt=row['finished_at'].isoformat() if row.get('finished_at') else None,
+                holdout=dict(validationStart=(definition.get('evolution') or {}).get('validationStart'),
+                             trainedThrough=row.get('trained_through'),frozenMember=row.get('frozen'))
+                        if event.get('phase')=='validation' else None,
+                costAssumptions={key:(row.get('strategy') or {}).get(key) for key in ('feeBps','slippagePerShare')},
+                engine=row['engine'],executionPath=event.get('executionPath'),metrics=metrics,
+                strategy=genome.get('strategy') or config.get('strategy') or row['strategy'],
+                policy=event.get('effective',config.get('effective')),parameters=genome.get('genes'),
+                realizedPnl=event.get('realized'),unrealizedPnl=event.get('unrealized'),
+                fillCount=len(fills),fills=fills[offset:offset+limit],
+                nextOffset=offset+limit if offset+limit<len(fills) else None)
         _require_forecast_card(cur, project, deck, card_id, write=False)
         cur.execute(f"""SELECT data_provenance,lifecycle_events,status,error_code,created_at,finished_at
             FROM ag_catalog.trading_lifecycle_runs WHERE {SCOPED} AND lifecycle_run_id=%s""",
@@ -1336,10 +1382,19 @@ def study_action(req, *, source_turn=None, remaining_originals=None, overview=Fa
             bundle=completed_archive()
             if bundle:
                 studies=[*archive_examples(bundle),*studies]
+            coverage=session_coverage()
+            recent={}
+            for symbol in coverage:
+                snapshot=_read_report(SESSION_ROOT,f'market/{symbol}/market.json')
+                if snapshot:
+                    recent[symbol]=[b['session'] for b in snapshot['rows']
+                                    if SESSION_PERIOD[0]<=b['session']<=SESSION_PERIOD[1]]
             return dict(studies=studies,annualName=manifest['title'],domains=DIMENSIONS,defaults=DEFAULTS,parameterStatus=PARAMETER_STATUS,
                         defaultCampaignId=campaign,annualStudies=annual_studies,
                         templates=[b for b in daily_bot_roster(manifest) if b in TEMPLATES],
                         markets=manifest['symbols'],bots=daily_bot_roster(manifest),
+                        intraday=dict(bots=session_roster(),period=SESSION_PERIOD,coverage=coverage,engine=SESSION_ENGINE),
+                        recentSessions=recent,
                         disabledBots=sorted(DISABLED_DEFAULT_DAILY_BOTS),
                         sessions=manifest['scoredSessions'],metrics=METRICS|EXTRA,objectives=OBJECTIVES,
                         studiedDomains={**DIMENSIONS,**PROFIT16_DIMENSIONS} if bundle else None,
@@ -1481,12 +1536,14 @@ def study_action(req, *, source_turn=None, remaining_originals=None, overview=Fa
             elif survivors is not None:
                 preview['inheritedConfigurations']=len(survivors)
         elif p['methodology']=='session controls':
-            preview=dict(requested=p['submitted'],distinct=p['submitted'],method=p['methodology'])
+            preview=dict(requested=p['submitted'],distinct=p['submitted'],method=p['methodology'],
+                         reused=0,new=p['submitted'])
         else:
             reused=sum(bool(c.get('archiveReceipt')) or cached(cur,scope,c['id']) is not None for c in p['candidates'])
             preview=dict(requested=p['submitted'],distinct=len(p['candidates']),reused=reused,new=len(p['candidates'])-reused,
                          profitGate=p['profitGate'],baselineAdded=p.get('baselineAdded',False))
-        preview.update(coverage=p['coverage'], timing=replay_timing(p) if req.action=='plan' else None)
+        preview.update(coverage=p['coverage'],executionEngine=p.get('executionEngine'),
+                       timing=replay_timing(p) if req.action=='plan' else None)
         if req.action=='plan': return preview
         if p['methodology']=='evolution' and req.studyId:
             p['campaignId']=(source['plan'].get('campaignId') or parent) if source else str(req.studyId)

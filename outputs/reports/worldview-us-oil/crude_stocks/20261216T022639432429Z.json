@@ -1,0 +1,99 @@
+{
+  "source": "crude_stocks",
+  "sourceUrl": "https://ir.eia.gov/wpsr/psw00.json",
+  "provider": "EIA WPSR",
+  "stream": "physical_economic_observation",
+  "retrievedAt": "2026-12-16T02:26:39.432429+00:00",
+  "vintageDate": "2026-12-09",
+  "upstreamLastModified": "Wed, 09 Dec 2026 14:45:14 GMT",
+  "availableToStudyAt": "2026-12-16T02:26:39.432429+00:00",
+  "sourceCount": 314,
+  "records": [
+    {
+      "date": "2026-12-04",
+      "commercialExSPR": 424555.0,
+      "missing": false
+    },
+    {
+      "date": "2026-11-27",
+      "commercialExSPR": 422194.0,
+      "missing": false
+    },
+    {
+      "date": "2026-11-20",
+      "commercialExSPR": 418906.0,
+      "missing": false
+    },
+    {
+      "date": "2026-11-13",
+      "commercialExSPR": 417797.0,
+      "missing": false
+    },
+    {
+      "date": "2026-11-06",
+      "commercialExSPR": 414417.0,
+      "missing": false
+    },
+    {
+      "date": "2026-10-30",
+      "commercialExSPR": 409760.0,
+      "missing": false
+    },
+    {
+      "date": "2026-10-23",
+      "commercialExSPR": 410625.0,
+      "missing": false
+    },
+    {
+      "date": "2026-10-16",
+      "commercialExSPR": 412517.0,
+      "missing": false
+    },
+    {
+      "date": "2026-10-09",
+      "commercialExSPR": 415577.0,
+      "missing": false
+    },
+    {
+      "date": "2026-10-02",
+      "commercialExSPR": 424134.0,
+      "missing": false
+    },
+    {
+      "date": "2026-09-25",
+      "commercialExSPR": 427320.0,
+      "missing": false
+    },
+    {
+      "date": "2026-09-18",
+      "commercialExSPR": 426398.0,
+      "missing": false
+    },
+    {
+      "date": "2026-09-11",
+      "commercialExSPR": 423429.0,
+      "missing": false
+    },
+    {
+      "date": "2026-09-04",
+      "commercialExSPR": 424069.0,
+      "missing": false
+    },
+    {
+      "date": "2026-08-28",
+      "commercialExSPR": 424460.0,
+      "missing": false
+    },
+    {
+      "date": "2026-08-21",
+      "commercialExSPR": 428910.0,
+      "missing": false
+    }
+  ],
+  "through": "2026-12-16",
+  "missingDates": [],
+  "limitations": [
+    "Weekly national commercial crude stocks excluding SPR in thousand barrels, latest published vintage.",
+    "Through filters observation dates. This retrieval is a current vintage. Do not use it for decisions before availableToStudyAt."
+  ]
+}

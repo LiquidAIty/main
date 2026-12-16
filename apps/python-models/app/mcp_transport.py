@@ -22,9 +22,9 @@ from mcp.server.lowlevel.server import Server
 from mcp.server.stdio import stdio_server
 
 HTTP_MCP_HOST = '127.0.0.1'
-# Startup only opens the optional provider and reads its catalog. Individual
-# CBM tool calls have their own deadline in mcp_provider_operations.
-CBM_STARTUP_RPC_TIMEOUT_SECONDS = 5.0
+# Cold startup competes with the application services for the same disk.
+# Give discovery the provider's ordinary request budget before freezing the catalog.
+CBM_STARTUP_RPC_TIMEOUT_SECONDS = mcp_provider_operations.CBM_REQUEST_TIMEOUT_SECONDS
 
 
 def validated_http_mcp_port(value: str) -> int:

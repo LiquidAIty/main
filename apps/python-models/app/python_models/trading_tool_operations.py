@@ -54,12 +54,12 @@ async def trading_ticker_status_tool(symbol=None, includeStudy=False, *, project
 
 async def trading_advance_ticker_tool(symbol, action, *, projectId, deckId, _callerCardId, _sourceExecution,
                                       qualificationRunId=None, strategy=None, allocatedBudgetUsd=None,
-                                      exitPlan=None, optionSnapshot=None, assignmentId=None, maximumBlocks=None):
+                                      exitPlan=None, optionSnapshot=None, assignmentId=None, maximumBlocks=None, solutionId=None):
     from app.python_models.trading_ticker_lifecycle import advance_ticker
     return await _evidence_call(advance_ticker, dict(project=projectId, deck=deckId, card=_callerCardId,
         execution=_sourceExecution, symbol=symbol, action=action, qualification_run_id=qualificationRunId,
         strategy=strategy, allocated_budget_usd=allocatedBudgetUsd, exit_plan=exitPlan,
-        option_snapshot=optionSnapshot, assignment_id=assignmentId, maximum_blocks=maximumBlocks))
+        option_snapshot=optionSnapshot, assignment_id=assignmentId, maximum_blocks=maximumBlocks, solution_id=solutionId))
 
 
 async def trading_request_ticker_exit_tool(symbol, *, projectId, deckId, _callerCardId, _sourceExecution):
@@ -98,9 +98,13 @@ def _ticker_operations():
          'List submitted instruments, or supply one symbol to inspect its thesis, plan, assignments, holdings, reserved capital, options and execution evidence.',
          dict(symbol=symbol,includeStudy={'type':'boolean','default':False}), []),
         ('advance_ticker', 'Qualify or manage a ticker assignment', trading_advance_ticker_tool, operators, False,
-         'Quant qualifies a strategy and its budget. Trader executes an approved paper assignment and reconciles broker fills, protection and release. Use the saved ticker and assignment IDs.',
+         'For a one-share native Swing selection Quant uses qualify, strategy, qualificationRunId=published study UUID, '
+         'solutionId=exact profitable frozen validation, allocatedBudgetUsd and exitPlan {kind: native_exit}. '
+         'Trader alone confirms that exact budget with execute and assignmentId after reviewing capital. '
+         'The paper position waits for the native signal. Never use maximumBlocks for one share. Reconcile confirmed fills and exits.',
          dict(symbol=symbol, action={'type':'string','enum':['qualify','execute','reconcile','close']},
               qualificationRunId=identity, strategy={'type':'string','minLength':1,'maxLength':120},
+              solutionId={'type':'string','minLength':1,'maxLength':128,'description':'Frozen native validation receipt ID for one share.'},
               allocatedBudgetUsd={'type':'number','exclusiveMinimum':0},
               exitPlan={'type':'object'}, optionSnapshot={'oneOf':[{'type':'object'},{'type':'string','maxLength':6500}]},
               assignmentId=identity, maximumBlocks={'type':'integer','minimum':1,'description':'Explicit Quant block ceiling for this assignment.'}),
@@ -151,13 +155,19 @@ def _optimizer_page(view, objectives, offset, limit):
 
 
 async def quant_result(*, projectId, deckId, _callerCardId, mode='', offset=0, limit=5, **selection):
+    if mode=='receipt':
+        if set(selection)!={'studyId','solution'} or not selection['solution']:
+            raise ApplicationToolError('Provide the exact studyId and solution for a receipt.')
+        from app.python_models.quant_count_studies import read_study_summary
+        return await _evidence_call(read_study_summary,dict(project=projectId,deck=deckId,card_id=_callerCardId,
+            study_id=selection['studyId'],solution=selection['solution'],offset=offset,limit=limit))
     if mode in ('comparison','recent') or (not mode and not any(selection.get(k) for k in ('symbol','studyId','solution','backtestId'))):
         if any(k in selection for k in ('studyId','solution','backtestId')):
             raise ApplicationToolError('Use an exact ID separately from comparison and recent.')
         from app.python_models.quant_optimization import saved_comparison
         return await _evidence_call(saved_comparison, dict(project=projectId,deck=deckId,card=_callerCardId,
             mode=mode or 'comparison',offset=offset,limit=limit,**selection))
-    if any(k in selection for k in ('first','last','timeframe','bot')):
+    if any(k in selection for k in ('first','last','timeframe','bot','campaignId')):
         raise ApplicationToolError('Date, timeframe and bot filters require comparison or recent mode.')
     if not selection.get('studyId'):
         if offset:
@@ -894,7 +904,8 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
             description="Read only. For annual PineWASM coverage or best bots across all tickers use mode=comparison with no ID. "
                         "Returns unique completed pairs, best by ticker and paged ranking after costs including losses. "
                         "Default latest Swing period, timeframe=5Min for Day Trading. Filter by symbol, bot or inclusive first and last. "
-                        "Use mode=recent for submission and finish times, study and campaign IDs. "
+                        "Use mode=recent for submission and finish times, study and campaign IDs. Use campaignId to restrict comparison or recent to one campaign. "
+                        "Use mode=receipt with studyId and solution for the actual parameters, metrics and paged fills including losing or inactive results. "
                         "Use studyId for the profitable Pareto front, plus solution for an exact frontier receipt. "
                         "Use symbol alone for ticker evidence or backtestId alone for a retained simulation. No submission required.",
             parameters_schema={"type": "object", "properties": {
@@ -903,7 +914,8 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
                 "solution": {"type": "string", "minLength": 1, "description": "Exact configuration receipt ID within studyId."},
                 "symbol": symbol,
                 "limit": {"type":"integer","minimum":1,"maximum":40,"default":5},
-                "mode": {"type":"string","description":"comparison, recent, pareto with studyId, or a saved configuration key with symbol."},
+                 "mode": {"type":"string","description":"comparison, recent, pareto with studyId, receipt with studyId and solution, or a saved configuration key with symbol."},
+                 "campaignId":{"type":"string","minLength":1,"maxLength":100,"description":"Exact campaign from recent. Omit for the full Run All population."},
                 "timeframe": {"type":"string","enum":["1Day","5Min"]},
                 "first":{"type":"string","format":"date"},
                 "last":{"type":"string","format":"date"},

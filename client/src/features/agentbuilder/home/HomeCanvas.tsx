@@ -524,7 +524,10 @@ export default function HomeCanvas({ projectId, active=true, onDiscuss, bookRead
     if(!editing){
       const at=screenToWorld(event.clientX,event.clientY);
       const frame=layout.frames.find(f=>f.id===frameAtPoint(at,layout.frames));
-      if(frame&&frame.id!==readingId)focusItem(frame);
+      const cover = frame && coverFor(frame);
+      const target = !activeCover && covers.length > 1 && cover && covers.includes(cover)
+        ? publicationSlides(cover.id)[0] : frame;
+      if(target&&target.id!==readingId)focusItem(target);
       else if(!frame)select(null);
       return;
     }
@@ -634,7 +637,7 @@ export default function HomeCanvas({ projectId, active=true, onDiscuss, bookRead
   const cameraHome=()=>{select(null);cameraFitAll()};
   const cameraBack=()=>{stopReading();const prior=panHistory.current.pop();if(prior)cameraTo(prior,false);setHasBack(!!panHistory.current.length)};
   const travelSequence=(direction:number)=>{
-    const publication=returnView.current?.publication;
+    const publication=presenting?returnView.current?.publication:(!editing?selectedTour?.id:undefined);
     const steps=publication?publicationSlides(publication):slides;
     // The slide path is the saved frame order. Inside an explicitly selected object,
     // the same arrows follow that bracket's blue reading links.
@@ -651,14 +654,17 @@ export default function HomeCanvas({ projectId, active=true, onDiscuss, bookRead
     if(presenting&&nextIndex>=steps.length){endPresentation();return}
     focusItem(steps[Math.min(steps.length-1,Math.max(0,nextIndex))]);
   };
-  // A cover and its nested frames form one tour. The global Present action still plays all slides.
+  // The saved top-level frames are the reports. Nested frames remain their pages.
   const framesById=new Map(layout.frames.map(frame=>[frame.id,frame]));
   const coverFor=(frame:Frame)=>{
     let current:Frame|undefined=frame;
     while(current?.parentId)current=framesById.get(current.parentId);
     return current;
   };
-  const publicationSlides=(id:string)=>slides.filter(frame=>coverFor(frame)?.id===id);
+  const publicationSlides=(id:string)=>[
+    ...slides.filter(frame=>frame.id===id),
+    ...slides.filter(frame=>frame.id!==id&&coverFor(frame)?.id===id),
+  ];
   const activeCover=articleFrame&&coverFor(articleFrame);
   const covers=slides.filter(frame=>!frame.parentId);
   const selectedTour=activeCover&&publicationSlides(activeCover.id).length?activeCover:undefined;
@@ -966,6 +972,19 @@ export default function HomeCanvas({ projectId, active=true, onDiscuss, bookRead
     >
       <div style={{display:'grid',alignContent:'start',gap:14,minHeight:'100%'}}>
         {slideList&&<>
+          {!editing && covers.length > 1 && <label style={propertyLabelStyle}>Report
+            <select style={propertyInputStyle} value={selectedTour?.id ?? ''} onChange={event=>{
+              const id=event.target.value;
+              if (!id) { cameraHome(); return; }
+              const first=publicationSlides(id)[0];
+              if (first) focusItem(first);
+            }}>
+              <option value="">All reports</option>
+              {covers.map((cover,i)=><option key={cover.id} value={cover.id}>
+                {i+1} · {cover.name || 'Untitled report'}
+              </option>)}
+            </select>
+          </label>}
           {!editing&&articleFrame&&onDiscuss&&<button type="button" style={{...propertyButtonStyle,textAlign:'left'}}
             onClick={discussArticle}>Discuss “{articleFrame.name||'Untitled frame'}” with Main</button>}
           {!editing&&articleFrame&&layout.wires.filter(w=>w.color==='orange'&&w.source===articleFrame.id&&!coverLinks.includes(w))
@@ -976,6 +995,7 @@ export default function HomeCanvas({ projectId, active=true, onDiscuss, bookRead
           <button type="button" style={{...propertyButtonStyle,textAlign:'left',padding:'8px 10px'}}
             onClick={()=>{setInspectorOpen(false);requestAnimationFrame(()=>cameraHome())}}>Overview</button>
           {layout.frames.map((frame,i)=>{
+            if(!editing && selectedTour && covers.length>1 && coverFor(frame)?.id!==selectedTour.id)return null;
             const members=layout.objects.filter(o=>o.frameId===frame.id);
             const headline=members.filter(o=>o.type==='text').sort((a,b)=>b.fontSize-a.fontSize)[0];
             const image=members.find(o=>o.type==='image');

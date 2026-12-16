@@ -1,17 +1,22 @@
 /**
  * Entity: Trading
- * Relationship: Displays ticker mandates, broker-observed stock and cash, option obligations, and one-trade assignments in Portfolio.
+ * Relationship: Displays ticker mandates, assigned lots, observed orders, position value changes, allocation and closed results in Portfolio.
  */
 import {useEffect,useState} from 'react';
 import {applicationFetch} from '../../lib/applicationApi';
 import type {TradingSettings,TradingState} from './tradingState';
 
 type Assignment = {assignmentId:string;strategy:string;sleeve:string;status:string;openQuantity?:number|null;
+  oneShare?:boolean;quantity?:number;filledQuantity?:number;entryOrder?:{status:string};exitOrders?:{status:string}[];
+  lastDecision?:string;nextOpen?:string;
   budgetUsd?:number|null;reservedShares?:number|null;reservedCashUsd?:number|null;error?:string;
   riskAdmission?:{reason?:string;permittedLossUsd?:number|null;plannedStressLossUsd?:number|null;
     requestedStressLossUsd?:number|null;gapBeyondStop?:string}};
 type Mandate = {tickerId:string;symbol:string;status:string;thesis:string;direction:string;assignments:Assignment[];
+  tradingPerformance?:{netProfit?:number|null;grossPnlBeforeFeesUsd?:number|null};
+  assignmentCount?:number;
   holdings:{status:string;brokerShares?:number|null;coverEligibleShares?:number|null;discretionarySellableShares?:number|null;
+    brokerUnrealizedUsd?:number|null;accountCommittedUsd?:number|null;
     designatedCoreShares?:number|null;availableCashUsd?:number|null;cashCollateralUsd?:number|null}};
 const money=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2});
 const usd=(value?:number|null)=>value==null?'—':money.format(value);
@@ -74,17 +79,26 @@ export default function TickerPortfolio({projectId,deckId,cardId,accounts,settin
             <div><dt>Available to sell</dt><dd>{active.holdings.discretionarySellableShares??'—'}</dd></div>
             <div><dt>Cash pledged for options</dt><dd>{usd(active.holdings.cashCollateralUsd)}</dd></div>
             <div><dt>Unreserved cash</dt><dd>{usd(active.holdings.availableCashUsd)}</dd></div>
+            <div><dt>Account committed</dt><dd>{usd(active.holdings.accountCommittedUsd)}</dd></div>
+            <div><dt>Position unrealized P&amp;L</dt><dd>{usd(active.holdings.brokerUnrealizedUsd)}</dd></div>
+            <div><dt>Closed assignment P&amp;L before fees</dt><dd>{usd(active.tradingPerformance?.grossPnlBeforeFeesUsd)}</dd></div>
+            <div><dt>Closed assignment net P&amp;L</dt><dd>{usd(active.tradingPerformance?.netProfit)}</dd></div>
           </dl>
           {!!active.assignments.length&&<div className="options-table-wrap"><table className="options-table">
             <thead><tr><th>Assignment</th><th>Status</th><th>Budget</th><th>Loss estimate / limit</th><th>Filled and open</th><th>Reserved shares</th></tr></thead>
             <tbody>{active.assignments.map(row=>{
               const risk=row.riskAdmission;
-              const reason=risk?.reason||row.error;
+              const reason=row.error||risk?.reason||row.lastDecision;
+              const order=row.exitOrders?.at(-1)??row.entryOrder;
               return <tr key={row.assignmentId}><th>{label(row.strategy)}</th>
-                <td>{label(row.status)}{reason&&<small> · {label(reason)}</small>}</td><td>{usd(row.budgetUsd)}</td>
+                <td>{label(row.status)}{reason&&<small> · {label(reason)}</small>}
+                  {order&&<small> · Order {label(order.status)}</small>}
+                  {row.status==='waiting_for_entry'&&row.nextOpen&&<small> · {new Date(row.nextOpen).toLocaleString()}</small>}
+                </td><td>{usd(row.budgetUsd)}</td>
                 <td>{risk?.permittedLossUsd!=null?<>{usd(risk.plannedStressLossUsd??risk.requestedStressLossUsd)} / {usd(risk.permittedLossUsd)}
                   {risk.gapBeyondStop==='uncapped'&&<small> · gaps can exceed stop</small>}</>:'—'}</td>
-                <td>{row.openQuantity??'—'}</td><td>{row.reservedShares??'—'}</td></tr>;
+                <td>{row.oneShare?'1 assigned · ':''}{row.filledQuantity??'—'} filled · {row.openQuantity??'—'} open</td>
+                <td>{row.reservedShares??'—'}</td></tr>;
             })}</tbody>
           </table></div>}
         </>}

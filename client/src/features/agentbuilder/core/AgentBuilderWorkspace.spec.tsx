@@ -70,6 +70,35 @@ function renderWorkspace(overrides: Partial<React.ComponentProps<typeof AgentBui
 }
 
 describe('AgentBuilderWorkspace shared hybrid companion layout', () => {
+  it.each(['home','canvas','knowledge','quant','trading','analyst','hedger','designer','worldview'])(
+    'makes Main opaque only at the endpoint and preserves %s beneath it', workspaceView => {
+      const content=<div data-testid="preserved"><input defaultValue="selected"/></div>;
+      const view=renderWorkspace({workspaceView,canvas:content,companion:content,
+        chatPanelWidth:989,companionVisibleWidth:1,companionOverlayWidth:719});
+      const main=view.host.querySelector<HTMLElement>('[data-testid="workspace-large-region"]')!;
+      const clip=view.host.querySelector<HTMLElement>('[data-testid="workspace-companion-clip"]')!;
+      const page=view.host.querySelector<HTMLElement>('[data-testid="preserved"]')!;
+      const input=page.querySelector('input')!;
+      const handle=view.host.querySelector<HTMLElement>('[role="separator"]')!;
+      const glass=main.style.backdropFilter;
+      expect(glass).toContain('--main-filter');
+      input.value='IRDM';
+      page.scrollTop=73;
+      view.rerender({chatPanelWidth:990,companionVisibleWidth:0,companionOverlayWidth:720});
+      expect(main.dataset.chatOnly).toBe('true');
+      expect(main.style.backgroundColor).toBe('rgb(31, 31, 31)');
+      expect(main.style.backdropFilter).toBe('none');
+      expect(clip.hasAttribute('inert')).toBe(true);
+      expect(handle.isConnected && handle.tabIndex===0).toBe(true);
+      view.rerender({chatPanelWidth:750,companionVisibleWidth:240,companionOverlayWidth:480});
+      expect(main.dataset.chatOnly).toBeUndefined();
+      expect(main.style.backdropFilter).toBe(glass);
+      expect(clip.hasAttribute('inert')).toBe(false);
+      expect(view.host.querySelector('[data-testid="preserved"]')).toBe(page);
+      expect(page.scrollTop).toBe(73);
+      expect(input.value).toBe('IRDM');
+    });
+
   it('keeps Main square with a full-height divider and mirrors the Inspector grip only when closed', () => {
     const toggle = vi.fn();
     const panel = (open: boolean) => <RightGlassDrawer isOpen={open} title="Inspector" collapsedLabel={null}

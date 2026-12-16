@@ -1,0 +1,859 @@
+{
+  "source": "tanker_calls",
+  "sourceUrl": "https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/Daily_Ports_Data/FeatureServer/0/query?where=ISO3%3D%27USA%27+AND+date+%3E%3D+DATE+%272024-08-28%27+AND+date+%3C%3D+DATE+%272024-12-25%27&groupByFieldsForStatistics=date&returnGeometry=false&f=json&outStatistics=%5B%7B%22statisticType%22%3A+%22sum%22%2C+%22onStatisticField%22%3A+%22portcalls_tanker%22%2C+%22outStatisticFieldName%22%3A+%22total_portcalls_tanker%22%7D%2C+%7B%22statisticType%22%3A+%22sum%22%2C+%22onStatisticField%22%3A+%22import_tanker%22%2C+%22outStatisticFieldName%22%3A+%22total_import_tanker%22%7D%2C+%7B%22statisticType%22%3A+%22sum%22%2C+%22onStatisticField%22%3A+%22export_tanker%22%2C+%22outStatisticFieldName%22%3A+%22total_export_tanker%22%7D%5D",
+  "provider": "IMF PortWatch",
+  "stream": "physical_economic_observation",
+  "retrievedAt": "2026-12-16T02:22:01.982368+00:00",
+  "vintageDate": null,
+  "upstreamLastModified": "Tue, 15 Dec 2026 13:52:37 GMT",
+  "availableToStudyAt": "2026-12-16T02:22:01.982368+00:00",
+  "sourceCount": 120,
+  "records": [
+    {
+      "date": "2024-12-25",
+      "missing": false,
+      "tankerCalls": 74.0,
+      "estimatedInboundTonnes": 454217.0,
+      "estimatedOutboundTonnes": 1992248.0
+    },
+    {
+      "date": "2024-12-24",
+      "missing": false,
+      "tankerCalls": 73.0,
+      "estimatedInboundTonnes": 628072.0,
+      "estimatedOutboundTonnes": 1270882.0
+    },
+    {
+      "date": "2024-12-23",
+      "missing": false,
+      "tankerCalls": 86.0,
+      "estimatedInboundTonnes": 839199.0,
+      "estimatedOutboundTonnes": 1366809.0
+    },
+    {
+      "date": "2024-12-22",
+      "missing": false,
+      "tankerCalls": 61.0,
+      "estimatedInboundTonnes": 512206.0,
+      "estimatedOutboundTonnes": 1147535.0
+    },
+    {
+      "date": "2024-12-21",
+      "missing": false,
+      "tankerCalls": 78.0,
+      "estimatedInboundTonnes": 725072.0,
+      "estimatedOutboundTonnes": 1508444.0
+    },
+    {
+      "date": "2024-12-20",
+      "missing": false,
+      "tankerCalls": 73.0,
+      "estimatedInboundTonnes": 577865.0,
+      "estimatedOutboundTonnes": 1293022.0
+    },
+    {
+      "date": "2024-12-19",
+      "missing": false,
+      "tankerCalls": 73.0,
+      "estimatedInboundTonnes": 821862.0,
+      "estimatedOutboundTonnes": 1470713.0
+    },
+    {
+      "date": "2024-12-18",
+      "missing": false,
+      "tankerCalls": 55.0,
+      "estimatedInboundTonnes": 846133.0,
+      "estimatedOutboundTonnes": 1073829.0
+    },
+    {
+      "date": "2024-12-17",
+      "missing": false,
+      "tankerCalls": 60.0,
+      "estimatedInboundTonnes": 520726.0,
+      "estimatedOutboundTonnes": 1055339.0
+    },
+    {
+      "date": "2024-12-16",
+      "missing": false,
+      "tankerCalls": 74.0,
+      "estimatedInboundTonnes": 827969.0,
+      "estimatedOutboundTonnes": 1286193.0
+    },
+    {
+      "date": "2024-12-15",
+      "missing": false,
+      "tankerCalls": 61.0,
+      "estimatedInboundTonnes": 296034.0,
+      "estimatedOutboundTonnes": 1333272.0
+    },
+    {
+      "date": "2024-12-14",
+      "missing": false,
+      "tankerCalls": 76.0,
+      "estimatedInboundTonnes": 757942.0,
+      "estimatedOutboundTonnes": 1679106.0
+    },
+    {
+      "date": "2024-12-13",
+      "missing": false,
+      "tankerCalls": 78.0,
+      "estimatedInboundTonnes": 579605.0,
+      "estimatedOutboundTonnes": 1692280.0
+    },
+    {
+      "date": "2024-12-12",
+      "missing": false,
+      "tankerCalls": 62.0,
+      "estimatedInboundTonnes": 663304.0,
+      "estimatedOutboundTonnes": 1506866.0
+    },
+    {
+      "date": "2024-12-11",
+      "missing": false,
+      "tankerCalls": 74.0,
+      "estimatedInboundTonnes": 796616.0,
+      "estimatedOutboundTonnes": 1460811.0
+    },
+    {
+      "date": "2024-12-10",
+      "missing": false,
+      "tankerCalls": 66.0,
+      "estimatedInboundTonnes": 627674.0,
+      "estimatedOutboundTonnes": 794608.0
+    },
+    {
+      "date": "2024-12-09",
+      "missing": false,
+      "tankerCalls": 67.0,
+      "estimatedInboundTonnes": 697322.0,
+      "estimatedOutboundTonnes": 1688004.0
+    },
+    {
+      "date": "2024-12-08",
+      "missing": false,
+      "tankerCalls": 58.0,
+      "estimatedInboundTonnes": 507846.0,
+      "estimatedOutboundTonnes": 1562369.0
+    },
+    {
+      "date": "2024-12-07",
+      "missing": false,
+      "tankerCalls": 55.0,
+      "estimatedInboundTonnes": 444211.0,
+      "estimatedOutboundTonnes": 916583.0
+    },
+    {
+      "date": "2024-12-06",
+      "missing": false,
+      "tankerCalls": 76.0,
+      "estimatedInboundTonnes": 602321.0,
+      "estimatedOutboundTonnes": 1481239.0
+    },
+    {
+      "date": "2024-12-05",
+      "missing": false,
+      "tankerCalls": 56.0,
+      "estimatedInboundTonnes": 523655.0,
+      "estimatedOutboundTonnes": 1083335.0
+    },
+    {
+      "date": "2024-12-04",
+      "missing": false,
+      "tankerCalls": 78.0,
+      "estimatedInboundTonnes": 650128.0,
+      "estimatedOutboundTonnes": 1527373.0
+    },
+    {
+      "date": "2024-12-03",
+      "missing": false,
+      "tankerCalls": 65.0,
+      "estimatedInboundTonnes": 571201.0,
+      "estimatedOutboundTonnes": 1175687.0
+    },
+    {
+      "date": "2024-12-02",
+      "missing": false,
+      "tankerCalls": 76.0,
+      "estimatedInboundTonnes": 830077.0,
+      "estimatedOutboundTonnes": 1087220.0
+    },
+    {
+      "date": "2024-12-01",
+      "missing": false,
+      "tankerCalls": 53.0,
+      "estimatedInboundTonnes": 596035.0,
+      "estimatedOutboundTonnes": 784079.0
+    },
+    {
+      "date": "2024-11-30",
+      "missing": false,
+      "tankerCalls": 65.0,
+      "estimatedInboundTonnes": 774633.0,
+      "estimatedOutboundTonnes": 1003478.0
+    },
+    {
+      "date": "2024-11-29",
+      "missing": false,
+      "tankerCalls": 65.0,
+      "estimatedInboundTonnes": 699832.0,
+      "estimatedOutboundTonnes": 1521410.0
+    },
+    {
+      "date": "2024-11-28",
+      "missing": false,
+      "tankerCalls": 65.0,
+      "estimatedInboundTonnes": 803252.0,
+      "estimatedOutboundTonnes": 1384358.0
+    },
+    {
+      "date": "2024-11-27",
+      "missing": false,
+      "tankerCalls": 72.0,
+      "estimatedInboundTonnes": 693917.0,
+      "estimatedOutboundTonnes": 1522820.0
+    },
+    {
+      "date": "2024-11-26",
+      "missing": false,
+      "tankerCalls": 77.0,
+      "estimatedInboundTonnes": 651869.0,
+      "estimatedOutboundTonnes": 1295669.0
+    },
+    {
+      "date": "2024-11-25",
+      "missing": false,
+      "tankerCalls": 83.0,
+      "estimatedInboundTonnes": 667923.0,
+      "estimatedOutboundTonnes": 1791789.0
+    },
+    {
+      "date": "2024-11-24",
+      "missing": false,
+      "tankerCalls": 60.0,
+      "estimatedInboundTonnes": 385647.0,
+      "estimatedOutboundTonnes": 884976.0
+    },
+    {
+      "date": "2024-11-23",
+      "missing": false,
+      "tankerCalls": 69.0,
+      "estimatedInboundTonnes": 809349.0,
+      "estimatedOutboundTonnes": 1473876.0
+    },
+    {
+      "date": "2024-11-22",
+      "missing": false,
+      "tankerCalls": 66.0,
+      "estimatedInboundTonnes": 752726.0,
+      "estimatedOutboundTonnes": 1521029.0
+    },
+    {
+      "date": "2024-11-21",
+      "missing": false,
+      "tankerCalls": 78.0,
+      "estimatedInboundTonnes": 836063.0,
+      "estimatedOutboundTonnes": 1226521.0
+    },
+    {
+      "date": "2024-11-20",
+      "missing": false,
+      "tankerCalls": 79.0,
+      "estimatedInboundTonnes": 696675.0,
+      "estimatedOutboundTonnes": 1458570.0
+    },
+    {
+      "date": "2024-11-19",
+      "missing": false,
+      "tankerCalls": 75.0,
+      "estimatedInboundTonnes": 653064.0,
+      "estimatedOutboundTonnes": 1378743.0
+    },
+    {
+      "date": "2024-11-18",
+      "missing": false,
+      "tankerCalls": 72.0,
+      "estimatedInboundTonnes": 561665.0,
+      "estimatedOutboundTonnes": 1358732.0
+    },
+    {
+      "date": "2024-11-17",
+      "missing": false,
+      "tankerCalls": 60.0,
+      "estimatedInboundTonnes": 744376.0,
+      "estimatedOutboundTonnes": 1296675.0
+    },
+    {
+      "date": "2024-11-16",
+      "missing": false,
+      "tankerCalls": 72.0,
+      "estimatedInboundTonnes": 544897.0,
+      "estimatedOutboundTonnes": 1780216.0
+    },
+    {
+      "date": "2024-11-15",
+      "missing": false,
+      "tankerCalls": 82.0,
+      "estimatedInboundTonnes": 611863.0,
+      "estimatedOutboundTonnes": 1522509.0
+    },
+    {
+      "date": "2024-11-14",
+      "missing": false,
+      "tankerCalls": 65.0,
+      "estimatedInboundTonnes": 604146.0,
+      "estimatedOutboundTonnes": 1012264.0
+    },
+    {
+      "date": "2024-11-13",
+      "missing": false,
+      "tankerCalls": 67.0,
+      "estimatedInboundTonnes": 587820.0,
+      "estimatedOutboundTonnes": 1277298.0
+    },
+    {
+      "date": "2024-11-12",
+      "missing": false,
+      "tankerCalls": 78.0,
+      "estimatedInboundTonnes": 868580.0,
+      "estimatedOutboundTonnes": 1686010.0
+    },
+    {
+      "date": "2024-11-11",
+      "missing": false,
+      "tankerCalls": 63.0,
+      "estimatedInboundTonnes": 433570.0,
+      "estimatedOutboundTonnes": 1121019.0
+    },
+    {
+      "date": "2024-11-10",
+      "missing": false,
+      "tankerCalls": 55.0,
+      "estimatedInboundTonnes": 674584.0,
+      "estimatedOutboundTonnes": 969090.0
+    },
+    {
+      "date": "2024-11-09",
+      "missing": false,
+      "tankerCalls": 63.0,
+      "estimatedInboundTonnes": 1049064.0,
+      "estimatedOutboundTonnes": 1071855.0
+    },
+    {
+      "date": "2024-11-08",
+      "missing": false,
+      "tankerCalls": 73.0,
+      "estimatedInboundTonnes": 787688.0,
+      "estimatedOutboundTonnes": 1347032.0
+    },
+    {
+      "date": "2024-11-07",
+      "missing": false,
+      "tankerCalls": 78.0,
+      "estimatedInboundTonnes": 822106.0,
+      "estimatedOutboundTonnes": 1249828.0
+    },
+    {
+      "date": "2024-11-06",
+      "missing": false,
+      "tankerCalls": 56.0,
+      "estimatedInboundTonnes": 373533.0,
+      "estimatedOutboundTonnes": 1564640.0
+    },
+    {
+      "date": "2024-11-05",
+      "missing": false,
+      "tankerCalls": 63.0,
+      "estimatedInboundTonnes": 612001.0,
+      "estimatedOutboundTonnes": 1437570.0
+    },
+    {
+      "date": "2024-11-04",
+      "missing": false,
+      "tankerCalls": 67.0,
+      "estimatedInboundTonnes": 1014470.0,
+      "estimatedOutboundTonnes": 1312859.0
+    },
+    {
+      "date": "2024-11-03",
+      "missing": false,
+      "tankerCalls": 63.0,
+      "estimatedInboundTonnes": 1070268.0,
+      "estimatedOutboundTonnes": 1061520.0
+    },
+    {
+      "date": "2024-11-02",
+      "missing": false,
+      "tankerCalls": 62.0,
+      "estimatedInboundTonnes": 904007.0,
+      "estimatedOutboundTonnes": 1140275.0
+    },
+    {
+      "date": "2024-11-01",
+      "missing": false,
+      "tankerCalls": 61.0,
+      "estimatedInboundTonnes": 315308.0,
+      "estimatedOutboundTonnes": 1367080.0
+    },
+    {
+      "date": "2024-10-31",
+      "missing": false,
+      "tankerCalls": 53.0,
+      "estimatedInboundTonnes": 619211.0,
+      "estimatedOutboundTonnes": 1002678.0
+    },
+    {
+      "date": "2024-10-30",
+      "missing": false,
+      "tankerCalls": 73.0,
+      "estimatedInboundTonnes": 341293.0,
+      "estimatedOutboundTonnes": 1457124.0
+    },
+    {
+      "date": "2024-10-29",
+      "missing": false,
+      "tankerCalls": 60.0,
+      "estimatedInboundTonnes": 470200.0,
+      "estimatedOutboundTonnes": 1095025.0
+    },
+    {
+      "date": "2024-10-28",
+      "missing": false,
+      "tankerCalls": 61.0,
+      "estimatedInboundTonnes": 429279.0,
+      "estimatedOutboundTonnes": 1125741.0
+    },
+    {
+      "date": "2024-10-27",
+      "missing": false,
+      "tankerCalls": 60.0,
+      "estimatedInboundTonnes": 716052.0,
+      "estimatedOutboundTonnes": 1052417.0
+    },
+    {
+      "date": "2024-10-26",
+      "missing": false,
+      "tankerCalls": 79.0,
+      "estimatedInboundTonnes": 745652.0,
+      "estimatedOutboundTonnes": 1318947.0
+    },
+    {
+      "date": "2024-10-25",
+      "missing": false,
+      "tankerCalls": 52.0,
+      "estimatedInboundTonnes": 699006.0,
+      "estimatedOutboundTonnes": 1092305.0
+    },
+    {
+      "date": "2024-10-24",
+      "missing": false,
+      "tankerCalls": 68.0,
+      "estimatedInboundTonnes": 546557.0,
+      "estimatedOutboundTonnes": 1440102.0
+    },
+    {
+      "date": "2024-10-23",
+      "missing": false,
+      "tankerCalls": 70.0,
+      "estimatedInboundTonnes": 756691.0,
+      "estimatedOutboundTonnes": 1619488.0
+    },
+    {
+      "date": "2024-10-22",
+      "missing": false,
+      "tankerCalls": 62.0,
+      "estimatedInboundTonnes": 386590.0,
+      "estimatedOutboundTonnes": 1300971.0
+    },
+    {
+      "date": "2024-10-21",
+      "missing": false,
+      "tankerCalls": 69.0,
+      "estimatedInboundTonnes": 930214.0,
+      "estimatedOutboundTonnes": 1063814.0
+    },
+    {
+      "date": "2024-10-20",
+      "missing": false,
+      "tankerCalls": 64.0,
+      "estimatedInboundTonnes": 315509.0,
+      "estimatedOutboundTonnes": 1156820.0
+    },
+    {
+      "date": "2024-10-19",
+      "missing": false,
+      "tankerCalls": 66.0,
+      "estimatedInboundTonnes": 746918.0,
+      "estimatedOutboundTonnes": 1330285.0
+    },
+    {
+      "date": "2024-10-18",
+      "missing": false,
+      "tankerCalls": 70.0,
+      "estimatedInboundTonnes": 1052171.0,
+      "estimatedOutboundTonnes": 1440929.0
+    },
+    {
+      "date": "2024-10-17",
+      "missing": false,
+      "tankerCalls": 65.0,
+      "estimatedInboundTonnes": 570847.0,
+      "estimatedOutboundTonnes": 1245817.0
+    },
+    {
+      "date": "2024-10-16",
+      "missing": false,
+      "tankerCalls": 70.0,
+      "estimatedInboundTonnes": 767721.0,
+      "estimatedOutboundTonnes": 1294653.0
+    },
+    {
+      "date": "2024-10-15",
+      "missing": false,
+      "tankerCalls": 59.0,
+      "estimatedInboundTonnes": 820732.0,
+      "estimatedOutboundTonnes": 953878.0
+    },
+    {
+      "date": "2024-10-14",
+      "missing": false,
+      "tankerCalls": 74.0,
+      "estimatedInboundTonnes": 675756.0,
+      "estimatedOutboundTonnes": 1663255.0
+    },
+    {
+      "date": "2024-10-13",
+      "missing": false,
+      "tankerCalls": 70.0,
+      "estimatedInboundTonnes": 712003.0,
+      "estimatedOutboundTonnes": 1299859.0
+    },
+    {
+      "date": "2024-10-12",
+      "missing": false,
+      "tankerCalls": 74.0,
+      "estimatedInboundTonnes": 946834.0,
+      "estimatedOutboundTonnes": 1045517.0
+    },
+    {
+      "date": "2024-10-11",
+      "missing": false,
+      "tankerCalls": 56.0,
+      "estimatedInboundTonnes": 447947.0,
+      "estimatedOutboundTonnes": 930565.0
+    },
+    {
+      "date": "2024-10-10",
+      "missing": false,
+      "tankerCalls": 69.0,
+      "estimatedInboundTonnes": 528070.0,
+      "estimatedOutboundTonnes": 1422500.0
+    },
+    {
+      "date": "2024-10-09",
+      "missing": false,
+      "tankerCalls": 58.0,
+      "estimatedInboundTonnes": 994769.0,
+      "estimatedOutboundTonnes": 921950.0
+    },
+    {
+      "date": "2024-10-08",
+      "missing": false,
+      "tankerCalls": 66.0,
+      "estimatedInboundTonnes": 533956.0,
+      "estimatedOutboundTonnes": 1073556.0
+    },
+    {
+      "date": "2024-10-07",
+      "missing": false,
+      "tankerCalls": 68.0,
+      "estimatedInboundTonnes": 774506.0,
+      "estimatedOutboundTonnes": 1152582.0
+    },
+    {
+      "date": "2024-10-06",
+      "missing": false,
+      "tankerCalls": 47.0,
+      "estimatedInboundTonnes": 289541.0,
+      "estimatedOutboundTonnes": 1117929.0
+    },
+    {
+      "date": "2024-10-05",
+      "missing": false,
+      "tankerCalls": 71.0,
+      "estimatedInboundTonnes": 652981.0,
+      "estimatedOutboundTonnes": 1898696.0
+    },
+    {
+      "date": "2024-10-04",
+      "missing": false,
+      "tankerCalls": 62.0,
+      "estimatedInboundTonnes": 1094551.0,
+      "estimatedOutboundTonnes": 1170122.0
+    },
+    {
+      "date": "2024-10-03",
+      "missing": false,
+      "tankerCalls": 58.0,
+      "estimatedInboundTonnes": 608526.0,
+      "estimatedOutboundTonnes": 1470452.0
+    },
+    {
+      "date": "2024-10-02",
+      "missing": false,
+      "tankerCalls": 52.0,
+      "estimatedInboundTonnes": 387179.0,
+      "estimatedOutboundTonnes": 1180626.0
+    },
+    {
+      "date": "2024-10-01",
+      "missing": false,
+      "tankerCalls": 68.0,
+      "estimatedInboundTonnes": 720372.0,
+      "estimatedOutboundTonnes": 1312464.0
+    },
+    {
+      "date": "2024-09-30",
+      "missing": false,
+      "tankerCalls": 55.0,
+      "estimatedInboundTonnes": 735442.0,
+      "estimatedOutboundTonnes": 1150769.0
+    },
+    {
+      "date": "2024-09-29",
+      "missing": false,
+      "tankerCalls": 60.0,
+      "estimatedInboundTonnes": 892663.0,
+      "estimatedOutboundTonnes": 1255815.0
+    },
+    {
+      "date": "2024-09-28",
+      "missing": false,
+      "tankerCalls": 59.0,
+      "estimatedInboundTonnes": 473543.0,
+      "estimatedOutboundTonnes": 1381806.0
+    },
+    {
+      "date": "2024-09-27",
+      "missing": false,
+      "tankerCalls": 59.0,
+      "estimatedInboundTonnes": 407280.0,
+      "estimatedOutboundTonnes": 1706440.0
+    },
+    {
+      "date": "2024-09-26",
+      "missing": false,
+      "tankerCalls": 65.0,
+      "estimatedInboundTonnes": 468068.0,
+      "estimatedOutboundTonnes": 1269021.0
+    },
+    {
+      "date": "2024-09-25",
+      "missing": false,
+      "tankerCalls": 77.0,
+      "estimatedInboundTonnes": 1125563.0,
+      "estimatedOutboundTonnes": 1195846.0
+    },
+    {
+      "date": "2024-09-24",
+      "missing": false,
+      "tankerCalls": 60.0,
+      "estimatedInboundTonnes": 589738.0,
+      "estimatedOutboundTonnes": 907019.0
+    },
+    {
+      "date": "2024-09-23",
+      "missing": false,
+      "tankerCalls": 67.0,
+      "estimatedInboundTonnes": 543075.0,
+      "estimatedOutboundTonnes": 1116122.0
+    },
+    {
+      "date": "2024-09-22",
+      "missing": false,
+      "tankerCalls": 60.0,
+      "estimatedInboundTonnes": 603279.0,
+      "estimatedOutboundTonnes": 1148245.0
+    },
+    {
+      "date": "2024-09-21",
+      "missing": false,
+      "tankerCalls": 62.0,
+      "estimatedInboundTonnes": 364443.0,
+      "estimatedOutboundTonnes": 1038219.0
+    },
+    {
+      "date": "2024-09-20",
+      "missing": false,
+      "tankerCalls": 79.0,
+      "estimatedInboundTonnes": 1237993.0,
+      "estimatedOutboundTonnes": 1890903.0
+    },
+    {
+      "date": "2024-09-19",
+      "missing": false,
+      "tankerCalls": 67.0,
+      "estimatedInboundTonnes": 543411.0,
+      "estimatedOutboundTonnes": 1213814.0
+    },
+    {
+      "date": "2024-09-18",
+      "missing": false,
+      "tankerCalls": 74.0,
+      "estimatedInboundTonnes": 742020.0,
+      "estimatedOutboundTonnes": 1840342.0
+    },
+    {
+      "date": "2024-09-17",
+      "missing": false,
+      "tankerCalls": 90.0,
+      "estimatedInboundTonnes": 864110.0,
+      "estimatedOutboundTonnes": 1352644.0
+    },
+    {
+      "date": "2024-09-16",
+      "missing": false,
+      "tankerCalls": 70.0,
+      "estimatedInboundTonnes": 641491.0,
+      "estimatedOutboundTonnes": 1574109.0
+    },
+    {
+      "date": "2024-09-15",
+      "missing": false,
+      "tankerCalls": 67.0,
+      "estimatedInboundTonnes": 738473.0,
+      "estimatedOutboundTonnes": 1294208.0
+    },
+    {
+      "date": "2024-09-14",
+      "missing": false,
+      "tankerCalls": 67.0,
+      "estimatedInboundTonnes": 923361.0,
+      "estimatedOutboundTonnes": 1077930.0
+    },
+    {
+      "date": "2024-09-13",
+      "missing": false,
+      "tankerCalls": 89.0,
+      "estimatedInboundTonnes": 425853.0,
+      "estimatedOutboundTonnes": 2002885.0
+    },
+    {
+      "date": "2024-09-12",
+      "missing": false,
+      "tankerCalls": 78.0,
+      "estimatedInboundTonnes": 696662.0,
+      "estimatedOutboundTonnes": 1449458.0
+    },
+    {
+      "date": "2024-09-11",
+      "missing": false,
+      "tankerCalls": 31.0,
+      "estimatedInboundTonnes": 647164.0,
+      "estimatedOutboundTonnes": 623992.0
+    },
+    {
+      "date": "2024-09-10",
+      "missing": false,
+      "tankerCalls": 25.0,
+      "estimatedInboundTonnes": 574820.0,
+      "estimatedOutboundTonnes": 307426.0
+    },
+    {
+      "date": "2024-09-09",
+      "missing": false,
+      "tankerCalls": 72.0,
+      "estimatedInboundTonnes": 1075974.0,
+      "estimatedOutboundTonnes": 1375617.0
+    },
+    {
+      "date": "2024-09-08",
+      "missing": false,
+      "tankerCalls": 62.0,
+      "estimatedInboundTonnes": 501356.0,
+      "estimatedOutboundTonnes": 1088170.0
+    },
+    {
+      "date": "2024-09-07",
+      "missing": false,
+      "tankerCalls": 74.0,
+      "estimatedInboundTonnes": 981559.0,
+      "estimatedOutboundTonnes": 1601152.0
+    },
+    {
+      "date": "2024-09-06",
+      "missing": false,
+      "tankerCalls": 65.0,
+      "estimatedInboundTonnes": 222364.0,
+      "estimatedOutboundTonnes": 1403447.0
+    },
+    {
+      "date": "2024-09-05",
+      "missing": false,
+      "tankerCalls": 79.0,
+      "estimatedInboundTonnes": 540738.0,
+      "estimatedOutboundTonnes": 1599707.0
+    },
+    {
+      "date": "2024-09-04",
+      "missing": false,
+      "tankerCalls": 57.0,
+      "estimatedInboundTonnes": 585353.0,
+      "estimatedOutboundTonnes": 600659.0
+    },
+    {
+      "date": "2024-09-03",
+      "missing": false,
+      "tankerCalls": 84.0,
+      "estimatedInboundTonnes": 880452.0,
+      "estimatedOutboundTonnes": 1632632.0
+    },
+    {
+      "date": "2024-09-02",
+      "missing": false,
+      "tankerCalls": 71.0,
+      "estimatedInboundTonnes": 916375.0,
+      "estimatedOutboundTonnes": 1046543.0
+    },
+    {
+      "date": "2024-09-01",
+      "missing": false,
+      "tankerCalls": 68.0,
+      "estimatedInboundTonnes": 825564.0,
+      "estimatedOutboundTonnes": 962662.0
+    },
+    {
+      "date": "2024-08-31",
+      "missing": false,
+      "tankerCalls": 68.0,
+      "estimatedInboundTonnes": 655063.0,
+      "estimatedOutboundTonnes": 1342832.0
+    },
+    {
+      "date": "2024-08-30",
+      "missing": false,
+      "tankerCalls": 73.0,
+      "estimatedInboundTonnes": 817750.0,
+      "estimatedOutboundTonnes": 1399266.0
+    },
+    {
+      "date": "2024-08-29",
+      "missing": false,
+      "tankerCalls": 64.0,
+      "estimatedInboundTonnes": 459736.0,
+      "estimatedOutboundTonnes": 1366322.0
+    },
+    {
+      "date": "2024-08-28",
+      "missing": false,
+      "tankerCalls": 77.0,
+      "estimatedInboundTonnes": 815009.0,
+      "estimatedOutboundTonnes": 1531926.0
+    }
+  ],
+  "through": "2024-12-25",
+  "missingDates": [],
+  "limitations": [
+    "US tanker port calls and estimated trade, UTC days. No cargo identification.",
+    "Through filters observation dates. This retrieval is a current vintage. Do not use it for decisions before availableToStudyAt."
+  ]
+}

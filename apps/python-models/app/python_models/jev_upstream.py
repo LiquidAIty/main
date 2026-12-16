@@ -193,7 +193,7 @@ async def pick_stocks(benchmark, *, projectId, deckId, _callerCardId, candidates
     if candidates is None:
         if end or evidenceRefs:
             raise ApplicationToolError('Stock discovery uses current market observations.')
-        return await asyncio.to_thread(discover_stocks, peer)
+        return await asyncio.to_thread(discover_stocks, peer, watched=await asyncio.to_thread(_research_symbols,projectId,deckId))
     if not 2 <= len(names) <= 8 or len(set(names)) != len(names) or peer in names:
         raise ApplicationToolError('Supply two to eight distinct operating companies and a separate benchmark.')
     refs = evidenceRefs or {}
@@ -231,6 +231,19 @@ def candidate_book_provenance(screen):
     }
 
 
+def _research_symbols(project,deck):
+    from app.python_models.postgres import connect_postgres
+    with connect_postgres() as db, db.cursor() as cur:
+        cur.execute("""SELECT DISTINCT symbol FROM (
+            SELECT data_provenance #>> '{definition,ticker}' AS symbol FROM ag_catalog.trading_lifecycle_runs
+            WHERE project_id=%s AND deck_id=%s AND status='completed'
+              AND data_provenance #>> '{definition,periodMode}'='bot_only'
+            UNION SELECT symbol FROM ag_catalog.trading_ticker_mandates
+            WHERE project_id=%s AND deck_id=%s AND status='monitoring'
+        ) p WHERE symbol ~ '^[A-Z][A-Z0-9.-]{0,11}$' ORDER BY symbol LIMIT 64""",(project,deck,project,deck))
+        return [row[0] for row in cur.fetchall()]
+
+
 async def discover_for_hedger(benchmark, project, deck, card):
     from app.python_models.stock_discovery import discover_stocks
     from app.python_models.trading_forecast_store import require_forecast_card
@@ -241,11 +254,15 @@ async def discover_for_hedger(benchmark, project, deck, card):
     benchmark = benchmark.strip().upper()
     if not re.fullmatch(r'[A-Z][A-Z0-9.-]{0,11}', benchmark):
         raise ApplicationToolError('Provide a valid US equity benchmark.')
-    result = await asyncio.to_thread(discover_stocks, benchmark)
+    watched = await asyncio.to_thread(_research_symbols,project,deck)
+    result = await asyncio.to_thread(discover_stocks, benchmark, watched=watched)
     eligible = set(result.get('fundamentalCandidates', ()))
-    fields = ('return20', 'relative20', 'relative5', 'relativeVolume', 'averageDollarVolume')
-    result['candidates'] = [{'symbol': row['symbol'], **{key: row['discovery'][key] for key in fields}}
-                            for index, row in enumerate(result['candidates']) if row['symbol'] in eligible or index < 4]
+    fields = ('return20','relative20','relative5','relativeVolume','averageDollarVolume','volume','dollarVolume',
+              'gapPercent','atr14','atrPercent','moveATR','relativeATR','premarketVolume','premarketSessions',
+              'premarketRVOL','regularVolume','regularSessions','regularRVOL','spreadBps','quoteTime')
+    result['candidates'] = [{'symbol': row['symbol'], 'discoveredBy':row['discoveredBy'],
+                             **{key: row['discovery'].get(key) for key in fields}}
+                            for index, row in enumerate(result['candidates']) if row['symbol'] in eligible or row['symbol'] in watched or index < 4]
     result.pop('shortlist', None)
     return result
 

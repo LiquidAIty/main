@@ -1,0 +1,1589 @@
+{
+  "source": "crude_stocks",
+  "sourceUrl": "https://ir.eia.gov/wpsr/psw00.json",
+  "provider": "EIA WPSR",
+  "stream": "physical_economic_observation",
+  "retrievedAt": "2026-12-16T02:20:56.364108+00:00",
+  "vintageDate": "2026-12-09",
+  "upstreamLastModified": "Wed, 09 Dec 2026 14:45:14 GMT",
+  "availableToStudyAt": "2026-12-16T02:20:56.364108+00:00",
+  "sourceCount": 314,
+  "records": [
+    {
+      "date": "2026-12-04",
+      "commercialExSPR": 424555.0,
+      "missing": false
+    },
+    {
+      "date": "2026-11-27",
+      "commercialExSPR": 422194.0,
+      "missing": false
+    },
+    {
+      "date": "2026-11-20",
+      "commercialExSPR": 418906.0,
+      "missing": false
+    },
+    {
+      "date": "2026-11-13",
+      "commercialExSPR": 417797.0,
+      "missing": false
+    },
+    {
+      "date": "2026-11-06",
+      "commercialExSPR": 414417.0,
+      "missing": false
+    },
+    {
+      "date": "2026-10-30",
+      "commercialExSPR": 409760.0,
+      "missing": false
+    },
+    {
+      "date": "2026-10-23",
+      "commercialExSPR": 410625.0,
+      "missing": false
+    },
+    {
+      "date": "2026-10-16",
+      "commercialExSPR": 412517.0,
+      "missing": false
+    },
+    {
+      "date": "2026-10-09",
+      "commercialExSPR": 415577.0,
+      "missing": false
+    },
+    {
+      "date": "2026-10-02",
+      "commercialExSPR": 424134.0,
+      "missing": false
+    },
+    {
+      "date": "2026-09-25",
+      "commercialExSPR": 427320.0,
+      "missing": false
+    },
+    {
+      "date": "2026-09-18",
+      "commercialExSPR": 426398.0,
+      "missing": false
+    },
+    {
+      "date": "2026-09-11",
+      "commercialExSPR": 423429.0,
+      "missing": false
+    },
+    {
+      "date": "2026-09-04",
+      "commercialExSPR": 424069.0,
+      "missing": false
+    },
+    {
+      "date": "2026-08-28",
+      "commercialExSPR": 424460.0,
+      "missing": false
+    },
+    {
+      "date": "2026-08-21",
+      "commercialExSPR": 428910.0,
+      "missing": false
+    },
+    {
+      "date": "2026-08-14",
+      "commercialExSPR": 428815.0,
+      "missing": false
+    },
+    {
+      "date": "2026-08-07",
+      "commercialExSPR": 424410.0,
+      "missing": false
+    },
+    {
+      "date": "2026-07-31",
+      "commercialExSPR": 406987.0,
+      "missing": false
+    },
+    {
+      "date": "2026-07-24",
+      "commercialExSPR": 404508.0,
+      "missing": false
+    },
+    {
+      "date": "2026-07-17",
+      "commercialExSPR": 411675.0,
+      "missing": false
+    },
+    {
+      "date": "2026-07-10",
+      "commercialExSPR": 409665.0,
+      "missing": false
+    },
+    {
+      "date": "2026-07-03",
+      "commercialExSPR": 411357.0,
+      "missing": false
+    },
+    {
+      "date": "2026-06-26",
+      "commercialExSPR": 408359.0,
+      "missing": false
+    },
+    {
+      "date": "2026-06-19",
+      "commercialExSPR": 412134.0,
+      "missing": false
+    },
+    {
+      "date": "2026-06-12",
+      "commercialExSPR": 418222.0,
+      "missing": false
+    },
+    {
+      "date": "2026-06-05",
+      "commercialExSPR": 426485.0,
+      "missing": false
+    },
+    {
+      "date": "2026-05-29",
+      "commercialExSPR": 433712.0,
+      "missing": false
+    },
+    {
+      "date": "2026-05-22",
+      "commercialExSPR": 441686.0,
+      "missing": false
+    },
+    {
+      "date": "2026-05-15",
+      "commercialExSPR": 445013.0,
+      "missing": false
+    },
+    {
+      "date": "2026-05-08",
+      "commercialExSPR": 452876.0,
+      "missing": false
+    },
+    {
+      "date": "2026-05-01",
+      "commercialExSPR": 457182.0,
+      "missing": false
+    },
+    {
+      "date": "2026-04-24",
+      "commercialExSPR": 459495.0,
+      "missing": false
+    },
+    {
+      "date": "2026-04-17",
+      "commercialExSPR": 465729.0,
+      "missing": false
+    },
+    {
+      "date": "2026-04-10",
+      "commercialExSPR": 463804.0,
+      "missing": false
+    },
+    {
+      "date": "2026-04-03",
+      "commercialExSPR": 464717.0,
+      "missing": false
+    },
+    {
+      "date": "2026-03-27",
+      "commercialExSPR": 461636.0,
+      "missing": false
+    },
+    {
+      "date": "2026-03-20",
+      "commercialExSPR": 456185.0,
+      "missing": false
+    },
+    {
+      "date": "2026-03-13",
+      "commercialExSPR": 449259.0,
+      "missing": false
+    },
+    {
+      "date": "2026-03-06",
+      "commercialExSPR": 443103.0,
+      "missing": false
+    },
+    {
+      "date": "2026-02-27",
+      "commercialExSPR": 439279.0,
+      "missing": false
+    },
+    {
+      "date": "2026-02-20",
+      "commercialExSPR": 435804.0,
+      "missing": false
+    },
+    {
+      "date": "2026-02-13",
+      "commercialExSPR": 419815.0,
+      "missing": false
+    },
+    {
+      "date": "2026-02-06",
+      "commercialExSPR": 428829.0,
+      "missing": false
+    },
+    {
+      "date": "2026-01-30",
+      "commercialExSPR": 420299.0,
+      "missing": false
+    },
+    {
+      "date": "2026-01-23",
+      "commercialExSPR": 423754.0,
+      "missing": false
+    },
+    {
+      "date": "2026-01-16",
+      "commercialExSPR": 426049.0,
+      "missing": false
+    },
+    {
+      "date": "2026-01-09",
+      "commercialExSPR": 422447.0,
+      "missing": false
+    },
+    {
+      "date": "2026-01-02",
+      "commercialExSPR": 419056.0,
+      "missing": false
+    },
+    {
+      "date": "2025-12-26",
+      "commercialExSPR": 422888.0,
+      "missing": false
+    },
+    {
+      "date": "2025-12-19",
+      "commercialExSPR": 424822.0,
+      "missing": false
+    },
+    {
+      "date": "2025-12-12",
+      "commercialExSPR": 424417.0,
+      "missing": false
+    },
+    {
+      "date": "2025-12-05",
+      "commercialExSPR": 425691.0,
+      "missing": false
+    },
+    {
+      "date": "2025-11-28",
+      "commercialExSPR": 427503.0,
+      "missing": false
+    },
+    {
+      "date": "2025-11-21",
+      "commercialExSPR": 426929.0,
+      "missing": false
+    },
+    {
+      "date": "2025-11-14",
+      "commercialExSPR": 424155.0,
+      "missing": false
+    },
+    {
+      "date": "2025-11-07",
+      "commercialExSPR": 427581.0,
+      "missing": false
+    },
+    {
+      "date": "2025-10-31",
+      "commercialExSPR": 421168.0,
+      "missing": false
+    },
+    {
+      "date": "2025-10-24",
+      "commercialExSPR": 415966.0,
+      "missing": false
+    },
+    {
+      "date": "2025-10-17",
+      "commercialExSPR": 422824.0,
+      "missing": false
+    },
+    {
+      "date": "2025-10-10",
+      "commercialExSPR": 423785.0,
+      "missing": false
+    },
+    {
+      "date": "2025-10-03",
+      "commercialExSPR": 420261.0,
+      "missing": false
+    },
+    {
+      "date": "2025-09-26",
+      "commercialExSPR": 416546.0,
+      "missing": false
+    },
+    {
+      "date": "2025-09-19",
+      "commercialExSPR": 414754.0,
+      "missing": false
+    },
+    {
+      "date": "2025-09-12",
+      "commercialExSPR": 415361.0,
+      "missing": false
+    },
+    {
+      "date": "2025-09-05",
+      "commercialExSPR": 424646.0,
+      "missing": false
+    },
+    {
+      "date": "2025-08-29",
+      "commercialExSPR": 420707.0,
+      "missing": false
+    },
+    {
+      "date": "2025-08-22",
+      "commercialExSPR": 418292.0,
+      "missing": false
+    },
+    {
+      "date": "2025-08-15",
+      "commercialExSPR": 420684.0,
+      "missing": false
+    },
+    {
+      "date": "2025-08-08",
+      "commercialExSPR": 426698.0,
+      "missing": false
+    },
+    {
+      "date": "2025-08-01",
+      "commercialExSPR": 423662.0,
+      "missing": false
+    },
+    {
+      "date": "2025-07-25",
+      "commercialExSPR": 426691.0,
+      "missing": false
+    },
+    {
+      "date": "2025-07-18",
+      "commercialExSPR": 418993.0,
+      "missing": false
+    },
+    {
+      "date": "2025-07-11",
+      "commercialExSPR": 422162.0,
+      "missing": false
+    },
+    {
+      "date": "2025-07-04",
+      "commercialExSPR": 426021.0,
+      "missing": false
+    },
+    {
+      "date": "2025-06-27",
+      "commercialExSPR": 418951.0,
+      "missing": false
+    },
+    {
+      "date": "2025-06-20",
+      "commercialExSPR": 415106.0,
+      "missing": false
+    },
+    {
+      "date": "2025-06-13",
+      "commercialExSPR": 420942.0,
+      "missing": false
+    },
+    {
+      "date": "2025-06-06",
+      "commercialExSPR": 432415.0,
+      "missing": false
+    },
+    {
+      "date": "2025-05-30",
+      "commercialExSPR": 436059.0,
+      "missing": false
+    },
+    {
+      "date": "2025-05-23",
+      "commercialExSPR": 440363.0,
+      "missing": false
+    },
+    {
+      "date": "2025-05-16",
+      "commercialExSPR": 443158.0,
+      "missing": false
+    },
+    {
+      "date": "2025-05-09",
+      "commercialExSPR": 441830.0,
+      "missing": false
+    },
+    {
+      "date": "2025-05-02",
+      "commercialExSPR": 438376.0,
+      "missing": false
+    },
+    {
+      "date": "2025-04-25",
+      "commercialExSPR": 440408.0,
+      "missing": false
+    },
+    {
+      "date": "2025-04-18",
+      "commercialExSPR": 443104.0,
+      "missing": false
+    },
+    {
+      "date": "2025-04-11",
+      "commercialExSPR": 442860.0,
+      "missing": false
+    },
+    {
+      "date": "2025-04-04",
+      "commercialExSPR": 442345.0,
+      "missing": false
+    },
+    {
+      "date": "2025-03-28",
+      "commercialExSPR": 439792.0,
+      "missing": false
+    },
+    {
+      "date": "2025-03-21",
+      "commercialExSPR": 433627.0,
+      "missing": false
+    },
+    {
+      "date": "2025-03-14",
+      "commercialExSPR": 436968.0,
+      "missing": false
+    },
+    {
+      "date": "2025-03-07",
+      "commercialExSPR": 435223.0,
+      "missing": false
+    },
+    {
+      "date": "2025-02-28",
+      "commercialExSPR": 433775.0,
+      "missing": false
+    },
+    {
+      "date": "2025-02-21",
+      "commercialExSPR": 430161.0,
+      "missing": false
+    },
+    {
+      "date": "2025-02-14",
+      "commercialExSPR": 432493.0,
+      "missing": false
+    },
+    {
+      "date": "2025-02-07",
+      "commercialExSPR": 427860.0,
+      "missing": false
+    },
+    {
+      "date": "2025-01-31",
+      "commercialExSPR": 423790.0,
+      "missing": false
+    },
+    {
+      "date": "2025-01-24",
+      "commercialExSPR": 415126.0,
+      "missing": false
+    },
+    {
+      "date": "2025-01-17",
+      "commercialExSPR": 411663.0,
+      "missing": false
+    },
+    {
+      "date": "2025-01-10",
+      "commercialExSPR": 412680.0,
+      "missing": false
+    },
+    {
+      "date": "2025-01-03",
+      "commercialExSPR": 414642.0,
+      "missing": false
+    },
+    {
+      "date": "2024-12-27",
+      "commercialExSPR": 415601.0,
+      "missing": false
+    },
+    {
+      "date": "2024-12-20",
+      "commercialExSPR": 416779.0,
+      "missing": false
+    },
+    {
+      "date": "2024-12-13",
+      "commercialExSPR": 421016.0,
+      "missing": false
+    },
+    {
+      "date": "2024-12-06",
+      "commercialExSPR": 421950.0,
+      "missing": false
+    },
+    {
+      "date": "2024-11-29",
+      "commercialExSPR": 423375.0,
+      "missing": false
+    },
+    {
+      "date": "2024-11-22",
+      "commercialExSPR": 428448.0,
+      "missing": false
+    },
+    {
+      "date": "2024-11-15",
+      "commercialExSPR": 430292.0,
+      "missing": false
+    },
+    {
+      "date": "2024-11-08",
+      "commercialExSPR": 429747.0,
+      "missing": false
+    },
+    {
+      "date": "2024-11-01",
+      "commercialExSPR": 427658.0,
+      "missing": false
+    },
+    {
+      "date": "2024-10-25",
+      "commercialExSPR": 425509.0,
+      "missing": false
+    },
+    {
+      "date": "2024-10-18",
+      "commercialExSPR": 426024.0,
+      "missing": false
+    },
+    {
+      "date": "2024-10-11",
+      "commercialExSPR": 420550.0,
+      "missing": false
+    },
+    {
+      "date": "2024-10-04",
+      "commercialExSPR": 422741.0,
+      "missing": false
+    },
+    {
+      "date": "2024-09-27",
+      "commercialExSPR": 416931.0,
+      "missing": false
+    },
+    {
+      "date": "2024-09-20",
+      "commercialExSPR": 413042.0,
+      "missing": false
+    },
+    {
+      "date": "2024-09-13",
+      "commercialExSPR": 417513.0,
+      "missing": false
+    },
+    {
+      "date": "2024-09-06",
+      "commercialExSPR": 419143.0,
+      "missing": false
+    },
+    {
+      "date": "2024-08-30",
+      "commercialExSPR": 418310.0,
+      "missing": false
+    },
+    {
+      "date": "2024-08-23",
+      "commercialExSPR": 425183.0,
+      "missing": false
+    },
+    {
+      "date": "2024-08-16",
+      "commercialExSPR": 426029.0,
+      "missing": false
+    },
+    {
+      "date": "2024-08-09",
+      "commercialExSPR": 430678.0,
+      "missing": false
+    },
+    {
+      "date": "2024-08-02",
+      "commercialExSPR": 429321.0,
+      "missing": false
+    },
+    {
+      "date": "2024-07-26",
+      "commercialExSPR": 433049.0,
+      "missing": false
+    },
+    {
+      "date": "2024-07-19",
+      "commercialExSPR": 436485.0,
+      "missing": false
+    },
+    {
+      "date": "2024-07-12",
+      "commercialExSPR": 440226.0,
+      "missing": false
+    },
+    {
+      "date": "2024-07-05",
+      "commercialExSPR": 445096.0,
+      "missing": false
+    },
+    {
+      "date": "2024-06-28",
+      "commercialExSPR": 448539.0,
+      "missing": false
+    },
+    {
+      "date": "2024-06-21",
+      "commercialExSPR": 460696.0,
+      "missing": false
+    },
+    {
+      "date": "2024-06-14",
+      "commercialExSPR": 457105.0,
+      "missing": false
+    },
+    {
+      "date": "2024-06-07",
+      "commercialExSPR": 459652.0,
+      "missing": false
+    },
+    {
+      "date": "2024-05-31",
+      "commercialExSPR": 455922.0,
+      "missing": false
+    },
+    {
+      "date": "2024-05-24",
+      "commercialExSPR": 454689.0,
+      "missing": false
+    },
+    {
+      "date": "2024-05-17",
+      "commercialExSPR": 458845.0,
+      "missing": false
+    },
+    {
+      "date": "2024-05-10",
+      "commercialExSPR": 457020.0,
+      "missing": false
+    },
+    {
+      "date": "2024-05-03",
+      "commercialExSPR": 459528.0,
+      "missing": false
+    },
+    {
+      "date": "2024-04-26",
+      "commercialExSPR": 460890.0,
+      "missing": false
+    },
+    {
+      "date": "2024-04-19",
+      "commercialExSPR": 453625.0,
+      "missing": false
+    },
+    {
+      "date": "2024-04-12",
+      "commercialExSPR": 459993.0,
+      "missing": false
+    },
+    {
+      "date": "2024-04-05",
+      "commercialExSPR": 457258.0,
+      "missing": false
+    },
+    {
+      "date": "2024-03-29",
+      "commercialExSPR": 451417.0,
+      "missing": false
+    },
+    {
+      "date": "2024-03-22",
+      "commercialExSPR": 448207.0,
+      "missing": false
+    },
+    {
+      "date": "2024-03-15",
+      "commercialExSPR": 445042.0,
+      "missing": false
+    },
+    {
+      "date": "2024-03-08",
+      "commercialExSPR": 446994.0,
+      "missing": false
+    },
+    {
+      "date": "2024-03-01",
+      "commercialExSPR": 448530.0,
+      "missing": false
+    },
+    {
+      "date": "2024-02-23",
+      "commercialExSPR": 447163.0,
+      "missing": false
+    },
+    {
+      "date": "2024-02-16",
+      "commercialExSPR": 442964.0,
+      "missing": false
+    },
+    {
+      "date": "2024-02-09",
+      "commercialExSPR": 439450.0,
+      "missing": false
+    },
+    {
+      "date": "2024-02-02",
+      "commercialExSPR": 427432.0,
+      "missing": false
+    },
+    {
+      "date": "2024-01-26",
+      "commercialExSPR": 421912.0,
+      "missing": false
+    },
+    {
+      "date": "2024-01-19",
+      "commercialExSPR": 420678.0,
+      "missing": false
+    },
+    {
+      "date": "2024-01-12",
+      "commercialExSPR": 429911.0,
+      "missing": false
+    },
+    {
+      "date": "2024-01-05",
+      "commercialExSPR": 432403.0,
+      "missing": false
+    },
+    {
+      "date": "2023-12-29",
+      "commercialExSPR": 431065.0,
+      "missing": false
+    },
+    {
+      "date": "2023-12-22",
+      "commercialExSPR": 436568.0,
+      "missing": false
+    },
+    {
+      "date": "2023-12-15",
+      "commercialExSPR": 443479.0,
+      "missing": false
+    },
+    {
+      "date": "2023-12-08",
+      "commercialExSPR": 440773.0,
+      "missing": false
+    },
+    {
+      "date": "2023-12-01",
+      "commercialExSPR": 445031.0,
+      "missing": false
+    },
+    {
+      "date": "2023-11-24",
+      "commercialExSPR": 449664.0,
+      "missing": false
+    },
+    {
+      "date": "2023-11-17",
+      "commercialExSPR": 448054.0,
+      "missing": false
+    },
+    {
+      "date": "2023-11-10",
+      "commercialExSPR": 439354.0,
+      "missing": false
+    },
+    {
+      "date": "2023-11-03",
+      "commercialExSPR": 435762.0,
+      "missing": false
+    },
+    {
+      "date": "2023-10-27",
+      "commercialExSPR": 421893.0,
+      "missing": false
+    },
+    {
+      "date": "2023-10-20",
+      "commercialExSPR": 421120.0,
+      "missing": false
+    },
+    {
+      "date": "2023-10-13",
+      "commercialExSPR": 419748.0,
+      "missing": false
+    },
+    {
+      "date": "2023-10-06",
+      "commercialExSPR": 424239.0,
+      "missing": false
+    },
+    {
+      "date": "2023-09-29",
+      "commercialExSPR": 414063.0,
+      "missing": false
+    },
+    {
+      "date": "2023-09-22",
+      "commercialExSPR": 416287.0,
+      "missing": false
+    },
+    {
+      "date": "2023-09-15",
+      "commercialExSPR": 418456.0,
+      "missing": false
+    },
+    {
+      "date": "2023-09-08",
+      "commercialExSPR": 420592.0,
+      "missing": false
+    },
+    {
+      "date": "2023-09-01",
+      "commercialExSPR": 416637.0,
+      "missing": false
+    },
+    {
+      "date": "2023-08-25",
+      "commercialExSPR": 422944.0,
+      "missing": false
+    },
+    {
+      "date": "2023-08-18",
+      "commercialExSPR": 433528.0,
+      "missing": false
+    },
+    {
+      "date": "2023-08-11",
+      "commercialExSPR": 439662.0,
+      "missing": false
+    },
+    {
+      "date": "2023-08-04",
+      "commercialExSPR": 445622.0,
+      "missing": false
+    },
+    {
+      "date": "2023-07-28",
+      "commercialExSPR": 439771.0,
+      "missing": false
+    },
+    {
+      "date": "2023-07-21",
+      "commercialExSPR": 456820.0,
+      "missing": false
+    },
+    {
+      "date": "2023-07-14",
+      "commercialExSPR": 457420.0,
+      "missing": false
+    },
+    {
+      "date": "2023-07-07",
+      "commercialExSPR": 458128.0,
+      "missing": false
+    },
+    {
+      "date": "2023-06-30",
+      "commercialExSPR": 452182.0,
+      "missing": false
+    },
+    {
+      "date": "2023-06-23",
+      "commercialExSPR": 453690.0,
+      "missing": false
+    },
+    {
+      "date": "2023-06-16",
+      "commercialExSPR": 463293.0,
+      "missing": false
+    },
+    {
+      "date": "2023-06-09",
+      "commercialExSPR": 467124.0,
+      "missing": false
+    },
+    {
+      "date": "2023-06-02",
+      "commercialExSPR": 459205.0,
+      "missing": false
+    },
+    {
+      "date": "2023-05-26",
+      "commercialExSPR": 459657.0,
+      "missing": false
+    },
+    {
+      "date": "2023-05-19",
+      "commercialExSPR": 455168.0,
+      "missing": false
+    },
+    {
+      "date": "2023-05-12",
+      "commercialExSPR": 467624.0,
+      "missing": false
+    },
+    {
+      "date": "2023-05-05",
+      "commercialExSPR": 462584.0,
+      "missing": false
+    },
+    {
+      "date": "2023-04-28",
+      "commercialExSPR": 459633.0,
+      "missing": false
+    },
+    {
+      "date": "2023-04-21",
+      "commercialExSPR": 460914.0,
+      "missing": false
+    },
+    {
+      "date": "2023-04-14",
+      "commercialExSPR": 465968.0,
+      "missing": false
+    },
+    {
+      "date": "2023-04-07",
+      "commercialExSPR": 470549.0,
+      "missing": false
+    },
+    {
+      "date": "2023-03-31",
+      "commercialExSPR": 469952.0,
+      "missing": false
+    },
+    {
+      "date": "2023-03-24",
+      "commercialExSPR": 473691.0,
+      "missing": false
+    },
+    {
+      "date": "2023-03-17",
+      "commercialExSPR": 481180.0,
+      "missing": false
+    },
+    {
+      "date": "2023-03-10",
+      "commercialExSPR": 480063.0,
+      "missing": false
+    },
+    {
+      "date": "2023-03-03",
+      "commercialExSPR": 478513.0,
+      "missing": false
+    },
+    {
+      "date": "2023-02-24",
+      "commercialExSPR": 480207.0,
+      "missing": false
+    },
+    {
+      "date": "2023-02-17",
+      "commercialExSPR": 479041.0,
+      "missing": false
+    },
+    {
+      "date": "2023-02-10",
+      "commercialExSPR": 471394.0,
+      "missing": false
+    },
+    {
+      "date": "2023-02-03",
+      "commercialExSPR": 455111.0,
+      "missing": false
+    },
+    {
+      "date": "2023-01-27",
+      "commercialExSPR": 452688.0,
+      "missing": false
+    },
+    {
+      "date": "2023-01-20",
+      "commercialExSPR": 448548.0,
+      "missing": false
+    },
+    {
+      "date": "2023-01-13",
+      "commercialExSPR": 448015.0,
+      "missing": false
+    },
+    {
+      "date": "2023-01-06",
+      "commercialExSPR": 439607.0,
+      "missing": false
+    },
+    {
+      "date": "2022-12-30",
+      "commercialExSPR": 420646.0,
+      "missing": false
+    },
+    {
+      "date": "2022-12-23",
+      "commercialExSPR": 418952.0,
+      "missing": false
+    },
+    {
+      "date": "2022-12-16",
+      "commercialExSPR": 418234.0,
+      "missing": false
+    },
+    {
+      "date": "2022-12-09",
+      "commercialExSPR": 424129.0,
+      "missing": false
+    },
+    {
+      "date": "2022-12-02",
+      "commercialExSPR": 413898.0,
+      "missing": false
+    },
+    {
+      "date": "2022-11-25",
+      "commercialExSPR": 419084.0,
+      "missing": false
+    },
+    {
+      "date": "2022-11-18",
+      "commercialExSPR": 431665.0,
+      "missing": false
+    },
+    {
+      "date": "2022-11-11",
+      "commercialExSPR": 435355.0,
+      "missing": false
+    },
+    {
+      "date": "2022-11-04",
+      "commercialExSPR": 440755.0,
+      "missing": false
+    },
+    {
+      "date": "2022-10-28",
+      "commercialExSPR": 436830.0,
+      "missing": false
+    },
+    {
+      "date": "2022-10-21",
+      "commercialExSPR": 439945.0,
+      "missing": false
+    },
+    {
+      "date": "2022-10-14",
+      "commercialExSPR": 437357.0,
+      "missing": false
+    },
+    {
+      "date": "2022-10-07",
+      "commercialExSPR": 439082.0,
+      "missing": false
+    },
+    {
+      "date": "2022-09-30",
+      "commercialExSPR": 429203.0,
+      "missing": false
+    },
+    {
+      "date": "2022-09-23",
+      "commercialExSPR": 430559.0,
+      "missing": false
+    },
+    {
+      "date": "2022-09-16",
+      "commercialExSPR": 430774.0,
+      "missing": false
+    },
+    {
+      "date": "2022-09-09",
+      "commercialExSPR": 429633.0,
+      "missing": false
+    },
+    {
+      "date": "2022-09-02",
+      "commercialExSPR": 427191.0,
+      "missing": false
+    },
+    {
+      "date": "2022-08-26",
+      "commercialExSPR": 418346.0,
+      "missing": false
+    },
+    {
+      "date": "2022-08-19",
+      "commercialExSPR": 421672.0,
+      "missing": false
+    },
+    {
+      "date": "2022-08-12",
+      "commercialExSPR": 424954.0,
+      "missing": false
+    },
+    {
+      "date": "2022-08-05",
+      "commercialExSPR": 432010.0,
+      "missing": false
+    },
+    {
+      "date": "2022-07-29",
+      "commercialExSPR": 426553.0,
+      "missing": false
+    },
+    {
+      "date": "2022-07-22",
+      "commercialExSPR": 422086.0,
+      "missing": false
+    },
+    {
+      "date": "2022-07-15",
+      "commercialExSPR": 426609.0,
+      "missing": false
+    },
+    {
+      "date": "2022-07-08",
+      "commercialExSPR": 427054.0,
+      "missing": false
+    },
+    {
+      "date": "2022-07-01",
+      "commercialExSPR": 423800.0,
+      "missing": false
+    },
+    {
+      "date": "2022-06-24",
+      "commercialExSPR": 415566.0,
+      "missing": false
+    },
+    {
+      "date": "2022-06-17",
+      "commercialExSPR": 418328.0,
+      "missing": false
+    },
+    {
+      "date": "2022-06-10",
+      "commercialExSPR": 418714.0,
+      "missing": false
+    },
+    {
+      "date": "2022-06-03",
+      "commercialExSPR": 416758.0,
+      "missing": false
+    },
+    {
+      "date": "2022-05-27",
+      "commercialExSPR": 414733.0,
+      "missing": false
+    },
+    {
+      "date": "2022-05-20",
+      "commercialExSPR": 419801.0,
+      "missing": false
+    },
+    {
+      "date": "2022-05-13",
+      "commercialExSPR": 420820.0,
+      "missing": false
+    },
+    {
+      "date": "2022-05-06",
+      "commercialExSPR": 424214.0,
+      "missing": false
+    },
+    {
+      "date": "2022-04-29",
+      "commercialExSPR": 415727.0,
+      "missing": false
+    },
+    {
+      "date": "2022-04-22",
+      "commercialExSPR": 414424.0,
+      "missing": false
+    },
+    {
+      "date": "2022-04-15",
+      "commercialExSPR": 413733.0,
+      "missing": false
+    },
+    {
+      "date": "2022-04-08",
+      "commercialExSPR": 421753.0,
+      "missing": false
+    },
+    {
+      "date": "2022-04-01",
+      "commercialExSPR": 412371.0,
+      "missing": false
+    },
+    {
+      "date": "2022-03-25",
+      "commercialExSPR": 409950.0,
+      "missing": false
+    },
+    {
+      "date": "2022-03-18",
+      "commercialExSPR": 413399.0,
+      "missing": false
+    },
+    {
+      "date": "2022-03-11",
+      "commercialExSPR": 415907.0,
+      "missing": false
+    },
+    {
+      "date": "2022-03-04",
+      "commercialExSPR": 411562.0,
+      "missing": false
+    },
+    {
+      "date": "2022-02-25",
+      "commercialExSPR": 413425.0,
+      "missing": false
+    },
+    {
+      "date": "2022-02-18",
+      "commercialExSPR": 416022.0,
+      "missing": false
+    },
+    {
+      "date": "2022-02-11",
+      "commercialExSPR": 411508.0,
+      "missing": false
+    },
+    {
+      "date": "2022-02-04",
+      "commercialExSPR": 410387.0,
+      "missing": false
+    },
+    {
+      "date": "2022-01-28",
+      "commercialExSPR": 415143.0,
+      "missing": false
+    },
+    {
+      "date": "2022-01-21",
+      "commercialExSPR": 416190.0,
+      "missing": false
+    },
+    {
+      "date": "2022-01-14",
+      "commercialExSPR": 413813.0,
+      "missing": false
+    },
+    {
+      "date": "2022-01-07",
+      "commercialExSPR": 413298.0,
+      "missing": false
+    },
+    {
+      "date": "2021-12-31",
+      "commercialExSPR": 417851.0,
+      "missing": false
+    },
+    {
+      "date": "2021-12-24",
+      "commercialExSPR": 419995.0,
+      "missing": false
+    },
+    {
+      "date": "2021-12-17",
+      "commercialExSPR": 423571.0,
+      "missing": false
+    },
+    {
+      "date": "2021-12-10",
+      "commercialExSPR": 428286.0,
+      "missing": false
+    },
+    {
+      "date": "2021-12-03",
+      "commercialExSPR": 432870.0,
+      "missing": false
+    },
+    {
+      "date": "2021-11-26",
+      "commercialExSPR": 433111.0,
+      "missing": false
+    },
+    {
+      "date": "2021-11-19",
+      "commercialExSPR": 434020.0,
+      "missing": false
+    },
+    {
+      "date": "2021-11-12",
+      "commercialExSPR": 433003.0,
+      "missing": false
+    },
+    {
+      "date": "2021-11-05",
+      "commercialExSPR": 435104.0,
+      "missing": false
+    },
+    {
+      "date": "2021-10-29",
+      "commercialExSPR": 434102.0,
+      "missing": false
+    },
+    {
+      "date": "2021-10-22",
+      "commercialExSPR": 430812.0,
+      "missing": false
+    },
+    {
+      "date": "2021-10-15",
+      "commercialExSPR": 426544.0,
+      "missing": false
+    },
+    {
+      "date": "2021-10-08",
+      "commercialExSPR": 426975.0,
+      "missing": false
+    },
+    {
+      "date": "2021-10-01",
+      "commercialExSPR": 420887.0,
+      "missing": false
+    },
+    {
+      "date": "2021-09-24",
+      "commercialExSPR": 418542.0,
+      "missing": false
+    },
+    {
+      "date": "2021-09-17",
+      "commercialExSPR": 413964.0,
+      "missing": false
+    },
+    {
+      "date": "2021-09-10",
+      "commercialExSPR": 417445.0,
+      "missing": false
+    },
+    {
+      "date": "2021-09-03",
+      "commercialExSPR": 423867.0,
+      "missing": false
+    },
+    {
+      "date": "2021-08-27",
+      "commercialExSPR": 425395.0,
+      "missing": false
+    },
+    {
+      "date": "2021-08-20",
+      "commercialExSPR": 432564.0,
+      "missing": false
+    },
+    {
+      "date": "2021-08-13",
+      "commercialExSPR": 435544.0,
+      "missing": false
+    },
+    {
+      "date": "2021-08-06",
+      "commercialExSPR": 438777.0,
+      "missing": false
+    },
+    {
+      "date": "2021-07-30",
+      "commercialExSPR": 439225.0,
+      "missing": false
+    },
+    {
+      "date": "2021-07-23",
+      "commercialExSPR": 435598.0,
+      "missing": false
+    },
+    {
+      "date": "2021-07-16",
+      "commercialExSPR": 439687.0,
+      "missing": false
+    },
+    {
+      "date": "2021-07-09",
+      "commercialExSPR": 437580.0,
+      "missing": false
+    },
+    {
+      "date": "2021-07-02",
+      "commercialExSPR": 445476.0,
+      "missing": false
+    },
+    {
+      "date": "2021-06-25",
+      "commercialExSPR": 452342.0,
+      "missing": false
+    },
+    {
+      "date": "2021-06-18",
+      "commercialExSPR": 459060.0,
+      "missing": false
+    },
+    {
+      "date": "2021-06-11",
+      "commercialExSPR": 466674.0,
+      "missing": false
+    },
+    {
+      "date": "2021-06-04",
+      "commercialExSPR": 474029.0,
+      "missing": false
+    },
+    {
+      "date": "2021-05-28",
+      "commercialExSPR": 479270.0,
+      "missing": false
+    },
+    {
+      "date": "2021-05-21",
+      "commercialExSPR": 484349.0,
+      "missing": false
+    },
+    {
+      "date": "2021-05-14",
+      "commercialExSPR": 486011.0,
+      "missing": false
+    },
+    {
+      "date": "2021-05-07",
+      "commercialExSPR": 484691.0,
+      "missing": false
+    },
+    {
+      "date": "2021-04-30",
+      "commercialExSPR": 485117.0,
+      "missing": false
+    },
+    {
+      "date": "2021-04-23",
+      "commercialExSPR": 493107.0,
+      "missing": false
+    },
+    {
+      "date": "2021-04-16",
+      "commercialExSPR": 493017.0,
+      "missing": false
+    },
+    {
+      "date": "2021-04-09",
+      "commercialExSPR": 492423.0,
+      "missing": false
+    },
+    {
+      "date": "2021-04-02",
+      "commercialExSPR": 498313.0,
+      "missing": false
+    },
+    {
+      "date": "2021-03-26",
+      "commercialExSPR": 501835.0,
+      "missing": false
+    },
+    {
+      "date": "2021-03-19",
+      "commercialExSPR": 502711.0,
+      "missing": false
+    },
+    {
+      "date": "2021-03-12",
+      "commercialExSPR": 500799.0,
+      "missing": false
+    },
+    {
+      "date": "2021-03-05",
+      "commercialExSPR": 498403.0,
+      "missing": false
+    },
+    {
+      "date": "2021-02-26",
+      "commercialExSPR": 484605.0,
+      "missing": false
+    },
+    {
+      "date": "2021-02-19",
+      "commercialExSPR": 463042.0,
+      "missing": false
+    },
+    {
+      "date": "2021-02-12",
+      "commercialExSPR": 461757.0,
+      "missing": false
+    },
+    {
+      "date": "2021-02-05",
+      "commercialExSPR": 469014.0,
+      "missing": false
+    },
+    {
+      "date": "2021-01-29",
+      "commercialExSPR": 475659.0,
+      "missing": false
+    },
+    {
+      "date": "2021-01-22",
+      "commercialExSPR": 476653.0,
+      "missing": false
+    },
+    {
+      "date": "2021-01-15",
+      "commercialExSPR": 486563.0,
+      "missing": false
+    },
+    {
+      "date": "2021-01-08",
+      "commercialExSPR": 482211.0,
+      "missing": false
+    },
+    {
+      "date": "2021-01-01",
+      "commercialExSPR": 485459.0,
+      "missing": false
+    },
+    {
+      "date": "2020-12-25",
+      "commercialExSPR": 493469.0,
+      "missing": false
+    },
+    {
+      "date": "2020-12-18",
+      "commercialExSPR": 499534.0,
+      "missing": false
+    },
+    {
+      "date": "2020-12-11",
+      "commercialExSPR": 500096.0,
+      "missing": false
+    },
+    {
+      "date": "2020-12-04",
+      "commercialExSPR": 503231.0,
+      "missing": false
+    }
+  ],
+  "through": "2026-12-16",
+  "missingDates": [],
+  "limitations": [
+    "Weekly national commercial crude stocks excluding SPR in thousand barrels, latest published vintage.",
+    "Through filters observation dates. This retrieval is a current vintage. Do not use it for decisions before availableToStudyAt."
+  ]
+}

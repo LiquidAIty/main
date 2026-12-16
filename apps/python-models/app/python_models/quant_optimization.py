@@ -119,7 +119,8 @@ def _comparison_page(studies, events, timeframe, period, offset, limit, bot):
         if key in unique:
             duplicates += 1
             continue
-        unique[key] = dict(event, ticker=key[0], bot=name, engine=study['engine'])
+        unique[key] = dict(event, ticker=key[0], bot=name, engine=study['engine'],
+                           campaignId=study.get('campaign'),sessions=study.get('sessions'))
     def measured(row):
         return isinstance(row['pnl'], (float, int)) and isfinite(row['pnl'])
     ordered = sorted(unique.values(), key=lambda r: (not measured(r), -r['pnl'] if measured(r) else 0,
@@ -131,19 +132,25 @@ def _comparison_page(studies, events, timeframe, period, offset, limit, bot):
         pairs = [r for r in ordered if r['ticker'] == ticker]
         best = next((r for r in pairs if measured(r)), None)
         by_ticker[ticker] = dict(completed=len(pairs), profitable=sum(measured(r) and r['pnl'] > 0 for r in pairs),
+                                 sessions=sorted({r['sessions'] for r in pairs if r.get('sessions') is not None}),
+                                 zeroClosedTrades=sum(r.get('trades')==0 for r in pairs),
                                  best={k:best[k] for k in ('bot','pnl','drawdown','trades','studyId','solution')} if best else None)
     page = ordered[offset:offset+limit]
+    from collections import Counter
+    coverage=Counter(r.get('sessions') for r in ordered)
+    coverage_note=('Results have unequal or unknown session coverage. Compare only matched dates and available sessions.'
+                   if len(coverage)>1 or None in coverage else 'Session counts agree. Verify dates for matched comparisons.')
     return dict(source='Quant Run All', timeframe=timeframe, period=list(period), studies=len(studies),
                 tickers=len(tickers), bots=len(names), completedPairs=len(ordered), duplicatesExcluded=duplicates,
                 profitablePairs=sum(measured(r) and r['pnl'] > 0 for r in ordered),
-                byTicker=by_ticker, ranking=page,
+                byTicker=by_ticker, ranking=page,sessionCounts={str(k):v for k,v in coverage.items()},coverageNote=coverage_note,
                 nextOffset=offset+len(page) if offset+len(page)<len(ordered) else None,
                 basis='Independent historical simulations. USD pnl is ending marked P&L after costs. '
                       'Realized P&L is separate. Drawdown is a fraction. Includes losses and zero trades. '
                       'Highest recorded pnl then alphabetical ties. No portfolio or out-of-sample claim.')
 
 
-def saved_comparison(project, deck, card, mode, *, symbol='', timeframe='', first='', last='',
+def saved_comparison(project, deck, card, mode, *, symbol='', timeframe='', first='', last='', campaignId='',
                      bot='', offset=0, limit=5):
     """Read scoped study metadata and completed receipts without loading charts, forecasts or equity paths."""
     from app.python_models.quant_count_studies import SCOPED
@@ -153,6 +160,9 @@ def saved_comparison(project, deck, card, mode, *, symbol='', timeframe='', firs
     scope = (project, deck, card)
     filters = [SCOPED]
     params = list(scope)
+    if campaignId:
+        filters.append("data_provenance->>'campaignId'=%s")
+        params.append(campaignId)
     if mode == 'comparison':
         timeframe = timeframe or '1Day'
     for key, value in [('timeframe',timeframe),('ticker',symbol.strip().upper()),('first',first),('last',last)]:
@@ -166,6 +176,9 @@ def saved_comparison(project, deck, card, mode, *, symbol='', timeframe='', firs
             raise TradingBoundaryError('Saved studies require the owning Quant Card.')
         cur.execute(f"""SELECT lifecycle_run_id::text AS id, data_provenance->'definition' AS definition,
             data_provenance->>'campaignId' AS campaign, data_provenance->>'executionEngine' AS engine,
+            data_provenance->'coverage'->'evaluationSessions' AS sessions,
+            coalesce(data_provenance->'definition'->'budget',data_provenance->'submitted') AS expected,
+            jsonb_array_length(lifecycle_events) AS settled,error_code,
             COALESCE(data_provenance->>'control',status) AS state, created_at, finished_at
             FROM ag_catalog.trading_lifecycle_runs WHERE {' AND '.join(filters)}
             ORDER BY created_at DESC, lifecycle_run_id DESC""", params)
@@ -175,6 +188,7 @@ def saved_comparison(project, deck, card, mode, *, symbol='', timeframe='', firs
             for s in studies[offset:offset+limit]:
                 d = s['definition']
                 page.append(dict(studyId=s['id'],campaignId=s['campaign'],engine=s['engine'],status=s['state'],
+                    name=d.get('name'),expected=s['expected'],settled=s['settled'],failure=s['error_code'],sessions=s['sessions'],
                     ticker=d.get('ticker'),timeframe=d.get('timeframe'),first=d.get('first'),last=d.get('last'),
                     validationStart=(d.get('evolution') or {}).get('validationStart'),
                     runAllMember=s['state']=='completed' and _comparison_member(d),
@@ -199,7 +213,10 @@ def saved_comparison(project, deck, card, mode, *, symbol='', timeframe='', firs
             AND jsonb_typeof(e.metrics)='object' AND e.phase IS DISTINCT FROM 'validation'
             AND coalesce(e.genome->>'category','original')='original'
             ORDER BY r.created_at DESC,r.lifecycle_run_id DESC,e.ordinality""", (*scope,list(selected)))
-        return _comparison_page(selected,cur.fetchall(),timeframe,period,offset,limit,bot)
+        report=_comparison_page(selected,cur.fetchall(),timeframe,period,offset,limit,bot)
+        report['campaignId']=campaignId or None
+        if campaignId:report['source']='Quant campaign'
+        return report
 
 
 def ticker_results(project, deck, card, ticker='', mode='', result_id='', *, include_memory=False):

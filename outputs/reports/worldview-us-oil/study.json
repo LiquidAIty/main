@@ -1,0 +1,24 @@
+{
+  "startedAt": "2026-12-16T02:20:27.632812+00:00",
+  "title": "US oil",
+  "sources": {
+    "tanker_calls": [
+      "IMF PortWatch",
+      "US tanker port calls and estimated trade, UTC days. No cargo identification."
+    ],
+    "crude_stocks": [
+      "EIA WPSR",
+      "Weekly national commercial crude stocks excluding SPR in thousand barrels, latest published vintage."
+    ],
+    "crude_flows": [
+      "EIA WPSR",
+      "Weekly US crude oil flows in thousand barrels/day from the published balance sheet."
+    ],
+    "gulf_imagery": [
+      "Copernicus Sentinel-2 / Earth Search",
+      "Houston area optical scenes. Tile cloud is not site quality. No storage inference."
+    ]
+  },
+  "scope": "Public data only. Never issue orders.",
+  "availability": "Use retrieval time at the earliest. No historical reconstruction of releases."
+}

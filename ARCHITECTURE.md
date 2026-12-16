@@ -416,6 +416,20 @@ A lower tier never fills a higher tier.
 
 ## Controlled imported and vendored roots
 
+**WorldView workstation imagery.** In [God’s Eye View](https://github.com/bilawalsidhu/gods-eye-view)
+0.1.1 at `81eb44340d90feda5b5283438f6e5fdad5cabbdd`, `src/app/directApplication.js` selects
+the native ion resource for Google asset 2275207 on the compiled loopback workstation.
+The stock helper accepts a browser key or a global ion token. The local build must keep installation
+credentials on the provider, so this one branch uses the public per-asset server option and the
+same Cesium tileset, credits, selection, fallback and teardown. The proxy serves only that descriptor.
+`deploy/oci/worldview-server.test.mjs` covers origin, asset scope, credit retention and key isolation.
+The same scene exposes `displayObservations` to the mounted host because the upstream focus
+command can move the camera but cannot draw a bounded observation set. The viewer owns these
+temporary Cesium entities. Switching sources, clearing or unmounting removes them. The Data
+drawer contract is covered by `WorldViewSurface.spec.tsx`. Remove the display hook when the
+upstream scene exposes the equivalent, and remove the workstation branch and its route together
+if the tileset helper gains a scoped server parameter.
+
 The current `HermesLatest` source is based on Hermes Agent v0.23.3. The 0.23.0 entries
 below document the original fork baselines and their earlier proof. The refresh uses
 `persistence.bindings.handoff_head` for reset-aware Bot Chat lookup and enforces the
@@ -430,8 +444,11 @@ protocol, configuration, hook, or existing adapter boundary. A justified vendor 
 exact files/symbols, preserved upstream behavior, tests, fork cost, and rollback.
 
 The source-wired WorldView launcher is `scripts/start-worldview.ps1` (package script `dev:worldview`).
-ShadowBroker/WorldSignals is no longer an application workspace, published tool family, or startup
-dependency. Its separate source history and private data are not replacements for WorldView.
+WorldSignals is a source for WorldView. The installed Shadowbroker backend's Earth and radar
+readers run on demand through `worldsignals_client.py`, pinned by image digest with no host
+mounts or published ports. `worldview.read` and the authorized Project observations route
+use the same bounded readers. The historical WorldSignals workspace, separate agent,
+general command channel, frontend and peer services stay disabled.
 These source paths do not establish loaded-service or product acceptance.
 
 The Trading forecast tool also has two bounded, source-pinned Jev adapters. The complete

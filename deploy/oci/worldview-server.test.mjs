@@ -19,9 +19,9 @@ const expectedProviders = [
   'openai-realtime-proxy', 'google-places-context-proxy',
 ];
 
-function http(server, path, { method = 'GET', body } = {}) {
+function http(server, path, { method = 'GET', body, headers } = {}) {
   return new Promise((resolve, reject) => {
-    const req = request({ hostname: '127.0.0.1', port: server.address().port, path, method }, (res) => {
+    const req = request({ hostname: '127.0.0.1', port: server.address().port, path, method, headers }, (res) => {
       const chunks = [];
       res.on('data', (chunk) => chunks.push(chunk));
       res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, text: Buffer.concat(chunks).toString() }));
@@ -30,6 +30,49 @@ function http(server, path, { method = 'GET', body } = {}) {
     req.end(body);
   });
 }
+
+test('workstation serves only the native Earth descriptor and limits satellite reads to its own origin', async (t) => {
+  const server = createWorldViewServer();
+  const old = process.env.CESIUM_ION_TOKEN;
+  t.after(() => {
+    if (old === undefined) delete process.env.CESIUM_ION_TOKEN;
+    else process.env.CESIUM_ION_TOKEN = old;
+    server.closeAllConnections();
+    server.close();
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const path = '/cesium-ion/v1/assets/2275207/endpoint';
+  const headers = { host: '127.0.0.1:4173', 'sec-fetch-site': 'same-origin' };
+  delete process.env.CESIUM_ION_TOKEN;
+  assert.equal((await http(server, path)).status, 403);
+  assert.equal((await http(server, path, { headers })).status, 503);
+  assert.equal((await http(server, path.replace('2275207', '1'), { headers })).status, 404);
+  const origin = 'http://127.0.0.1:4173';
+  const satelliteRequest = t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 503 }));
+  const local = await http(server, '/api/celestrak/invalid-group', { headers: { origin } });
+  assert.equal(local.headers['access-control-allow-origin'], origin);
+  const remote = await http(server, '/api/celestrak/invalid-group', { headers: { origin: 'https://example.org' } });
+  assert.equal(remote.headers['access-control-allow-origin'], undefined);
+  satelliteRequest.mock.restore();
+  process.env.CESIUM_ION_TOKEN = 'test-installation-only';
+  const root = 'https://tile.googleapis.com/v1/3dtiles/root.json?key=test';
+  let endpoint = root;
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, 'https://api.cesium.com/v1/assets/2275207/endpoint');
+    assert.equal(options.headers.Authorization, 'Bearer test-installation-only');
+    return Response.json({ type: '3DTILES', externalType: '3DTILES', options: { url: endpoint },
+      attributions: [{ html: 'credit' }], accessToken: 'test-installation-only' });
+  });
+  const result = await http(server, path + '?access_token=ignored', { headers });
+  assert.equal(result.status, 200);
+  assert.equal(result.headers['cache-control'], 'private, no-store');
+  assert.equal(JSON.parse(result.text).options.url, root);
+  assert.equal(JSON.parse(result.text).attributions[0].html, 'credit');
+  assert.doesNotMatch(result.text, /test-installation-only/);
+  endpoint = 'https://example.org/v1/3dtiles/root.json?key=test';
+  assert.equal((await http(server, path, { headers })).status, 502);
+});
 
 test('production server retains native providers, HTTP semantics, static boundary and disposal', async (t) => {
   const originalCwd = process.cwd();

@@ -2,7 +2,7 @@
  * Entity: Agent Builder
  * Relationship: This file owns continuous Agent Builder pane resizing, pointer capture, surface-specific minimums, and collision geometry.
  * Entity: Main Chat
- * Relationship: Owns Main's adjustable width and returns a retracted pane to its last reading width.
+ * Relationship: Tracks Main's reading width and preserves the fully expanded endpoint across workspace resizes.
  * Entity: Card Topology
  * Relationship: Holds the Card canvas at its minimum working width when Main covers it.
  * Entity: Project Knowledge Graph
@@ -120,7 +120,10 @@ export default function useAgentBuilderWorkspaceLayout<T extends string>({
   const preferred = workspaceView === 'worldview' ? worldviewChatPanelWidth : standardChatPanelWidth;
   const available = workspaceWidth > 0 ? Math.max(0, workspaceWidth - SPLITTER_WIDTH) : Infinity;
   const floor = companionMinimumWidth(workspaceView);
-  const companionMinWidth = workspaceView === 'worldview' ? floor : Math.min(floor, Math.max(320, available - CHAT_MIN_WIDTH));
+  // The knowledge canvas already spans the whole shell behind Main. Other
+  // applications must stop shrinking at their own usable width.
+  const companionMinWidth = workspaceView === 'knowledge'
+    ? Math.min(floor, Math.max(320, available - CHAT_MIN_WIDTH)) : floor;
   const initialWidth = clamp(available - companionMinWidth, CHAT_MIN_WIDTH, DEFAULT_CHAT_WIDTH);
   const chatPanelWidth = Math.min(preferred ?? initialWidth, available);
 
@@ -130,7 +133,9 @@ export default function useAgentBuilderWorkspaceLayout<T extends string>({
     if (shellWidth <= 0) return Math.max(CHAT_MIN_WIDTH, nextWidth);
     const maximum = Math.max(0, shellWidth - SPLITTER_WIDTH);
     const minimum = Math.min(CHAT_MIN_WIDTH, maximum);
-    return clamp(nextWidth, minimum, maximum);
+    // The full extent is relative to the live workspace. No separate mode
+    // flag is needed and dragging back starts at the actual rendered width.
+    return maximum>0 && nextWidth>=maximum ? Infinity : clamp(nextWidth, minimum, maximum);
   }, []);
 
   const setWidthForKind = useCallback((kind: 'standard' | 'worldview', width: number) => {
@@ -160,10 +165,10 @@ export default function useAgentBuilderWorkspaceLayout<T extends string>({
       }
       setWidthForKind(
         session.kind,
-        mode === 'cancel' ? session.startWidth : session.pendingWidth,
+        mode === 'cancel' ? clampChatWidth(session.startWidth) : session.pendingWidth,
       );
     },
-    [setWidthForKind],
+    [clampChatWidth, setWidthForKind],
   );
 
   useEffect(() => {

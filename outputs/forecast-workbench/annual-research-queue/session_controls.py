@@ -1,10 +1,10 @@
 # Entity: Trading
-# Relationship: Replays fixed intraday rules and matched Stocks in Play controls using the Quant session clock and LumiBot price and cost functions.
+# Relationship: Runs the original intraday decisions on the Quant clock and feeds PineWASM fills, fees and balances back into the same account.
 from bisect import bisect_right
 from collections import defaultdict
 from datetime import datetime,timedelta
 from decimal import Decimal
-from math import floor,fsum,isclose
+from math import fsum,isclose
 from statistics import fmean,median
 from time import perf_counter
 import sys
@@ -12,10 +12,10 @@ import sys
 from session_inputs import FIRST,LAST,FIVE,HOLDOUT,ROOT,HERE,NY,observed,read,write_gzip
 sys.path.insert(0,str(HERE.parent/'CountTrader-ORB-20261210'/'orb-source-comparison'))
 import annual_public_orbs as public
-from annual_public_orbs import FEE,SessionDecisions,ExchangeSessionData
+from annual_public_orbs import FEE,SessionDecisions
 from orb_reference import native_order
-from lumibot.backtesting import BacktestingBroker
-from lumibot.entities import Asset,Order,TradingFee
+from lumibot.entities import Asset,Order
+from app.python_models.quant_pine import session_orders
 import pandas as pd
 
 from app.python_models.count_harvest import harvest_decision
@@ -64,9 +64,6 @@ class SessionMarket:
         self.hour_times=[pd.Timestamp(b['availableAfter']) for b in self.hours]
         self.tape_times=[pd.Timestamp(b['availableAfter']) for b in self.tape]
         self.prepare()
-        start=pd.Timestamp(FIRST,tz=NY).to_pydatetime()
-        end=(pd.Timestamp(LAST,tz=NY)+pd.Timedelta(days=1)).to_pydatetime()
-        self.broker=BacktestingBroker(ExchangeSessionData(start,end,pandas_data={}),connect_stream=False)
 
     def prepare(self):
         volumes=[]
@@ -140,12 +137,11 @@ class SessionMarket:
 
 
 class NativeAccount(SessionDecisions):
-    """Historical event replay using LumiBot order types, matching and fees, with an isolated cash ledger."""
+    """LumiBot order objects and strategy callbacks on the PineWASM session account."""
     batch_replay=True
 
     def __init__(self,market,bot,capital):
         self.source=market
-        self.broker=market.broker
         self.symbol=market.ticker
         self.bot=next((b for b in (*public.BOTS,*public.NEW_REFERENCES) if b.lower()==bot),bot)
         self.stage=1 if self.bot in public.BOTS else 6
@@ -156,7 +152,6 @@ class NativeAccount(SessionDecisions):
         self.units=0
         self.intent={}
         self.day=self.pending=self.active=self.last_tick=None
-        self.buy_trading_fees=self.sell_trading_fees=[TradingFee(percent_fee=FEE)]
         self.r=dict(sessions=[],flatAtCutoff=[],equity=[],decisions=[],fills=[],trades=[])
 
     def get_datetime(self):return self.stamp
@@ -167,23 +162,14 @@ class NativeAccount(SessionDecisions):
     def order_at_bar(self,qty,side,reason,**kwargs):
         if side not in ('buy','sell'):raise ValueError('Long-only research account')
         row=self.events[self.stamp]['bar']
-        args=(side,row['open'],row['high'],row['low'])
-        if 'stop_price' in kwargs:
-            price=self.broker.stop_order(kwargs['stop_price'],*args)
-        elif 'limit_price' in kwargs:
-            price=self.broker.limit_order(kwargs['limit_price'],*args)
-        else:
-            price=row['open']
-        if price is None:return False
-        if side=='buy':
-            qty=min(qty,floor(self.cash/(price*(1+FEE))))
-        if not qty:return False
+        price,delta,cost,balance,position=self.execute_order(row,self.stamp,self.cash,self.units,
+            qty if side=='buy' else -qty,FEE,**kwargs)
+        if not delta:return False
+        qty=abs(delta)
         order=Order(strategy=self.bot,asset=self.source.asset,quantity=qty,side=side,**kwargs)
         self.intent[str(order.identifier)]=reason
-        order.trade_cost=float(self.broker.calculate_trade_cost(order,self,price,quantity=qty))
-        signed=qty if side=='buy' else -qty
-        self.cash-=price*signed+order.trade_cost
-        self.units+=signed
+        order.trade_cost=cost
+        self.cash,self.units=balance,position
         if self.units<0 or self.cash<-.005:raise ValueError('Inventory or funding violation')
         self.on_filled_order(None,order,price,qty,1)
         return True
@@ -198,6 +184,11 @@ class NativeAccount(SessionDecisions):
                 target=None,referenceQuantity=shares,knownAt=opening.isoformat(),side=1,until=expiry.isoformat())]
 
     def run(self,first,last):
+        with session_orders() as (self.execute_order,execution):
+            self.r['executionPath']=execution
+            return self._run_sessions(first,last)
+
+    def _run_sessions(self,first,last):
         if self.bot in REFERENCE:
             self.signals={}
             for day in self.source.sessions:
@@ -282,8 +273,8 @@ def session_results(plan,done):
         record=dict(first=market.sessions[0],last=market.sessions[-1],startingCapital=capital,orders=[],fills=fills,
             decisions=decisions,completedTrades=[dict(pnl=t['net'],session=t['session'],open=fills[i*2],closes=[fills[i*2+1]])
                 for i,t in enumerate(trades)],thresholdTraining=None,dailyEquity=equity,openTrade=None,result=stats,
-            seconds=perf_counter()-started,executionPath=dict(accounting='Historical five-minute cash ledger, simulated fills',
-                version='5Min',signals=bot))
+            seconds=perf_counter()-started,executionPath=dict(result['executionPath'],timeframe='5Min',
+                bars=len(result['equity']),signals=bot))
         event=receipt(record,bars)
         minutes=[t['timestampMinutes'] for t in trades]
         unresolved=sum(t['sameBarDurationUnresolved'] for t in trades)

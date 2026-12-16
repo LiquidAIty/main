@@ -1,6 +1,7 @@
 # Entity: Trading
 # Relationship: Runs Quant and Workbench daily signals through PineWASM and reconciles fills, forecast permissions and account marks with the existing result contracts.
 
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta
 import json
 from math import isfinite
@@ -14,6 +15,7 @@ from zoneinfo import ZoneInfo
 BRIDGE=Path(__file__).with_suffix('.mjs')
 PACKAGE=BRIDGE.parents[4]/'node_modules'/'@aiedge'/'pinewasm'
 ENGINE='pinewasm.daily.v1'
+SESSION_ENGINE='pinewasm.session.v1'
 
 
 def _signals(symbol,bars,start,config,*,workbench=False):
@@ -92,13 +94,63 @@ def _signals(symbol,bars,start,config,*,workbench=False):
                 turtle=turtle,units=settings.maxUnits,addN=settings.addN,stopN=settings.stopN),details
 
 
-def _batch(bars,programs,capital,fee):
+def _host():
     node=shutil.which('node')
     if not node:raise RuntimeError('PineWASM host unavailable')
     env={key:os.environ[key] for key in ('SYSTEMROOT','WINDIR','TEMP','TMP') if key in os.environ}
-    result=subprocess.run([node,'--max-old-space-size=384',str(BRIDGE)],
+    return [node,'--max-old-space-size=384',str(BRIDGE)],dict(env=env,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+
+
+@contextmanager
+def session_orders():
+    """Keep one compiled PineWASM program for the lifetime of the historical account."""
+    command,options=_host()
+    with subprocess.Popen([*command,'--orders'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE,text=True,bufsize=1,**options) as host:
+        def read():
+            line=host.stdout.readline()
+            if not line:
+                raise ValueError('PineWASM order program failed: '+host.stderr.read()[-480:])
+            return json.loads(line)
+        try:
+            timing=read()
+            timing.update(engine=SESSION_ENGINE,accounting='PineWASM',orderEvaluations=0,
+                          version=json.loads((PACKAGE/'package.json').read_text())['version'])
+            def execute(bar,stamp,cash,held,quantity,fee,*,stop_price=None,limit_price=None):
+                if stop_price is not None and limit_price is not None:
+                    raise ValueError('Choose one order type.')
+                kind=1 if stop_price is not None else 2 if limit_price is not None else 0
+                level=stop_price if kind==1 else limit_price if kind==2 else 0
+                values=[float(bar[k]) for k in ('open','high','low','close','volume')]
+                if (not quantity or not float(quantity).is_integer() or fee<0 or (kind and level<=0)
+                        or min(values[:4])<=0 or values[2]>min(values[0],values[3]) or values[1]<max(values[0],values[3])
+                        or stamp.tzinfo is None or datetime.fromisoformat(bar['timestamp'])!=stamp):
+                    raise ValueError('Invalid order or historical candle.')
+                host.stdin.write(json.dumps(dict(bar=[*values,int(stamp.timestamp()*1000)],
+                    order=[float(v) for v in (cash,held,quantity,level,kind,fee)]),allow_nan=False)+'\n')
+                price,delta,cost,balance,position=read()
+                timing['orderEvaluations']+=1
+                if (position!=held+delta or not float(delta).is_integer() or delta*quantity<0 or abs(delta)>abs(quantity)
+                    or (delta and not values[2]<=price<=values[1]) or abs(cost-abs(delta)*price*fee)>.00001
+                    or abs(balance-(cash-price*delta-cost))>.00001):
+                    raise ValueError(f'PineWASM order reconciliation failed at {stamp}: '
+                                     f'{quantity=} {delta=} {position=} {held=} {price=} {level=} {cost=} {cash=} {balance=} {values=}')
+                return price,int(delta),cost,balance,int(position)
+            yield execute,timing
+        finally:
+            host.stdin.close()
+            try:host.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                host.kill()
+                host.wait()
+                raise
+
+
+def _batch(bars,programs,capital,fee):
+    command,options=_host()
+    result=subprocess.run(command,
         input=json.dumps(dict(rows=bars,programs=programs,capital=capital,feeBps=fee),allow_nan=False),
-        text=True,capture_output=True,timeout=150,env=env,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+        text=True,capture_output=True,timeout=150,**options)
     if result.returncode:raise ValueError('PineWASM rejected the batch: '+result.stderr[-380:])
     out=json.loads(result.stdout)
     if [v['id'] for v in out]!=[p['id'] for p in programs]:raise ValueError('Unmatched PineWASM output')

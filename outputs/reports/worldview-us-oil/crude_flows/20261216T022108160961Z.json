@@ -1,0 +1,34 @@
+{
+  "source": "crude_flows",
+  "sourceUrl": "https://ir.eia.gov/wpsr/psw01.2.csv",
+  "provider": "EIA WPSR",
+  "stream": "physical_economic_observation",
+  "retrievedAt": "2026-12-16T02:21:08.160961+00:00",
+  "vintageDate": "2026-12-09",
+  "upstreamLastModified": "Wed, 09 Dec 2026 14:45:17 GMT",
+  "availableToStudyAt": "2026-12-16T02:21:08.160961+00:00",
+  "sourceCount": 1,
+  "records": [
+    {
+      "date": "2026-12-04",
+      "releaseDate": "2026-12-09",
+      "production": 14215.0,
+      "netImports": 2906.0,
+      "imports": 6444.0,
+      "exports": 3538.0,
+      "totalStockChange": -146.0,
+      "sprChange": -484.0,
+      "commercialChange": 337.0,
+      "adjustment": -458.0,
+      "refineryInputs": 17442.0,
+      "transfers": 633.0,
+      "missing": false
+    }
+  ],
+  "through": "2026-12-16",
+  "missingDates": [],
+  "limitations": [
+    "Weekly US crude oil flows in thousand barrels/day from the published balance sheet.",
+    "Through filters observation dates. This retrieval is a current vintage. Do not use it for decisions before availableToStudyAt."
+  ]
+}

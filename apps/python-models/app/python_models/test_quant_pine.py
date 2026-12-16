@@ -1,8 +1,43 @@
 # Entity: Trading
-# Relationship: Verifies PineWASM broker timing, cost reconciliation and independence of strategy lanes in a single prepared batch.
+# Relationship: Verifies PineWASM daily order timing, isolated accounts, forecast vetoes and strict intraday stop and limit triggers.
 
 import pytest
 from app.python_models.quant_pine import _batch, _ledger
+
+
+def test_intraday_orders_use_actual_ohlc_and_exact_unrounded_limit():
+    from datetime import datetime
+    from app.python_models.quant_pine import session_orders
+    stamp=datetime.fromisoformat('2026-01-14T10:25:00-05:00')
+    bar=dict(timestamp=stamp.isoformat(),open=19.385,high=19.4,low=19.3,close=19.38,volume=11629)
+    with session_orders() as (execute,details):
+        assert execute(bar,stamp,99403.6514525,0,5125,.0005,limit_price=19.299999999999997)[1]==0
+        fill=execute(bar,stamp,99403.6514525,0,5125,.0005,limit_price=19.3)
+        assert fill[:3]==pytest.approx((19.3,5125,19.3*5125*.0005))
+        assert execute(bar,stamp,fill[3],fill[4],-5125,.0005,stop_price=19.5)[0]==19.385
+        assert details['orderEvaluations']==3
+
+
+def test_daily_forecast_can_block_entry_and_never_looks_ahead_or_gates_a_sale():
+    from datetime import date,timedelta
+    from app.python_models.quant_pine import workbench_daily
+    from app.python_models.workbench_bots import ForecastContext
+    bars=[]
+    for i in range(29):
+        day=str(date(2026,1,5)+timedelta(days=i))
+        bars.append(dict(session=day,timestamp=day+'T05:00:00Z',availableAfter=day+'T21:00:00Z',
+                         open=10.,low=9.,high=11.,close=10.,volume=900))
+    calls=[]
+    def context(cutoff):
+        calls.append(cutoff)
+        return ForecastContext({'direction':dict(status='complete',normalized=dict(
+            direction='SELL' if len(calls)==1 else 'BUY'))},('direction',))
+    run=workbench_daily('TST',bars,25,dict(bot='buy_and_hold',engine='buy_and_hold',allocation=20),1000,5,context)
+    assert calls==[bars[i]['availableAfter'] for i in (24,25)]
+    assert run['engine']=='PineWASM' and not run['brokerOrdersSubmitted']
+    assert not run['decisions'][0]['entryPermitted'] and run['decisions'][0]['action'] is None
+    assert [(row['session'],row['quantity']) for row in run['fills']]==[(bars[26]['session'],20)]
+    assert run['equity'][-1]['portfolio_value']==pytest.approx(999.9)
 
 
 def test_compiled_broker_uses_previous_signal_next_open_and_round_trip_costs():

@@ -1,0 +1,122 @@
+{
+  "CWEN": {
+    "study": "c25ec53d-d9ff-5af8-b996-5b6ef80ba9bc",
+    "solution": "a69784038a283a509266d93944992e8b07264d4922bd4a80cf2cf8e583da5d55",
+    "strategy": "ehlers_center_gravity",
+    "feed": "sip",
+    "last": {
+      "timestamp": "2026-12-15T05:00:00Z",
+      "session": "2026-12-15",
+      "availableAfter": "2026-12-15T20:00:00-05:00",
+      "open": 31.64,
+      "high": 32.3,
+      "low": 31.47,
+      "close": 31.48,
+      "volume": 1064914.0
+    },
+    "signalEntry": false,
+    "signalExit": false,
+    "historyOverlap": true,
+    "archived": false
+  },
+  "CEG": {
+    "study": "d2f127f7-19cc-5c40-9d21-8d229bd8b563",
+    "solution": "49eedd15a1dc07b098fc4e50220d7b49ac97f80bca8f162e7305f8f4a8b6b0bb",
+    "strategy": "preholiday_exposure",
+    "feed": "sip",
+    "last": {
+      "timestamp": "2026-12-15T05:00:00Z",
+      "session": "2026-12-15",
+      "availableAfter": "2026-12-15T20:00:00-05:00",
+      "open": 236.93,
+      "high": 248.06,
+      "low": 236.67,
+      "close": 242.28,
+      "volume": 4756423.0
+    },
+    "signalEntry": false,
+    "signalExit": false,
+    "historyOverlap": true,
+    "archived": false
+  },
+  "BEP": {
+    "study": "d53b1808-3ac0-5b4b-b47f-941157130858",
+    "solution": "e613f5116b8dd1727177d108d64380e35f0c514e92947a304df5af60dbbb6acd",
+    "strategy": "ehlers_trendflex_cross",
+    "feed": "sip",
+    "last": {
+      "timestamp": "2026-12-15T05:00:00Z",
+      "session": "2026-12-15",
+      "availableAfter": "2026-12-15T20:00:00-05:00",
+      "open": 35.36,
+      "high": 35.87,
+      "low": 34.8,
+      "close": 34.81,
+      "volume": 1082759.0
+    },
+    "signalEntry": false,
+    "signalExit": false,
+    "historyOverlap": true,
+    "archived": false
+  },
+  "NEE": {
+    "study": "e324031a-d268-55da-aef6-36cafce7d55e",
+    "solution": "3ce04deb0fe35b810187fc32c673322500aa69176dd1452d79a90cbb3267426d",
+    "strategy": "supertrend_long",
+    "feed": "sip",
+    "last": {
+      "timestamp": "2026-12-15T05:00:00Z",
+      "session": "2026-12-15",
+      "availableAfter": "2026-12-15T20:00:00-05:00",
+      "open": 80.28,
+      "high": 80.86,
+      "low": 79.19,
+      "close": 79.2,
+      "volume": 10218930.0
+    },
+    "signalEntry": false,
+    "signalExit": true,
+    "historyOverlap": true,
+    "archived": false
+  },
+  "PL": {
+    "study": "0070d7be-3442-5b94-ba1e-8e7284dbf0e4",
+    "solution": "156be79e662eab9c682e257337c5574907b7a4ec149d07365c407de64382dcee",
+    "strategy": "bollinger_rsi_reversion",
+    "feed": "sip",
+    "last": {
+      "timestamp": "2026-12-15T05:00:00Z",
+      "session": "2026-12-15",
+      "availableAfter": "2026-12-15T20:00:00-05:00",
+      "open": 11.76,
+      "high": 12.17,
+      "low": 11.515,
+      "close": 11.83,
+      "volume": 12465716.0
+    },
+    "signalEntry": false,
+    "signalExit": true,
+    "historyOverlap": true,
+    "archived": false
+  },
+  "QQQ": {
+    "study": "9f8cf388-e9a5-5c2a-929c-f34a9d7907a5",
+    "solution": "ff1d2ccc73f1a7987a492ca4993b38f3507a99ef2325fc1b22333767fe719958",
+    "strategy": "bollinger_rsi_reversion",
+    "feed": "sip",
+    "last": {
+      "timestamp": "2026-12-15T05:00:00Z",
+      "session": "2026-12-15",
+      "availableAfter": "2026-12-15T20:00:00-05:00",
+      "open": 637.32,
+      "high": 639.23,
+      "low": 626.34,
+      "close": 626.53,
+      "volume": 43150747.0
+    },
+    "signalEntry": false,
+    "signalExit": false,
+    "historyOverlap": true,
+    "archived": false
+  }
+}

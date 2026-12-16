@@ -49,6 +49,7 @@ export type GodsEyeLayerState = {
 };
 
 export type GodsEyeBridge = {
+  displayObservations?: NativeWorldViewMount['displayObservations'];
   attachInspectorControls: (host: HTMLElement) => { detach: () => void } | null;
   selectInspectorTab: (tab: string) => boolean;
   setLayerVisibility: (
@@ -138,6 +139,7 @@ const GodsEyeSurface = forwardRef<GodsEyeBridge, GodsEyeSurfaceProps>(function G
   });
 
   useImperativeHandle(bridgeRef, () => ({
+    displayObservations: features => mountRef.current?.displayObservations?.(features) ?? 0,
     attachInspectorControls(host) {
       return mountRef.current?.attachInspectorControls(host) ?? null;
     },

@@ -1,6 +1,6 @@
 """Main request-context and WorldView application operations."""
 # Entity: WorldView
-# Relationship: Publishes bounded source reads and view-only actions for the saved WorldView Card, alongside Main's existing Project capability control.
+# Relationship: Publishes native, WorldSignals and physical-economy reads plus view-only globe actions alongside Main's Project capability control.
 
 from __future__ import annotations
 
@@ -8,17 +8,23 @@ import asyncio
 import json
 import math
 import os
+from hashlib import sha256
 from datetime import datetime, timedelta, timezone
 from typing import Any
 import httpx
 from app.application_tool_error import ApplicationToolError
 from app.backend_operation_transport import validated_backend_origin
 from app.python_models.operation_definition import OperationDefinition
+from app.python_models.worldsignals_client import SOURCES as WORLD_SIGNALS, worldsignals_command
+from app.python_models.worldview_oil import OIL_REGION, OIL_SOURCES, read_oil
 from mcp.types import TextContent
 from jsonschema import validate, ValidationError
 
 _SATELLITE_GROUPS = ("stations", "visual", "gps-ops", "glo-ops", "galileo", "geo", "starlink", "active")
+_READ_SOURCES = ("catalog", "satellites", "launches", "sites", *WORLD_SIGNALS, *OIL_SOURCES)
 _ACTION_FIELDS = {
+    "source": {"type": "string", "enum": ["sites", *WORLD_SIGNALS, *OIL_SOURCES]},
+    "siteId": {"type": "string", "pattern": "^[0-9a-fA-F-]{36}$"},
     "latitude": {"type": "number", "minimum": -90, "maximum": 90},
     "longitude": {"type": "number", "minimum": -180, "maximum": 180},
     "query": {"type": "string", "minLength": 1, "maxLength": 200},
@@ -32,6 +38,7 @@ _ACTION_FIELDS = {
     "limit": {"type": "integer", "minimum": 1, "maximum": 12},
 }
 _ACTION_ARGUMENTS = {
+    "show_observations": (["source", "siteId", "query"], ["source"]),
     "get_current_view_state": ([], []), "zoom_to_globe": ([], []),
     "get_entity_context": (["scope", "limit"], ["scope"]),
     "adjust_camera_zoom": (["direction", "amount"], ["direction"]),
@@ -64,6 +71,13 @@ async def worldview_action(*, projectId: str, deckId: str, _callerCardId: str,
                 raise ValueError()
     except (ValidationError, ValueError):
         raise ApplicationToolError("worldview_action_arguments_invalid") from None
+    if action == "show_observations":
+        if args["source"] != "sites" and any(k in args for k in ("siteId", "query")):
+            raise ApplicationToolError("worldview_site_filter_requires_sites")
+        if args["source"] == "sites" and not (args.get("siteId") or args.get("query", "").strip()):
+            raise ApplicationToolError("worldview_study_site_or_query_required")
+        args = {"observations": await read_worldview_observations(projectId, args["source"],
+                  site_id=args.get("siteId"), query=args.get("query", ""))}
     return await asyncio.to_thread(request_backend_json, "POST", "/api/mcp/worldview/action", {
         "projectId": projectId, "deckId": deckId, "cardId": _callerCardId,
         "ownerUserId": principal["ownerUserId"], "action": action, "arguments": args,
@@ -96,10 +110,11 @@ def _satellite_records(text: str) -> tuple[list[dict[str, Any]], int]:
 async def worldview_read(*, projectId: str, source: str = "catalog", group: str = "stations",
                          query: str = "", noradIds: list[int] | None = None, limit: int = 20,
                          siteId: str | None = None, longitude: float | None = None,
-                         latitude: float | None = None, radiusKm: float | None = None) -> dict[str, Any]:
-    """Read the existing God’s Eye provider; do not change a layer, graph, or camera."""
-    if not projectId or source not in {"catalog", "satellites", "launches", "sites"}:
-        raise ApplicationToolError("worldview_source_required: catalog, satellites, launches or sites")
+                         latitude: float | None = None, radiusKm: float | None = None,
+                         through: str | None = None) -> dict[str, Any]:
+    """Read a bounded source without changing a layer, graph, or camera."""
+    if not projectId or source not in _READ_SOURCES:
+        raise ApplicationToolError("worldview_source_required: " + ", ".join(_READ_SOURCES))
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 50:
         raise ApplicationToolError("worldview_limit_must_be_1_to_50")
     if not isinstance(query, str) or len(query) > 200 or group not in _SATELLITE_GROUPS:
@@ -107,6 +122,19 @@ async def worldview_read(*, projectId: str, source: str = "catalog", group: str 
     if noradIds is not None and (not isinstance(noradIds, list) or len(noradIds) > 50
             or any(type(value) is not int or value <= 0 for value in noradIds)):
         raise ApplicationToolError("worldview_norad_ids_invalid")
+    if through is not None and source not in OIL_SOURCES:
+        raise ApplicationToolError("worldview_through_unsupported_for_source")
+    if source in WORLD_SIGNALS or source in OIL_SOURCES:
+        if noradIds or siteId or group != "stations":
+            raise ApplicationToolError("worldview_filter_invalid_for_source")
+        if source in WORLD_SIGNALS:
+            data = await asyncio.to_thread(worldsignals_command, source, query=query, limit=limit,
+                                           latitude=latitude, longitude=longitude, radiusKm=radiusKm)
+        else:
+            if query or any(value is not None for value in (latitude, longitude, radiusKm)):
+                raise ApplicationToolError("worldview_oil_fixed_geography")
+            data = await read_oil(source, through=through, limit=limit)
+        return {"projectId": projectId, **data}
     if source == "catalog":
         return {"projectId": projectId, "sources": [
             {"id": "satellites", "provider": "CelesTrak", "groups": list(_SATELLITE_GROUPS),
@@ -115,9 +143,12 @@ async def worldview_read(*, projectId: str, source: str = "catalog", group: str 
              "scope": "Provider's recent-launch window (up to 100 source records); cached data can be older."},
             {"id": "sites", "provider": "Project KnowGraph",
              "scope": "Cited site observations with stable Entity and Know IDs and optional WGS-84 radius search."},
+            *({"id": key, "adapter": "Shadowbroker", "provider": provider, "scope": scope}
+              for key, (provider, _, scope) in WORLD_SIGNALS.items()),
+            *({"id": key, "provider": provider, "scope": scope, "stream": "physical_economic_observation"}
+              for key, (provider, scope) in OIL_SOURCES.items()),
         ], "availability": "Read an exact source to check its current availability."}
     if source == "sites":
-        import asyncio
         from app.python_models.knowgraph_geospatial import read_site_observations
         result = await asyncio.to_thread(read_site_observations, projectId, site_id=siteId, query=query,
                                          longitude=longitude, latitude=latitude, radius_km=radiusKm)
@@ -169,6 +200,79 @@ async def worldview_read(*, projectId: str, source: str = "catalog", group: str 
     except (httpx.HTTPError, UnicodeError, ValueError, TypeError, AttributeError) as error:
         raise ApplicationToolError(f"worldview_source_unavailable:{source}:{type(error).__name__}") from None
 
+
+
+def map_observations(data):
+    """Project exact public features and display text without inventing coordinates for aggregates."""
+    source, records = data["source"], data["records"]
+    features, rows = [], []
+    for item in records:
+        if source in ("earthquakes", "volcanoes"):
+            location = item["location"]
+            label = (f"M{item['mag']} · {item['place']}" if source == "earthquakes"
+                     else f"{item['name']} · {item['country']}")
+            identity = item.get("id") or json.dumps([item.get("name"), location], sort_keys=True)
+            features.append({"id": source + "-" + sha256(str(identity).encode()).hexdigest(),
+                             "label": label, "point": [location["longitude"], location["latitude"]]})
+        elif source in ("weather_alerts", "radar_scenes"):
+            box = item.get("bbox")
+            label = (item.get("headline") or item.get("event") or item.get("time") or item.get("scene_id"))
+            if (box and len(box) == 4 and all(type(v) in (float, int) and math.isfinite(v) for v in box)
+                    and -180 <= box[0] < box[2] <= 180 and -90 <= box[1] < box[3] <= 90):
+                identity = item.get("id") or item.get("scene_id") or json.dumps([label, box])
+                features.append({"id": source + "-" + sha256(str(identity).encode()).hexdigest(), "label": label, "bounds": box})
+            else:
+                rows.append(f"{label} · extent unavailable")
+        elif source == "gulf_imagery":
+            if not features:
+                features.append({"id": "us-oil-houston", "label": "Houston study area", "bounds": [float(v) for v in OIL_REGION.split(",")]})
+            cloud = item.get("tileCloudPercent")
+            quality = f"{cloud:.1f}% cloud" if cloud is not None else "cloud unknown"
+            rows.append(f"{item['scene']} · {quality}")
+        elif item.get("missing"):
+            rows.append(f"{item['date']} · unavailable")
+        elif source == "crude_stocks":
+            rows.append(f"{item['date']} · {item['commercialExSPR']:,.0f} thousand barrels")
+        elif source == "crude_flows":
+            rows.append(f"{item['date']} · imports {item['imports']:,.0f} · exports {item['exports']:,.0f} thousand b/d")
+        elif source == "tanker_calls":
+            rows.append(f"{item['date']} · {item['tankerCalls']:,.0f} tanker calls")
+    scope = data["limitations"][0]
+    if source in ("weather_alerts", "radar_scenes"):
+        scope += " Outlines show bounding boxes."
+    if source == "volcanoes":
+        scope += f" Showing {len(features)} of {data['sourceCount']}."
+    if not rows and not features:
+        rows.append("No observations in this interval.")
+    return {**{key: data[key] for key in ("source", "provider", "projectId", "sourceUrl", "retrievedAt", "sourceCount")},
+            "scope": scope, "rows": rows, "features": features}
+
+
+async def read_worldview_observations(project_id, source, *, site_id=None, query=""):
+    if source == "sites":
+        data = await worldview_read(projectId=project_id, source="sites", siteId=site_id, query=query, limit=50)
+        points, unavailable = [], []
+        for site in data["sites"]:
+            observation = site["latest"]
+            if not observation.get("geometryId") or not observation.get("geometry"):
+                unavailable.append(site["name"] + " · no verified location")
+                continue
+            points.append({"id": observation["geometryId"], "siteId": site["siteId"],
+                           "knowId": observation["knowId"], "point": observation["geometry"]["coordinates"],
+                           "label": site["name"] + " · " + observation["eventAt"][:10]})
+        return dict(projectId=project_id, source=source, provider="KnowGraph",
+                    retrievedAt=datetime.now(timezone.utc).isoformat(), sourceCount=len(data["sites"]),
+                    scope="Latest cited location per site. History and citations are in Selection.",
+                    features=points, rows=unavailable or ([] if points else ["No cited sites found."]))
+    if source not in WORLD_SIGNALS and source not in OIL_SOURCES:
+        raise ApplicationToolError("worldview_observation_source_invalid")
+    filters = {}
+    if source == "radar_scenes":
+        filters = {"latitude": 29.73, "longitude": -95.13, "radiusKm": 45}
+    data = await worldview_read(projectId=project_id, source=source, limit=50 if source in WORLD_SIGNALS else 14, **filters)
+    return map_observations(data)
+
+
 async def main_context(
     *,
     _mainContext: dict[str, Any] | None = None,
@@ -214,6 +318,8 @@ def main_worldview_operation_definitions(
         OperationDefinition(
             canonical_id="worldview.action", title="Control WorldView globe",
             description="Control the one already-open Project globe or read its displayed view. Does not open a view or enable layers. "
+                        "show_observations shows a WorldSignals source or Project sites filtered by siteId or query. "
+                        "Use the returned geometry references with worldview.read sites. "
                         "fly_to_location requires either exact latitude/longitude or a fully qualified place query. "
                         "Use source-backed coordinates or an explicit user place; preserve returned place, scope and confirmation. "
                         "Unavailable, ambiguous and unconfirmed actions are not success; do not automatically resend.",
@@ -230,11 +336,15 @@ def main_worldview_operation_definitions(
         ),
         OperationDefinition(
             canonical_id="worldview.read", title="Read WorldView data",
-            description="Read bounded satellites, launches or Project KnowGraph site evidence. For sites, provide a siteId, a name/company query, or a WGS-84 center and radiusKm. "
-                        "Returns cited history and exact source and Know references. This tool leaves the globe and Trade plans unchanged.",
+            description="Read WorldView sources. Start with catalog. For sites use siteId, query or center and radiusKm. "
+                        "For Shadowbroker radar_scenes supply latitude, longitude and radiusKm (1–500). "
+                        "For tanker_calls, crude_stocks, crude_flows and gulf_imagery, through selects the observation date, "
+                        "not a historical publication vintage. Report gaps, source and time. Never infer cargo or tank fill. "
+                        "This tool leaves the globe and trade plans unchanged.",
             parameters_schema={"type": "object", "properties": {
                 "projectId": {"type": "string", "minLength": 1},
-                "source": {"type": "string", "enum": ["catalog", "satellites", "launches", "sites"], "default": "catalog"},
+                "source": {"type": "string", "enum": list(_READ_SOURCES), "default": "catalog"},
+                "through": {"type": "string", "format": "date", "description": "Inclusive observation date, YYYY-MM-DD, oil study sources only."},
                 "group": {"type": "string", "enum": list(_SATELLITE_GROUPS), "default": "stations"},
                 "query": {"type": "string", "maxLength": 200, "description": "Literal name/provider filter, not inferred ownership."},
                 "noradIds": {"type": "array", "maxItems": 50, "items": {"type": "integer", "minimum": 1}},

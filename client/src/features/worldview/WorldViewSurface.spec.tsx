@@ -22,6 +22,7 @@ const directHost = vi.hoisted(() => ({
   detachInspectorControls: vi.fn(),
   setLayerVisibility: vi.fn(),
   setSatelliteParams: vi.fn(),
+  displayObservations: vi.fn((features: unknown[]) => features.length),
   focusSelection: vi.fn(),
   executeAction: vi.fn(),
   prepareRunImages: vi.fn(),
@@ -37,6 +38,7 @@ vi.mock('../../components/worldsignal/GodsEyeSurface', async () => {
         selectInspectorTab: directHost.selectInspectorTab,
         setLayerVisibility: directHost.setLayerVisibility,
         setSatelliteParams: directHost.setSatelliteParams,
+        displayObservations: directHost.displayObservations,
         focusSelection: directHost.focusSelection,
         executeAction: directHost.executeAction,
         prepareRunImages: directHost.prepareRunImages,
@@ -144,6 +146,28 @@ afterEach(() => {
 });
 
 describe('WorldView direct source presentation', () => {
+  it('reads WorldSignals only on request and clears the same viewer without moving the camera', async () => {
+    render(<WorldViewSurface {...scope} />);
+    openDataSources();
+    nativeReady();
+    fireEvent.click(screen.getByText('WorldSignals'));
+    const load = screen.getByRole('button', { name: 'Load observations' });
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/observations'))).toBe(false);
+    const features = [{ id: 'alert-3', label: 'Area', bounds: [-96, 29, -95, 30] }];
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({
+      projectId: scope.projectId, source: 'weather_alerts', features, rows: [], provider: 'NWS',
+      retrievedAt: '2026-12-01T15:00:00Z', scope: 'Bounding boxes',
+    })));
+    fireEvent.click(load);
+    await waitFor(() => expect(directHost.displayObservations).toHaveBeenLastCalledWith(features));
+    expect(fetchMock).toHaveBeenCalledWith('/api/worldview/projects/project-1/observations?source=weather_alerts',
+      expect.objectContaining({ credentials: 'include' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(directHost.displayObservations).toHaveBeenLastCalledWith([]);
+    expect(directHost.focusSelection).not.toHaveBeenCalled();
+    expect(directHost.executeAction).not.toHaveBeenCalled();
+  });
+
   it('fails closed without a saved Card attachment', () => {
     render(<WorldViewSurface projectId="project-1" cardId={null} inspectorContainer={inspectorHost} />);
     expect(screen.getByText('WorldView Card is not connected')).toBeTruthy();

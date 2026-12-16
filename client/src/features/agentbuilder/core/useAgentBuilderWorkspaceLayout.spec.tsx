@@ -56,6 +56,23 @@ function beginDrag(
 }
 
 describe('useAgentBuilderWorkspaceLayout shared hybrid geometry', () => {
+  it('tracks the maximum through window changes and pulls back without compressing Quant',()=>{
+    const {result}=renderHook(()=>useAgentBuilderWorkspaceLayout({workspaceView:'quant'}));
+    act(()=>{attachShell(result.current,665)});
+    expect(result.current.companionViewportWidth).toBe(520);
+    act(()=>{beginDrag(result.current,result.current.chatPanelWidth)});
+    act(()=>{window.dispatchEvent(pointerEvent('pointermove',655));window.dispatchEvent(pointerEvent('pointerup',655))});
+    expect(result.current.companionVisibleWidth).toBe(0);
+    act(()=>{attachShell(result.current,1200)});
+    expect(result.current.chatPanelWidth).toBe(1190);
+    expect(result.current.companionVisibleWidth).toBe(0);
+    act(()=>{beginDrag(result.current,1190)});
+    act(()=>{window.dispatchEvent(pointerEvent('pointermove',970));window.dispatchEvent(pointerEvent('pointerup',970))});
+    expect(result.current.chatPanelWidth).toBe(970);
+    expect(result.current.companionVisibleWidth).toBe(220);
+    expect(result.current.companionViewportWidth).toBe(520);
+  });
+
   it('keeps Main open on Home and restores its reading width after an explicit retraction', () => {
     const {result}=renderHook(()=>useAgentBuilderWorkspaceLayout({workspaceView:'home'}));
     act(()=>{attachShell(result.current,920);beginDrag(result.current,420)});

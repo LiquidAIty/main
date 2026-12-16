@@ -239,6 +239,40 @@ def mandate(symbol='TEST', direction='long'):
                 direction=direction)
 
 
+def test_one_share_requires_exact_trader_release_and_native_signal_then_exits(desk,monkeypatch):
+    desk.request('quant',lifecycle.ADD,mandate())
+    monkeypatch.setattr(lifecycle,'_single_share_validation',lambda *args:dict(
+        oneShare=True,optimizationSource={'solutionId':'frozen'},costs={'feeBpsPerSide':5}))
+    ready={'entry':False,'exit':False}
+    monkeypatch.setattr(lifecycle,'_daily_native_signal',lambda a,symbol,phase:ready[phase])
+    request=dict(symbol='TEST',action='qualify',strategy=SWING_BOT,qualificationRunId=str(uuid4()),
+                 solutionId='frozen',allocatedBudgetUsd=10000.,exitPlan={'kind':'native_exit'})
+    first=desk.request('quant',lifecycle.ADVANCE,request)
+    a=first['assignments'][-1]
+    assert a['status']=='awaiting_trader' and a['quantity']==1
+    assert first['assignments'][0]['status']=='withdrawn'
+    assert desk.request('quant',lifecycle.ADVANCE,request)['assignments'][-1]['assignmentId']==a['assignmentId']
+    desk.request('trader',lifecycle.ADVANCE,dict(action='execute',symbol='TEST'))
+    assert not desk.broker.submitted
+    approve=dict(symbol='TEST',assignmentId=a['assignmentId'],action='execute',allocatedBudgetUsd=10000.)
+    desk.request('quant',lifecycle.ADVANCE,approve,error=True)
+    desk.request('trader',lifecycle.ADVANCE,{**approve,'allocatedBudgetUsd':9999.},error=True)
+    assert desk.request('trader',lifecycle.ADVANCE,approve)['assignments'][-1]['status']=='waiting_for_entry'
+    assert not desk.broker.submitted
+    ready['entry']=True
+    sent=desk.request('trader',lifecycle.ADVANCE,approve)['assignments'][-1]
+    assert sent['entryOrder']['quantity']==1 and len(desk.broker.submitted)==1
+    desk.request('trader',lifecycle.ADVANCE,approve)
+    assert len(desk.broker.submitted)==1
+    desk.broker.fill(sent['entryOrder']['clientOrderId'],1,100.)
+    ready['exit']=True
+    closed=desk.request('trader',lifecycle.ADVANCE,approve)['assignments'][-1]
+    assert closed['exitOrders'][0]['quantity']==1 and len(desk.broker.submitted)==2
+    desk.broker.fill(closed['exitOrders'][0]['clientOrderId'],1,101.)
+    done=desk.request('trader',lifecycle.ADVANCE,{**approve,'action':'reconcile'})['assignments'][-1]
+    assert done['status']=='closed' and not done['openQuantity']
+
+
 def test_concurrent_ticker_submission_project_grant_and_durable_readback(desk):
     with ThreadPoolExecutor(max_workers=3) as pool:
         rows = list(pool.map(lambda _: desk.request('quant', lifecycle.ADD, mandate()), range(3)))

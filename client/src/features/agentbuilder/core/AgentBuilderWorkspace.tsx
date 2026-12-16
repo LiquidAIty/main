@@ -2,7 +2,7 @@
  * Entity: Agent Builder
  * Relationship: Lays out Main, the canvas and drawer and places the same rail in the optional Joomla module position.
  * Entity: Main Chat
- * Relationship: Keeps Main mounted with a full-height resize target inside its glass edge and a restore tab when retracted.
+ * Relationship: Keeps Main mounted with a full-height divider and switches from glass to solid charcoal only when Main covers the workspace.
  * Entity: Creative Canvas
  * Relationship: Retains the Home editor and moves the visible workspace between independently rendered publication, graph and Screener destinations.
  * Entity: Card Topology
@@ -70,6 +70,8 @@ export default function AgentBuilderWorkspace({
   const companionUnderMain = companionOverlayWidth > 0;
   const [pull, setPull] = useState(0);
   const wallOpen = chatPanelWidth > 0;
+  const chatOnly = workspaceView === 'chat' ||
+    (wallOpen && companionViewportWidth > 0 && companionVisibleWidth === 0);
   const revealing = !wallOpen && pull > 0;
   const lastWidth = useRef(chatPanelWidth || chatMinWidth);
   if (wallOpen) lastWidth.current = chatPanelWidth;
@@ -107,9 +109,13 @@ export default function AgentBuilderWorkspace({
             data-testid="workspace-large-region"
             data-surface={surfaceName}
             data-main-over-companion={companionUnderMain ? 'true' : undefined}
+            data-chat-only={chatOnly || undefined}
             className="h-full min-w-0 relative"
             style={{
               ...mainWallStyle,
+              ...(chatOnly ? {
+                background: '#1f1f1f', backdropFilter: 'none', WebkitBackdropFilter: 'none', boxShadow: 'none',
+              } : {}),
               zIndex: 2, overflow: 'hidden',
               ...(workspaceView === 'chat' ? { width: '100%', minWidth: 0, flex: '1 1 auto' } : {
                 // Keep the scroll bar inside the reading area. The last few
@@ -169,6 +175,7 @@ export default function AgentBuilderWorkspace({
           {workspaceView !== 'chat' ? (
             <div
               data-testid="workspace-companion-clip"
+              inert={chatOnly}
               data-companion-visible-viewport="true"
               data-companion-min-width={companionMinWidth}
               data-companion-overlay-width={companionOverlayWidth}

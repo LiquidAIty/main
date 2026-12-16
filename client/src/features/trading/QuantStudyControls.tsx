@@ -1,6 +1,6 @@
 /**
  * Entity: Trading
- * Relationship: Submits bounded Quant studies and reopens their Project-owned definitions in the solution explorer.
+ * Relationship: Submits daily and five-minute Optimizer studies with the saved Quant roster, coverage and scoped study definitions.
  */
 import { useEffect, useRef, useState } from 'react';
 import { studyTitle } from './useNativeTrials';
@@ -42,8 +42,10 @@ type Catalog={annualName?:string;defaultCampaignId?:string|null;annualStudies?:R
   studiedDomains?:Alternatives;studiedProfile?:{policy:Record<string,string|number>;title:string;capitalPerAccount:number;directional:string[]};
   domains:Alternatives;defaults?:Record<string,string|number>;templates?:string[];markets:string[];
   bots:string[];sessions:string[];botSessions?:Record<string,string[]>;metrics:Record<string,string>;
+  recentSessions?:Record<string,string[]>;
+  intraday?:{bots:string[];period:[string,string];coverage:Record<string,{complete:number;sessions:number}>;engine:string};
   objectives:Record<string,string>;parameterStatus?:{fixed:string[];researchOnly:string[];requiresImplementation:string[]}};
-type Preview={requested:number;distinct:number;reused:number;new:number;method?:string;existingStudyId?:string;existingName?:string;initialBots?:number;inheritedConfigurations?:number;
+type Preview={executionEngine?:string;requested:number;distinct:number;reused:number;new:number;method?:string;existingStudyId?:string;existingName?:string;initialBots?:number;inheritedConfigurations?:number;
   baselineAdded?:boolean;
   coverage?:{marketAvailable:string[];forecastEvaluation:string[]|null;evaluationSessions:number;marketBarsBeforeStart:number;newForecasts:number};
   timing?:{samples:number;medianSeconds:number;p90Seconds:number;calendarDays:number[]}|null};
@@ -133,7 +135,25 @@ export function QuantStudyControls({scope,selected,reference,onOpen,studySlot,an
     chartAxes.every(key=>key!=='peak_funding'&&Object.hasOwn(catalog?.metrics??{},key))?chartAxes:null;
   const canAdvance=active?.status==='completed'&&active.definition.periodMode==='bot_only'&&!!active.definition.evolution;
   const botOnly=definition?.periodMode==='bot_only';
-  const sessions=botOnly&&definition?catalog?.botSessions?.[definition.ticker]??catalog?.sessions:catalog?.sessions;
+  const intraday=botOnly&&definition?.timeframe==='5Min'?catalog?.intraday:undefined;
+  const roster=intraday?.bots??catalog?.bots??[];
+  const dailySessions=(symbol:string)=>Array.from(new Set([...(catalog?.botSessions?.[symbol]??[]),
+    ...(catalog?.recentSessions?.[symbol]??[])])).sort();
+  const sessions=botOnly&&definition?(intraday?.period??dailySessions(definition.ticker)):catalog?.sessions;
+  function choosePeriod(period:string){
+    if(!definition||!catalog)return;
+    const session=period==='5Min'?catalog.intraday:undefined;
+    const options=session?.bots??catalog.bots;
+    const symbol=session&&!session.coverage[definition.ticker]?Object.keys(session.coverage)[0]:
+      period==='saved_count'&&!catalog.markets.includes(definition.ticker)?catalog.markets[0]:definition.ticker;
+    const daily=dailySessions(symbol);
+    const days=session?.period??(period==='saved_count'?catalog.sessions.slice(-10):daily.length?daily:catalog.sessions);
+    edit({ticker:symbol,bot:options.includes(definition.bot)?definition.bot:options[0],
+      timeframe:session?'5Min':'1Day',periodMode:period==='saved_count'?'saved_count':'bot_only',
+      first:days[0],last:days.at(-1)!,alternatives:period==='saved_count'&&!studied?{authorization:['original','raw']}:{},
+      budget:period==='saved_count'?2:1,screenBots:[],evolution:null,countWindow:null,parentStudyId:null,replayFrom:null,
+      ...(session?{limits:{}}:{})});
+  }
   function clone(){
     if(!definition||!catalog)return;
     const source=active?.definition;
@@ -255,23 +275,26 @@ export function QuantStudyControls({scope,selected,reference,onOpen,studySlot,an
         <fieldset disabled={busy}><legend>Historical replay</legend>
           <div className="forecast-topbar quant-backtests-toolbar">
             <label>Study name <input value={definition.name} maxLength={100} onChange={e=>edit({name:e.target.value})}/></label>
-            <label>Base bot <select value={definition.bot} onChange={e=>edit({bot:e.target.value})}>{catalog.bots.map(b=><option key={b}>{b}</option>)}</select></label>
+            <label>Base bot <select value={definition.bot} onChange={e=>{
+              const screenBots=definition.screenBots?.filter(b=>b!==e.target.value);
+              edit({bot:e.target.value,...(screenBots&&!evo&&botOnly?{screenBots,budget:screenBots.length+1}:{})});
+            }}>{roster.map(b=><option key={b}>{b}</option>)}</select></label>
             <label>Study market <select value={definition.ticker} onChange={e=>{
               const ticker=e.target.value;
-              const days=botOnly?catalog.botSessions?.[ticker]??catalog.sessions:catalog.sessions;
+              const available=dailySessions(ticker);
+              const days=intraday?.period??(botOnly&&available.length?available:catalog.sessions);
               edit({ticker,first:days.includes(definition.first)?definition.first:days[0],last:days.includes(definition.last)?definition.last:days.at(-1)!,countWindow:null,replayFrom:null});
-            }}>{Array.from(new Set([...catalog.markets,definition.ticker])).map(t=><option key={t}>{t}</option>)}</select></label>
+            }}>{(intraday?Object.keys(intraday.coverage):Array.from(new Set([...catalog.markets,
+              ...(botOnly?Object.keys(catalog.recentSessions??{}):[]),definition.ticker]))).map(t=><option key={t}>{t}</option>)}</select></label>
             {catalog.studiedProfile&&!botOnly&&definition.countProfile==='legacy'&&<button type="button" onClick={()=>edit({
               countProfile:'profit16',alternatives:{},budget:2,evolution:null,replayFrom:null})}>Use active Profit 16</button>}
-            {catalog.botSessions&&<label>Research period <select value={botOnly?'bot_only':'saved_count'} onChange={e=>{
-              const candleDays=catalog.botSessions?.[definition.ticker]??catalog.sessions;
-              edit(e.target.value==='bot_only'?{
-              periodMode:'bot_only',first:candleDays[0],last:candleDays.at(-1)!,
-              alternatives:{},budget:1,evolution:null,replayFrom:null,
-            }:{periodMode:'saved_count',first:catalog.sessions.at(-10)??catalog.sessions[0],last:catalog.sessions.at(-1)!,countWindow:null,
-              alternatives:studied?{}:{authorization:['original','raw']},budget:2});}}>
+            {catalog.botSessions&&<label>Research period <select value={intraday?'5Min':botOnly?'bot_only':'saved_count'}
+              onChange={e=>choosePeriod(e.target.value)}>
               <option value="saved_count">Saved forecasts and Count</option><option value="bot_only">Original bot on saved candles</option>
+              {catalog.intraday?.bots.length&&Object.keys(catalog.intraday.coverage).length>0?
+                <option value="5Min">Day trading on saved 5-minute candles</option>:null}
             </select></label>}
+            {intraday?<span>{intraday.period.join(' – ')} · {intraday.coverage[definition.ticker]?.complete} of {intraday.coverage[definition.ticker]?.sessions} sessions</span>:<>
             {(['first','last'] as const).map(k=><label key={k}>{k==='first'?'First session':'Last session'} {definition.countWindow?
               <input type="date" value={definition[k]} onChange={e=>edit({[k]:e.target.value})}/>:<select value={definition[k]} onChange={e=>edit({[k]:e.target.value,...(k==='first'&&e.target.value<=String(definition.replayFrom??'')?{replayFrom:null}:{})})}>
               {sessions?.map(d=><option key={d}>{d}</option>)}</select>}</label>)}
@@ -282,6 +305,7 @@ export function QuantStudyControls({scope,selected,reference,onOpen,studySlot,an
               evolution:evolutionDefaults(botOnly)})}>
               <option value="grid">Targeted comparison</option><option value="evolution">Evolutionary search</option></select></label>
             <label>Evaluation budget <input type="number" min={1} max={evo||botOnly?undefined:8} value={definition.budget} onChange={e=>edit({budget:Number(e.target.value)})}/></label></>
+            </>}
           </div>
           {!botOnly&&studied&&evo&&catalog.markets.includes(definition.ticker)&&definition.first>catalog.sessions[0]&&<label>
             <input type="checkbox" checked={continuing} onChange={e=>edit(e.target.checked?{
@@ -292,8 +316,8 @@ export function QuantStudyControls({scope,selected,reference,onOpen,studySlot,an
           </label>}
           {catalog.studiedProfile&&<p>Starting capital {new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(catalog.studiedProfile.capitalPerAccount)}</p>}
           {botOnly&&!evo&&<details><summary>Additional bots to screen</summary><button type="button" onClick={()=>edit({
-            screenBots:catalog.bots.filter(b=>b!==definition.bot),budget:catalog.bots.length})}>Select all {catalog.bots.length} bots</button>
-            <div className="lab-parameters">{catalog.bots.filter(b=>b!==definition.bot).map(b=><label key={b}>
+            screenBots:roster.filter(b=>b!==definition.bot),budget:roster.length})}>Select all {roster.length} bots</button>
+            <div className="lab-parameters">{roster.filter(b=>b!==definition.bot).map(b=><label key={b}>
             <input type="checkbox" checked={definition.screenBots?.includes(b)??false} onChange={e=>{
               const bots=e.target.checked?[...(definition.screenBots??[]),b]:(definition.screenBots??[]).filter(v=>v!==b);edit({screenBots:bots,budget:1+bots.length});}}/>{b.replaceAll('_',' ')}</label>)}</div></details>}
           {definition.parentStudyId&&<p>Source study {definition.parentStudyId==='annual-study'?'Annual reference':definition.parentStudyId}</p>}
@@ -386,7 +410,7 @@ export function QuantStudyControls({scope,selected,reference,onOpen,studySlot,an
             {preview.initialBots!=null&&<p>First generation includes all {preview.initialBots} selected daily bots.</p>}
             {preview.inheritedConfigurations!=null&&<p>{preview.inheritedConfigurations} profitable swarm configurations pinned to their saved settings.</p>}
             {preview.baselineAdded&&<p>The matched original uses one budget slot. Count evaluations start after it earns positive net profit.</p>}
-            {preview.coverage&&<p>{preview.coverage.evaluationSessions} evaluation sessions · {preview.coverage.marketBarsBeforeStart} earlier saved candles available
+            {preview.coverage&&<p>{preview.executionEngine&&preview.executionEngine+' · '}{preview.coverage.evaluationSessions} evaluation sessions · {preview.coverage.marketBarsBeforeStart} earlier saved candles available
               {' · '}{preview.coverage.forecastEvaluation?`Saved forecast dates ${preview.coverage.forecastEvaluation.join(' – ')}`:'Bot-only replay'}
               {' · '}{preview.coverage.newForecasts} new forecasts</p>}
             {preview.timing?<p>Measured replay time {preview.timing.medianSeconds}s median · {preview.timing.p90Seconds}s at the 90th percentile

@@ -7,6 +7,8 @@
 # Relationship: Signals Python rails startup once to the existing backend so connected Project views can reestablish their transient graph context.
 # Entity: CodeGraph
 # Relationship: Starts and stops coalesced checkout change notifications with Python rails.
+# Entity: WorldView
+# Relationship: Registers the initialized public oil study on the existing observation scheduler without creating a new process.
 
 from contextlib import asynccontextmanager
 
@@ -53,6 +55,12 @@ async def lifespan(app: FastAPI):
             forecasts = start_forecast_observation()
         except Exception as error:
             logging.getLogger(__name__).warning('Paper forecast observation unavailable at startup: %s', type(error).__name__)
+        if forecasts is not None:
+            try:
+                from app.python_models.worldview_oil_study import schedule_observations
+                schedule_observations(forecasts)
+            except Exception as error:
+                logging.getLogger(__name__).warning('WorldView observations unavailable at startup: %s', type(error).__name__)
         try:
             await asyncio.to_thread(start_paper_rsi)
         except Exception as error:

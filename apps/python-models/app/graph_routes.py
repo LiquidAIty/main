@@ -17,12 +17,29 @@
 # Relationship: This file exposes the fixed saved-Builder CodeGraph read route and forwards validation failures without raw provider access.
 # Entity: Jev Decisions
 # Relationship: Exposes relationship-vocabulary and transient visual attention reads with explicit unavailable results.
+# Entity: WorldView
+# Relationship: Accepts internal Project-scoped observation reads for the existing globe and delegates to the WorldView data handler.
 
 from fastapi import APIRouter, BackgroundTasks, Header, HTTPException
 from typing import Any
 
 graph_settlement_router = APIRouter()
 graph_read_router = APIRouter()
+
+
+@graph_read_router.get('/worldview/observations')
+async def worldview_observations(projectId: str, source: str,
+                                 secret: str = Header('', alias='X-LiquidAIty-Internal-MCP-Secret')):
+    import secrets
+    from app.mcp_auth import INTERNAL_MCP_SECRET
+    from app.application_tool_error import ApplicationToolError
+    from app.main_worldview_operations import read_worldview_observations
+    if len(INTERNAL_MCP_SECRET) < 32 or not secrets.compare_digest(secret.encode(), INTERNAL_MCP_SECRET.encode()):
+        raise HTTPException(status_code=403, detail="worldview_unauthorized")
+    try:
+        return await read_worldview_observations(projectId, source)
+    except ApplicationToolError as error:
+        raise HTTPException(status_code=503, detail="worldview_observations_unavailable") from error
 
 
 @graph_read_router.get('/knowgraph/sites')

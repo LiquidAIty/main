@@ -1,5 +1,5 @@
 // Entity: WorldView
-// Relationship: Serves the existing native provider middleware and public assets through one loopback production HTTP server.
+// Relationship: Serves the native providers, workstation photoreal asset metadata and public files through the existing loopback server.
 import { createServer } from 'node:http';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -10,6 +10,36 @@ import {
 } from '../../agent-products/gods-eye-view/vite.config.js';
 
 const publicDirectory = fileURLToPath(new URL('../../agent-products/gods-eye-view/public/', import.meta.url));
+const workstation = 'http://127.0.0.1:4173';
+const earthEndpoint = '/v1/assets/2275207/endpoint';
+
+// Supply only the Earth tileset descriptor to Cesium. Never publish the
+// installation's ion token, forward browser auth or accept a caller's URL.
+async function earthMetadata(req, res) {
+  res.set('Cache-Control', 'private, no-store');
+  if (req.method !== 'GET' || req.get('host') !== '127.0.0.1:4173'
+      || req.get('sec-fetch-site') !== 'same-origin'
+      || (req.get('origin') && req.get('origin') !== workstation)) return res.sendStatus(403);
+  const token = process.env.CESIUM_ION_TOKEN?.trim();
+  if (!token) return res.sendStatus(503);
+  try {
+    const reply = await fetch('https://api.cesium.com' + earthEndpoint, {
+      headers: { Authorization: 'Bearer ' + token, Referer: workstation + '/', Origin: workstation },
+      redirect: 'error', signal: AbortSignal.timeout(15000),
+    });
+    if (!reply.ok) return res.sendStatus(502);
+    const { type, externalType, options, attributions } = await reply.json();
+    const root = new URL(options.url);
+    if (type !== '3DTILES' || externalType !== type || !Array.isArray(attributions)
+        || root.origin !== 'https://tile.googleapis.com' || root.pathname !== '/v1/3dtiles/root.json'
+        || root.username || root.password || !root.searchParams.get('key')) return res.sendStatus(502);
+    const metadata = { type, externalType, options: { url: root.href }, attributions };
+    if (JSON.stringify(metadata).includes(token)) return res.sendStatus(502);
+    return res.json(metadata);
+  } catch {
+    return res.sendStatus(502);
+  }
+}
 
 export function createWorldViewServer() {
   const app = express();
@@ -22,6 +52,14 @@ export function createWorldViewServer() {
     for (const provider of providers) provider.dispose?.();
   };
   app.disable('x-powered-by');
+  app.get('/cesium-ion' + earthEndpoint, earthMetadata);
+  app.use((req, res, next) => {
+    if (req.method === 'GET' && req.get('origin') === workstation
+        && /^\/api\/(?:celestrak\/[a-z0-9-]+|launches|ais-live)$/.test(req.path)) {
+      res.set('Access-Control-Allow-Origin', workstation).vary('Origin');
+    }
+    next();
+  });
   app.use(worldViewBrowserAccess);
   app.get(['/', '/health'], (_req, res) => {
     res.set('Cache-Control', 'no-store').json({

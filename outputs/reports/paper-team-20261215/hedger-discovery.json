@@ -1,0 +1,142 @@
+{
+  "kind": "stock_discovery",
+  "benchmark": "SPY",
+  "timeframe": "1Day",
+  "horizon": 20,
+  "provider": "Alpaca",
+  "cutoff": "2026-12-14T05:00:00Z",
+  "observedAt": "2026-12-16T02:47:44.568976+00:00",
+  "candidates": [
+    {
+      "symbol": "LAES",
+      "return20": 2.150793650793651,
+      "relative20": 2.226191054906237,
+      "relative5": 0.10293390445633777,
+      "relativeVolume": 2.279603536069797,
+      "averageDollarVolume": 3490031.398
+    },
+    {
+      "symbol": "ESYN",
+      "return20": 0.903846153846154,
+      "relative20": 0.9792435579587396,
+      "relative5": 1.8085539765020842,
+      "relativeVolume": 11819.999999999998,
+      "averageDollarVolume": 29152.582565
+    },
+    {
+      "symbol": "OGGWZ",
+      "return20": 0.775147928994083,
+      "relative20": 0.8505453331066687,
+      "relative5": 0.03285304192264493,
+      "relativeVolume": 0.0,
+      "averageDollarVolume": 11.4255
+    },
+    {
+      "symbol": "YSXT",
+      "return20": 0.5985401459854014,
+      "relative20": 0.6739375500979871,
+      "relative5": 0.8887852453124756,
+      "relativeVolume": 6.294734844376965,
+      "averageDollarVolume": 85505.596725
+    },
+    {
+      "symbol": "CSCO",
+      "return20": 0.24435382685069018,
+      "relative20": 0.31975123096327585,
+      "relative5": 0.10845519294618877,
+      "relativeVolume": 1.8098067169479082,
+      "averageDollarVolume": 110069865.15325
+    },
+    {
+      "symbol": "RKT",
+      "return20": 0.14587892049598827,
+      "relative20": 0.22127632460857394,
+      "relative5": 0.07118747682019944,
+      "relativeVolume": 1.1042272393536405,
+      "averageDollarVolume": 44383918.20825
+    },
+    {
+      "symbol": "SPCX",
+      "return20": 0.05621854780733271,
+      "relative20": 0.13161595191991837,
+      "relative5": 0.1784280906555884,
+      "relativeVolume": 1.6694555636240496,
+      "averageDollarVolume": 471094385.742
+    },
+    {
+      "symbol": "T",
+      "return20": 0.01622352410995931,
+      "relative20": 0.09162092822254497,
+      "relative5": 0.01371428594178381,
+      "relativeVolume": 1.2730405708898946,
+      "averageDollarVolume": 55164848.87125
+    },
+    {
+      "symbol": "AVGO",
+      "return20": 0.004369646101929581,
+      "relative20": 0.07976705021451524,
+      "relative5": 0.15487459788275504,
+      "relativeVolume": 1.3170189456064143,
+      "averageDollarVolume": 340134478.68050003
+    },
+    {
+      "symbol": "MU",
+      "return20": -0.049260387348832424,
+      "relative20": 0.02613701676375324,
+      "relative5": 0.12439257035537721,
+      "relativeVolume": 0.9132543657945756,
+      "averageDollarVolume": 537102311.117
+    },
+    {
+      "symbol": "AMZN",
+      "return20": -0.049703653687448335,
+      "relative20": 0.02569375042513733,
+      "relative5": 0.02521437065971799,
+      "relativeVolume": 0.7857659452734703,
+      "averageDollarVolume": 420032471.19925
+    },
+    {
+      "symbol": "AAPL",
+      "return20": -0.0668350168350168,
+      "relative20": 0.008562387277568861,
+      "relative5": -0.015313868011243792,
+      "relativeVolume": 1.5996439822405453,
+      "averageDollarVolume": 467225390.44825
+    }
+  ],
+  "coverage": {
+    "universe": "Alpaca US stock movers and most actives",
+    "seeds": 185,
+    "measured": 162,
+    "barsFeed": "iex",
+    "adjustment": "split",
+    "sources": [
+      {
+        "name": "most actives",
+        "observedAt": "2026-12-16T00:59:00.059450771Z",
+        "feed": "sip"
+      },
+      {
+        "name": "movers",
+        "observedAt": "2026-12-16T00:59:00.059450771Z",
+        "feed": "sip"
+      }
+    ],
+    "errors": [],
+    "unavailableBars": 0
+  },
+  "status": "available",
+  "asOf": "2026-12-14",
+  "ranking": "20-session excess return, then 5-session excess return vs SPY",
+  "fundamentalSelectionBasis": "Equal rank weight for 20-session excess return and average IEX dollar volume among mapped issuers.",
+  "fundamentalCandidates": [
+    "CSCO",
+    "SPCX",
+    "AVGO",
+    "MU",
+    "RKT",
+    "AMZN",
+    "T",
+    "AAPL"
+  ]
+}

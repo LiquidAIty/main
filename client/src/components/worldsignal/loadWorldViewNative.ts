@@ -53,7 +53,15 @@ export const WORLDVIEW_CANVAS_SIZE_DEADLINE_MS = 5_000;
 export const WORLDVIEW_FIRST_CONTENT_DEADLINE_MS = 8_000;
 export const WORLDVIEW_RENDER_FRAME_DEADLINE_MS = 5_000;
 
+export type WorldViewFeature = {
+  id: string;
+  label: string;
+  point?: [number, number];
+  bounds?: [number, number, number, number];
+};
+
 export type NativeWorldViewMount = {
+  displayObservations?: (features: WorldViewFeature[]) => number;
   attachInspectorControls: (host: HTMLElement) => { detach: () => void };
   selectInspectorTab: (tab: string) => boolean;
   setLayerVisibility: (
@@ -145,6 +153,7 @@ type NativeEventLike = {
 type NativeRuntimeMount = Omit<NativeWorldViewMount, 'getVisualReadiness'> & {
   getComponents?: () => {
     scene?: {
+      displayObservations?: (features: WorldViewFeature[]) => number;
       viewer?: {
         scene?: {
           canvas?: HTMLCanvasElement;
@@ -534,6 +543,7 @@ export async function loadWorldViewNative(
     setLayerVisibility: (...args) => mounted.setLayerVisibility(...args),
     setSatelliteParams: (...args) => mounted.setSatelliteParams(...args),
     focusSelection: (...args) => mounted.focusSelection(...args),
+    displayObservations: features => mounted.getComponents?.().scene?.displayObservations?.(features) ?? 0,
     executeAction: (...args) => mounted.executeAction(...args),
     prepareRunImages: () => mounted.prepareRunImages(),
     getVisualReadiness: visualReadiness.getState,

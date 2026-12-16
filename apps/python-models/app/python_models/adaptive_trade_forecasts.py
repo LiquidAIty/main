@@ -1,5 +1,5 @@
 # Entity: Trading
-# Relationship: Schedules scoped paper position observation, ticker research and Trader management, and reads resolved model and action evidence from broker executions.
+# Relationship: Schedules paper reconciliation and observation jobs while keeping forecast research outside automatic execution.
 
 from datetime import datetime, timedelta, timezone
 import json
@@ -53,7 +53,6 @@ def start_forecast_observation():
     from apscheduler.events import EVENT_SCHEDULER_SHUTDOWN
     from threading import Event
     from app.python_models.trading_broker_observation import stop_paper_trade_updates
-    from app.python_models.ticker_forecast_pipeline import research_tickers
     from app.python_models.trading_ticker_lifecycle import monitor_tickers
     from app.python_models.quarterly_paper_study import refresh_quarterly_paper_study
 
@@ -73,13 +72,6 @@ def start_forecast_observation():
     scheduler.add_job(refresh_quarterly_paper_study,'interval',minutes=15,args=(project,),
                       id='quarterly-paper-study-mark',next_run_time=datetime.now(timezone.utc),
                       max_instances=1,coalesce=True)
-    scheduler.add_job(observe_open_trade_forecasts,'interval',minutes=5,args=(project,),
-                      id='frogtrader-forecast-observation',next_run_time=datetime.now(timezone.utc),
-                      max_instances=1,coalesce=True)
-    scheduler.add_job(research_tickers,'interval',minutes=1,args=(project,),id='ticker-quant-research',
-                      next_run_time=datetime.now(timezone.utc),max_instances=1,coalesce=True)
-    scheduler.add_job(research_tickers,'interval',seconds=30,args=(project,),kwargs={'intraday':True},
-                      id='ticker-session-forecasts',next_run_time=datetime.now(timezone.utc),max_instances=1,coalesce=True)
     scheduler.add_job(reconcile,'interval',seconds=3,id='ticker-paper-management',
                       next_run_time=datetime.now(timezone.utc),max_instances=1,coalesce=True)
     scheduler.start()

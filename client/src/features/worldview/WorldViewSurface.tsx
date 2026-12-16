@@ -1,6 +1,6 @@
 /**
  * Entity: WorldView
- * Relationship: Hosts the one Earth workspace, attaches its controls to the shared Inspector, applies exact Project layer choices, and relays scoped saved-Card actions through the mounted bridge.
+ * Relationship: Hosts the one Earth workspace, its Project layers, WorldSignals reads and controls in the shared Inspector, and relays scoped saved-Card actions through the mounted bridge.
  */
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -8,6 +8,8 @@ import { createPortal } from 'react-dom';
 import scopedWorldViewStyles from 'virtual:worldview-native-css';
 import inspectorOverrides from './worldviewInspector.css?raw';
 import WorldViewSiteEvidence from './WorldViewSiteEvidence';
+import { applicationFetch } from '../../lib/applicationApi';
+import type { WorldViewFeature } from '../../components/worldsignal/loadWorldViewNative';
 
 import GodsEyeSurface, {
   type GodsEyeBridge,
@@ -38,6 +40,22 @@ const INSPECTOR_TABS = [
   { id: 'selection', label: 'Selection' },
 ] as const;
 type InspectorTab = typeof INSPECTOR_TABS[number]['id'];
+const observationSources = [
+  ['weather_alerts', 'US weather alerts'],
+  ['volcanoes', 'Volcano catalog'],
+  ['earthquakes', 'Earthquakes · magnitude 2.5+'],
+  ['radar_scenes', 'Gulf Coast · radar scenes'],
+  ['gulf_imagery', 'Gulf Coast · optical imagery'],
+  ['sites', 'KnowGraph · study locations'],
+  ['tanker_calls', 'US tanker traffic'],
+  ['crude_stocks', 'US commercial crude stocks'],
+  ['crude_flows', 'US crude flows'],
+];
+type ObservationRead = {
+  projectId: string; source: string; provider: string; retrievedAt: string;
+  sourceUrl: string; scope: string; sourceCount: number;
+  features: WorldViewFeature[]; rows: string[];
+};
 const inspectorStyles = `${scopedWorldViewStyles.replaceAll('#worldview-gods-eye-root', '#worldview-inspector-controls')}\n${inspectorOverrides}`;
 const NAVIGATION_INSET = 16;
 
@@ -99,6 +117,12 @@ export default function WorldViewSurface({ projectId, cardId, onBridgeChange, in
   const [layerApplyErrors, setLayerApplyErrors] = useState<Record<string, string>>({});
   const [layerPersistenceErrors, setLayerPersistenceErrors] = useState<Record<string, string>>({});
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('data');
+  const [observationSource, setObservationSource] = useState(observationSources[0][0]);
+  const [observations, setObservations] = useState<ObservationRead | null>(null);
+  const [reading, setReading] = useState(false);
+  const [readError, setReadError] = useState('');
+  const observationRequest = useRef<AbortController | null>(null);
+  const activeRead = observations?.projectId === projectId ? observations : null;
   const [pendingLayers, setPendingLayers] = useState<Record<string, {
     requestId: string;
     enabled: boolean;
@@ -106,6 +130,47 @@ export default function WorldViewSurface({ projectId, cardId, onBridgeChange, in
   }>>({});
 
   currentProjectRef.current = projectId;
+
+  useEffect(() => {
+    setObservations(null);
+    setReadError('');
+    setReading(false);
+    return () => observationRequest.current?.abort();
+  }, [projectId, cardId]);
+
+  function displayRead(body: ObservationRead | null) {
+    const count = bridgeRef.current?.displayObservations?.(body?.features ?? []) ?? 0;
+    if (body && count !== body.features.length) throw new Error('worldview_features_unavailable');
+    setObservations(body);
+    setReadError('');
+    return count;
+  }
+
+  async function readObservations() {
+    if (!projectId || reading) return;
+    const pending = new AbortController();
+    observationRequest.current = pending;
+    setReading(true);
+    setReadError('');
+    try {
+      const result = await applicationFetch(
+        `/api/worldview/projects/${encodeURIComponent(projectId)}/observations?source=${encodeURIComponent(observationSource)}`,
+        { credentials: 'include', signal: pending.signal },
+      );
+      if (!result.ok) throw new Error();
+      const body: ObservationRead = await result.json();
+      if (body.projectId !== projectId || body.source !== observationSource ||
+          !Array.isArray(body.features) || !Array.isArray(body.rows)) throw new Error();
+      if (!pending.signal.aborted) displayRead(body);
+    } catch {
+      if (!pending.signal.aborted) setReadError('This source is unavailable. No new observations were added.');
+    } finally {
+      if (observationRequest.current === pending) {
+        observationRequest.current = null;
+        setReading(false);
+      }
+    }
+  }
 
   useEffect(() => {
     bridgeRef.current?.selectInspectorTab(inspectorTab);
@@ -219,6 +284,19 @@ export default function WorldViewSurface({ projectId, cardId, onBridgeChange, in
         if (currentProjectRef.current !== projectId || confirmed?.projectId !== projectId
           || bridgeRef.current !== bridge || options?.signal?.aborted)
           return Promise.reject(new Error('worldview_view_changed'));
+        if (name === 'show_observations') {
+          const data = args?.observations as ObservationRead | undefined;
+          if (!data || data.projectId !== projectId || !observationSources.some(([key]) => key === data.source)
+              || !Array.isArray(data.features) || data.features.length > 50 || !Array.isArray(data.rows))
+            return Promise.reject(new Error('worldview_observations_invalid'));
+          if (!(confirmed.capabilities.find(item => item.capabilityId === data.source)?.enabled ?? confirmed.defaultEnabled))
+            return Promise.reject(new Error('worldview_source_disabled'));
+          if (observationRequest.current) return Promise.reject(new Error('worldview_view_busy'));
+          const count = displayRead(data);
+          setObservationSource(data.source);
+          return Promise.resolve({ ok: true, source: data.source, displayed: count,
+            references: data.features.map(feature => feature.id), retrievedAt: data.retrievedAt });
+        }
         const disabledLayerIds = (layerStateRef.current?.sources || []).filter(source =>
           !(confirmed.capabilities.find(entry => entry.capabilityId === source.id)?.enabled
             ?? confirmed.defaultEnabled)).map(source => source.id);
@@ -438,6 +516,8 @@ export default function WorldViewSurface({ projectId, cardId, onBridgeChange, in
           setSurfaceError(null);
         }}
         onBridgeUnavailable={() => {
+          observationRequest.current?.abort();
+          setObservations(null);
           satelliteViewRequestRef.current = null;
           inspectorAttachmentRef.current?.detach();
           inspectorAttachmentRef.current = null;
@@ -473,6 +553,50 @@ export default function WorldViewSurface({ projectId, cardId, onBridgeChange, in
               style={{ ...styles.tab, ...(inspectorTab === tab.id ? styles.tabSelected : {}) }}
             >{tab.label}</button>)}
           </div>
+          {inspectorTab === 'data' && <details>
+            <summary style={{ cursor: 'pointer', paddingBlock: 5 }}>WorldSignals{activeRead ? ' · ' + activeRead.provider : ''}</summary>
+            <div style={{ display: 'grid', gap: 7, paddingBlock: 6 }}>
+              <select aria-label="Observation source" value={observationSource} disabled={reading}
+                style={{ width: '100%', minWidth: 0 }}
+                onChange={event => { setObservationSource(event.target.value); setReadError(''); }}>
+                {observationSources.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              </select>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button type="button" style={styles.action} onClick={readObservations} disabled={!sourceVersion || reading}>
+                  {reading ? 'Reading…' : activeRead?.source === observationSource ? 'Refresh' : 'Load observations'}
+                </button>
+                {activeRead && <button type="button" style={styles.action} disabled={reading}
+                  onClick={() => displayRead(null)}>Clear</button>}
+              </div>
+              {readError && <span role="alert" style={styles.error}>{readError}</span>}
+              {activeRead && <section style={{ display: 'grid', gap: 5 }}>
+                <strong>{observationSources.find(([key]) => key === activeRead.source)?.[1]}</strong>
+                <span>{activeRead.provider} · {new Date(activeRead.retrievedAt).toLocaleString()}</span>
+                <span>{activeRead.scope}</span>
+                {activeRead.features.length > 0 && <label>Locate
+                  <select value="" style={{ width: '100%' }} onChange={event => {
+                    const item = activeRead.features.find(feature => feature.id === event.target.value);
+                    if (!item || !event.target.value) return;
+                    if (item.point) {
+                      bridgeRef.current?.focusSelection({ type: 'site', id: item.id,
+                        label: item.label, position: { longitude: item.point[0], latitude: item.point[1] } });
+                    } else if (item.bounds) {
+                      const [west, south, east, north] = item.bounds;
+                      void bridgeRef.current?.executeAction('fly_to_location', {
+                        longitude: (west + east) / 2, latitude: (south + north) / 2, rangeM: 400000,
+                      }).catch(() => setReadError('Unable to focus this region.'));
+                    }
+                  }}>
+                    <option disabled value="">{activeRead.features.length} on globe</option>
+                    {activeRead.features.map(feature => <option key={feature.id} value={feature.id}>{feature.label}</option>)}
+                  </select>
+                </label>}
+                {!!activeRead.rows.length && <div style={{ maxHeight: 140, overflowY: 'auto' }}>
+                  {activeRead.rows.map((row, i) => <div key={i} style={{ paddingBlock: 3 }}>{row}</div>)}
+                </div>}
+              </section>}
+            </div>
+          </details>}
           {inspectorTab === 'view' ? <button
               type="button"
               style={styles.action}

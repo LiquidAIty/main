@@ -171,7 +171,11 @@ export function createWorldViewApplication({
       if (!googleApiKey && !supervised) {
         throw new Error('GOOGLE_MAPS_API_KEY not found. Set it as an environment variable.');
       }
-      const canAttemptPhotoreal = Boolean(googleApiKey || (supervised && cesiumToken));
+      // A redistributable workstation build has no embedded credentials. Use
+      // the same ion asset via the local provider and keep ion attribution.
+      const workstationIon = supervised && !googleApiKey && !cesiumToken
+        && import.meta.env.MODE === 'joomla' && window.location.origin === 'http://127.0.0.1:4173';
+      const canAttemptPhotoreal = Boolean(googleApiKey || (supervised && cesiumToken) || workstationIon);
       const previousGoogleKey = window.__GOOGLE_MAPS_API_KEY__;
       window.__GOOGLE_MAPS_API_KEY__ = googleApiKey;
       defer(() => {
@@ -198,11 +202,19 @@ export function createWorldViewApplication({
       let tileset = null;
       if (canAttemptPhotoreal) {
         try {
-          tileset = await Cesium.createGooglePhotorealistic3DTileset({
-            onlyUsingWithGoogleGeocoder: true,
-          }, {
-            enableCollision: true,
-          });
+          if (workstationIon) {
+            const resource = await Cesium.IonResource.fromAssetId(2275207, {
+              server: '/worldview-native/cesium-ion/', accessToken: '',
+            });
+            signal.throwIfAborted();
+            tileset = await Cesium.Cesium3DTileset.fromUrl(resource, { enableCollision: true });
+          } else {
+            tileset = await Cesium.createGooglePhotorealistic3DTileset({
+              onlyUsingWithGoogleGeocoder: true,
+            }, {
+              enableCollision: true,
+            });
+          }
           signal.throwIfAborted();
           viewer.scene.primitives.add(tileset);
           viewer.scene.globe.show = false;
@@ -231,7 +243,34 @@ export function createWorldViewApplication({
       });
       await mapStackController.setStack(tileset ? 'photoreal' : 'osm', { silent: true });
       signal.throwIfAborted();
-      return { viewer, tileset, mapStackController };
+      // Display a user-requested observation set on this viewer only. Never
+      // turn a regional extent or an unlocated national figure into a point.
+      const observations = [];
+      function displayObservations(features = []) {
+        for (const entity of observations.splice(0)) viewer.entities.remove(entity);
+        for (const item of features) {
+          const options = { name: item.label };
+          if (item.point) {
+            options.position = Cesium.Cartesian3.fromDegrees(...item.point);
+            options.point = {
+              pixelSize: 9, color: Cesium.Color.fromCssColorString('#74e3d5'),
+              outlineColor: Cesium.Color.BLACK, outlineWidth: 1,
+              heightReference: Cesium.HeightReference.CLAMP_TO_GROUND,
+            };
+          } else if (item.bounds) {
+            const [w, s, e, n] = item.bounds;
+            options.polyline = {
+              positions: Cesium.Cartesian3.fromDegreesArray([w, s, e, s, e, n, w, n, w, s]),
+              material: Cesium.Color.fromCssColorString('#ffca75'), width: 2, clampToGround: true,
+            };
+          } else continue;
+          observations.push(viewer.entities.add(options));
+        }
+        viewer.scene.requestRender();
+        return observations.length;
+      }
+      defer(() => displayObservations());
+      return { viewer, tileset, mapStackController, displayObservations };
     },
 
     createControls: ({ scene, defer }) => {
