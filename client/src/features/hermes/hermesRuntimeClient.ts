@@ -4,7 +4,7 @@
  */
 
 import type { SessionActiveItem } from '../../../../HermesLatest/apps/shared/src/gateway-contract.generated';
-import { hermesRequest, onHermesEvent } from './hermesHost';
+import { hermesGateway, hermesProfileClient, hermesRequest } from './hermesHost';
 
 export type HermesRuntimeSnapshot = {
   available: boolean;
@@ -98,22 +98,25 @@ export async function subscribeHermesRuntime(
   onSnapshot: (snapshot: HermesRuntimeSnapshot) => void,
 ): Promise<() => void> {
   let disposed = false;
+  const client = hermesProfileClient(profile);
+  let generation = 0;
   let refreshInFlight = false;
   let refreshAgain = false;
   let refreshTimer: ReturnType<typeof setTimeout> | null = null;
 
   const refresh = async () => {
-    if (disposed) return;
+    if (disposed || client.connectionState !== 'open') return;
     if (refreshInFlight) {
       refreshAgain = true;
       return;
     }
     refreshInFlight = true;
+    const started = generation;
     try {
       const snapshot = await readHermesRuntimeSnapshot(profile);
-      if (!disposed) onSnapshot(snapshot);
+      if (!disposed && started === generation) onSnapshot(snapshot);
     } catch {
-      if (!disposed) onSnapshot(unavailableSnapshot());
+      if (!disposed && started === generation) onSnapshot(unavailableSnapshot());
     } finally {
       refreshInFlight = false;
       if (refreshAgain && !disposed) {
@@ -130,10 +133,20 @@ export async function subscribeHermesRuntime(
     }, 25);
   };
 
-  const removeListeners = await Promise.all(
-    RUNTIME_EVENTS.map((eventName) => onHermesEvent(profile, eventName, scheduleRefresh)),
-  );
-  void refresh();
+  const removeListeners = RUNTIME_EVENTS.map(name => client.on(name, scheduleRefresh));
+  // Hermes reports the current state immediately and retains listeners across reconnects.
+  removeListeners.push(client.onState(state => {
+    if (state === 'open') scheduleRefresh();
+    if (state === 'closed' || state === 'error') {
+      generation++;
+      onSnapshot(unavailableSnapshot());
+    }
+  }));
+  if (client.connectionState !== 'open') {
+    void hermesGateway(profile).catch(() => {
+      if (!disposed && client.connectionState === 'idle') onSnapshot(unavailableSnapshot());
+    });
+  }
 
   return () => {
     disposed = true;

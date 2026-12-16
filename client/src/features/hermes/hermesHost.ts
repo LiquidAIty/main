@@ -271,12 +271,12 @@ function connectClient(
   return connecting;
 }
 
-export async function hermesGateway(profile: string): Promise<JsonRpcGatewayClient> {
+// Activity observers must be able to subscribe before the first socket opens.
+export function hermesProfileClient(profile: string): JsonRpcGatewayClient {
   requireWorkspace(activeWorkspace);
   const canonicalProfile = String(profile || '').trim().toLowerCase();
   if (!canonicalProfile) throw new Error('Hermes profile is required.');
   const existing = clients.get(canonicalProfile);
-  if (existing?.connectionState === 'open') return existing;
   const client = existing || new JsonRpcGatewayClient({
     requestIdPrefix: `${canonicalProfile}-`,
     connectErrorMessage: `Could not connect to Hermes profile ${canonicalProfile}`,
@@ -296,7 +296,13 @@ export async function hermesGateway(profile: string): Promise<JsonRpcGatewayClie
       }
     }));
   }
-  return connectClient(canonicalProfile, client);
+  return client;
+}
+
+export async function hermesGateway(profile: string): Promise<JsonRpcGatewayClient> {
+  const client = hermesProfileClient(profile);
+  if (client.connectionState === 'open') return client;
+  return connectClient(profile.trim().toLowerCase(), client);
 }
 
 // Hermes's canonical owner overrides shared verbs and adds session.stats.
