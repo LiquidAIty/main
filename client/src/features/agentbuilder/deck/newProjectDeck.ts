@@ -10,10 +10,6 @@ import type {
   DeckDocument,
   PromptTemplate,
 } from '../../../types/agentgraph';
-import {
-  DEFAULT_CARD_MODEL_KEY,
-  DEFAULT_CARD_PROVIDER,
-} from './deckPrimitives';
 
 /** Stable saved identity of the Builder Card. */
 export const BUILDER_CARD_ID = 'builder';
@@ -46,8 +42,8 @@ export const ASSIST_AGENT_TEMPLATE: AgentTemplate = {
   id: 'template_assist',
   name: 'Assist',
   promptTemplate: ASSIST_PROMPT_TEMPLATE.id,
-  model: DEFAULT_CARD_MODEL_KEY,
-  provider: DEFAULT_CARD_PROVIDER,
+  model: 'gpt-5.6-luna',
+  provider: 'openai',
   tools: [],
 };
 

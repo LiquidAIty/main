@@ -746,9 +746,9 @@ export function PortfolioOptionDrafts({projectId,deckId,cardId,symbol,onOpen}:{
       }).catch(()=>{if(!ctrl.signal.aborted)setError(true);});
     return ()=>ctrl.abort();
   },[projectId,deckId,cardId,symbol,show]);
-  return <details className="portfolio-plans" onToggle={e=>setShow(e.currentTarget.open)}>
-    <summary>Options drafts</summary>
-    {error?<p>Options drafts unavailable.</p>:rows.map(r=><button key={r.runId}
-      onClick={()=>onOpen(r.symbol,r.expiry,r.runId)}>{r.title} · r{r.revision} · Analysis only</button>)}
-  </details>;
+  return <section className="portfolio-plans">
+    <button type="button" aria-expanded={show} onClick={()=>setShow(open=>!open)}>Options drafts</button>
+    {show&&(error?<p>Options drafts unavailable.</p>:rows.map(r=><button key={r.runId}
+      onClick={()=>onOpen(r.symbol,r.expiry,r.runId)}>{r.title} · r{r.revision} · Analysis only</button>))}
+  </section>;
 }

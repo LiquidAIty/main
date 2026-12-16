@@ -62,7 +62,7 @@ export function QuantBacktests({projectId,deckId,cardId,renderEquity,onReviewCan
   const [data,setData]=useState<BacktestsResponse>();
   const [error,setError]=useState('');
   const [loading,setLoading]=useState(true);
-  type Column='instrument'|'bot'|'mode'|'pnl'|'drawdown'|'candles';
+  type Column='instrument'|'bot'|'mode'|'pnl'|'drawdown'|'candles'|'difference';
   const [sort,setSort]=useState<{column:Column;asc:boolean}>();
   const countPreference = `quant-count-market-weighting:${projectId}:${deckId}:${cardId}`;
   const [boostMarket,setBoostMarket]=useState(false);
@@ -160,6 +160,7 @@ export function QuantBacktests({projectId,deckId,cardId,renderEquity,onReviewCan
   if(tableMode){
     const results=tableMode==='bots'?rows.filter(row=>row.modeKey==='base'):[...rows];
     const value=(row:Row,key:Column)=>{
+      if(key==='difference')return row.modeKey==='base'?null:delta(row,'base');
       if(key==='candles')return row.id===selectedReplayId?2:Number(!!(row.sessions??sessions)?.length&&row.status==='completed');
       return key==='bot'?botName(row.bot):row[key];
     };
@@ -170,6 +171,7 @@ export function QuantBacktests({projectId,deckId,cardId,renderEquity,onReviewCan
     });
     const columns:[Column,string][]=[['instrument','Symbol'],['bot','Bot']];
     if(tableMode==='backtests')columns.push(['mode','Configuration']);
+    if(tableMode==='backtests'&&sessions)columns.push(['difference','Count difference']);
     columns.push(['pnl','Net P&L'],['drawdown','Drawdown'],['candles','Candles']);
     return <div className="options-table-wrap">
       {error&&<p role="alert">{error}</p>}
@@ -184,7 +186,13 @@ export function QuantBacktests({projectId,deckId,cardId,renderEquity,onReviewCan
           const rowSessions=row.sessions??sessions;
           const date=row.replayDate??rowSessions?.at(-1);
           return <tr key={row.id}><td>{row.instrument}</td><th scope="row">{botName(row.bot)}</th>
-            {tableMode==='backtests'&&<td title={row.mode}>{row.mode}</td>}
+            {tableMode==='backtests'&&<td title={row.mode}>
+              {rowSessions?.length&&row.status==='completed'
+                ? <button type="button" aria-pressed={row.id===rowId} onClick={()=>setRowId(row.id)}>{row.mode}</button>
+                : row.mode}
+              {row.status!=='completed'&&<small>{statusName[row.status]??row.status}</small>}
+            </td>}
+            {tableMode==='backtests'&&sessions&&<td>{show(value(row,'difference') as number|null,usd)}</td>}
             <td>{show(row.pnl,usd)}</td><td>{show(row.drawdown,pct)}</td>
             <td>{rowSessions?.length&&date&&onReviewCandles&&row.status==='completed'
               ? <input type="radio" name={`chart-replay:${projectId}:${deckId}:${cardId}`}
@@ -194,6 +202,9 @@ export function QuantBacktests({projectId,deckId,cardId,renderEquity,onReviewCan
               : '—'}</td></tr>;
         })}</tbody>
       </table>}
+      {tableMode==='backtests'&&selected&&sessions?.length&&onReviewCandles&&selected.status==='completed'&&
+        <button type="button" onClick={()=>onReviewCandles({resultId:selected.id,runId:run?.id,symbol:selected.instrument,
+          sessions,date:selected.replayDate??run?.rangeEnd??sessions[sessions.length-1]})}>Review saved candles · {selected.instrument} · {selected.mode}</button>}
     </div>;
   }
 

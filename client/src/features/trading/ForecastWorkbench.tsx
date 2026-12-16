@@ -479,7 +479,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
           onChange={event=>setIncludeForecast(event.target.checked)}/>Forecast</label>
         <label><input type="checkbox" checked={includeBacktest} disabled={busy}
           onChange={event=>setIncludeBacktest(event.target.checked)}/>Backtest</label></>}
-        <button className="forecast-run" disabled={busy||marketPending||!validH||!!botIssue||(!runForecast&&!runBacktest)||!defaults[timeframe]}
+        <button className="forecast-run" disabled={busy||marketPending||!validH||(!runForecast&&!runBacktest)||!defaults[timeframe]}
           title={botIssue||undefined}
           onClick={()=>{if(tradeChart)clearQualifiedForward?.();void run();}}>{busy?'Running…':'Run'}</button>
       </div>

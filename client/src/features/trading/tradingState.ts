@@ -12,6 +12,7 @@ export function tradingForecastCard(card: AgentCardInstance | null): AgentCardIn
 }
 
 export const TRADE_ACTIONS = [
+  'WAIT',
   'ENTER',
   'HOLD',
   'REDUCE',

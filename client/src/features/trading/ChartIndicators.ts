@@ -259,6 +259,24 @@ export class ChartIndicators implements ISeriesPrimitive {
     target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => {
       const right = this.options.profile ? profileStripGeometry(mediaSize.width)?.left ?? mediaSize.width : mediaSize.width;
       ctx.save();
+      if (this.options.zones) {
+        const bands = timeframeZones(this.data).map(zone => {
+          const a = series.priceToCoordinate(zone.high), b = series.priceToCoordinate(zone.low);
+          if (a == null || b == null) return null;
+          const marker = a === b;
+          return {color:zone.color, marker, top:Math.min(a,b)-(marker?1.5:0), bottom:Math.max(a,b)+(marker?1.5:0)};
+        });
+        const [high, low] = bands;
+        if (high && low && high.bottom > low.top) {
+          high.bottom = low.top = (high.bottom + low.top) / 2;
+        }
+        for (const band of bands) {
+          if (!band || band.bottom<=band.top) continue;
+          ctx.fillStyle = band.color;
+          ctx.globalAlpha = band.marker ? .45 : .12;
+          ctx.fillRect(0,band.top,right,band.bottom-band.top);
+        }
+      }
       if (this.options.priceEvidence && this.data) {
         ctx.font = '11px sans-serif';
         const labeled: number[] = [];
