@@ -135,7 +135,7 @@ def build_handler(ctx: Any):
         tool_call_id: str = "",
         **_: Any,
     ) -> str:
-        from tools.approval_context import get_current_observability_context
+        from approval.context import get_current_observability_context
 
         # Ordinary Hermes tool handlers get the session as a kwarg, while the
         # dispatcher binds turn and call identity to the current tool context.

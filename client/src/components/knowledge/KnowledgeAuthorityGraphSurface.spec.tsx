@@ -70,7 +70,7 @@ it('sends every enabled Entity into a chronological 3D funnel without requiring 
   expect(renderer.setData.mock.lastCall?.[0].nodes).toHaveLength(140);
 });
 
-it('highlights a 3D node on a single pick, opens details on a double pick and clears on a blank pick', async () => {
+it('highlights on hover without opening or replacing the Inspector and opens on one click', async () => {
   mountGraph();
   render(<JoinedKnowledgeGraphSurface projections={{ thinkgraph, knowgraph }} />);
   fireEvent.click(screen.getByRole('button', { name: '3D' }));
@@ -85,7 +85,8 @@ it('highlights a 3D node on a single pick, opens details on a double pick and cl
   for (const id of ['a', 'b']) {
     pick('thinkgraph:' + id);
     expect(depthViewSpy.mock.lastCall![0].selectedId).toBe('thinkgraph:' + id);
-    expect(screen.queryByRole('button', {name: 'Move panel'})).toBeNull();
+    if (id === 'a') expect(screen.queryByRole('button', {name: 'Move panel'})).toBeNull();
+    else expect(screen.getByTestId('thinkgraph-node-inspector').getAttribute('data-provider-id')).toBe('a');
     pick('thinkgraph:' + id, true);
     expect(screen.getByTestId('thinkgraph-node-inspector').getAttribute('data-provider-id')).toBe(id);
     expect(screen.getByRole('button', {name: 'Move panel'})).toBeTruthy();
@@ -109,7 +110,7 @@ it('preserves individual Engraphis relationship widths in the 3D scene', async (
   expect(depthViewSpy.mock.lastCall?.[0].scene.links).toMatchObject(links);
 });
 
-it('shows verified worker contributions on selection and no persistent wires on an idle planet', async () => {
+it('shows the latest worker contributions at rest and isolates all its subjects on hover', async () => {
   const { create } = mountGraph();
   const turn = { card: 'worker', session: 'session' };
   let latestTurn = 'latest';
@@ -121,21 +122,29 @@ it('shows verified worker contributions on selection and no persistent wires on 
   const graph = (activityRevision: number, working = false) => <JoinedKnowledgeGraphSurface
     projections={{ thinkgraph, knowgraph }} activityRevision={activityRevision} agents={{
       cards: [{ cardId: 'bus', profile: 'magnetic', title: 'Magnetic', hasTaskHistory: false },
-        { cardId: 'worker', profile: 'worker', title: 'Worker', hasTaskHistory: false, runtimeKnown: true, working }],
+        { cardId: 'worker', profile: 'worker', title: 'Worker', hasTaskHistory: false, runtimeKnown: true, working, executingSessions: working ? ['session'] : [] }],
       magneticCardId: 'bus', blueWorkers: ['worker'], cardTitlesByProfile: { worker: 'Worker' },
     }} />;
   const { rerender } = render(graph(0));
   fireEvent.click(screen.getByRole('button', { name: '3D' }));
   await waitFor(() => expect(document.querySelector('button[aria-label="Inspect Worker"]')).toBeTruthy());
-  expect(screen.queryByRole('button', { name: 'Worker contribution to B' })).toBeNull();
+  expect(await screen.findByRole('button', { name: 'Worker contribution to B' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Worker contribution to A' })).toBeNull();
-  fireEvent.click(document.querySelector<HTMLButtonElement>('button[aria-label="Inspect Worker"]')!);
+  const worker = document.querySelector<HTMLButtonElement>('button[aria-label="Inspect Worker"]')!;
+  fireEvent.pointerEnter(worker);
   expect(screen.queryByRole('region', { name: 'Worker details' })).toBeNull();
-  expect(await screen.findByRole('button', { name: 'Worker contribution to A' })).toBeTruthy();
+  expect(depthViewSpy.mock.lastCall![0].selectedId).toBe('agentgraph:project:worker');
+  expect(screen.queryByRole('button', { name: 'Worker contribution to A' })).toBeNull();
   expect(screen.getByRole('button', { name: 'Worker contribution to B' })).toBeTruthy();
+  fireEvent.pointerLeave(worker);
+  expect(depthViewSpy.mock.lastCall![0].selectedId).toBeNull();
+  expect(await screen.findByRole('button', { name: 'Worker contribution to B' })).toBeTruthy();
+  fireEvent.click(worker);
+  expect(depthViewSpy.mock.lastCall![0].selectedId).toBeNull();
+  expect(screen.getByRole('region', { name: 'Worker details' })).toBeTruthy();
   act(() => create.mock.lastCall![1].onBackgroundClick());
   expect(screen.queryByRole('button', { name: 'Worker contribution to A' })).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Worker contribution to B' })).toBeNull();
+  expect(await screen.findByRole('button', { name: 'Worker contribution to B' })).toBeTruthy();
   rerender(graph(0, true));
   expect(screen.queryByRole('button', { name: 'Worker contribution to B' })).toBeNull();
   latestTurn = 'no-contributions';
@@ -169,7 +178,7 @@ it('separates the saved roster from reads that match the running session, turn a
   rerender(graph(false));
   expect(document.querySelector('[data-relationship="consumption"]')).toBeNull();
   fireEvent.click(document.querySelector<HTMLButtonElement>('button[aria-label="Inspect Magnetic"]')!);
-  expect(screen.getByRole('button', { name: 'Magnetic team member · Worker' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Magnetic team member · Worker' })).toBeNull();
   expect(document.querySelector('[data-relationship="coordination"]')).toBeNull();
 });
 
@@ -277,9 +286,8 @@ it('keeps Magnetic out of the 2D scene and one selectable home in 3D when the ex
     expect(document.querySelector('.magnetic-graph-core')?.textContent).toBe('');
     expect(document.querySelector('.magnetic-graph-core')?.hasAttribute('title')).toBe(false);
     const home = document.querySelector<HTMLButtonElement>('button[aria-label="Inspect Worker"]')!;
-    const name = home.querySelector('textPath');
-    expect(name?.textContent).toBe('Worker');
-    expect(name?.getAttribute('href')).toBe(`#${home.querySelector('path[data-worker-label]')?.id}`);
+    expect(document.querySelector('.magnetic-graph-activity svg')).toBeNull();
+    expect(home.getAttribute('aria-label')).toBe('Inspect Worker');
     expect(document.querySelectorAll('.graph-agent-contribution[data-kind="membership"]')).toHaveLength(0);
     expect(projected.links.some(link => link.id === 'thinkgraph:edge')).toBe(true);
     await act(async () => { release(Response.json({ columns: [{ tasks: [mission, worker] }] })); });
@@ -292,13 +300,16 @@ it('keeps Magnetic out of the 2D scene and one selectable home in 3D when the ex
     expect(document.querySelectorAll('.graph-agent-contribution')).toHaveLength(0);
     expect(depthViewSpy.mock.lastCall![0].scene).toBe(view.scene);
     expect(depthViewSpy.mock.lastCall![0].selectedId).toBeNull();
-    expect(screen.queryByRole('region', { name: 'Worker details' })).toBeNull();
+    expect(screen.getByRole('region', { name: 'Worker details' })).toBeTruthy();
     fireEvent.keyDown(home, { key: 'Enter', shiftKey: true });
     expect(screen.getByRole('region', { name: 'Worker details' })).toBeTruthy();
     await screen.findByText('No published Works.');
+    fireEvent.click(screen.getByRole('tab', {name:'Tasks'}));
+    expect(screen.getByRole('tabpanel', {name:'Tasks'}).textContent).toContain('worker-task');
+    fireEvent.click(screen.getByRole('tab', {name:'Works'}));
     const magnetic = document.querySelector<HTMLButtonElement>('button[aria-label="Inspect Magnetic"]')!;
     fireEvent.click(magnetic);
-    expect(screen.queryByRole('region', { name: 'Magnetic details' })).toBeNull();
+    expect(screen.getByRole('region', { name: 'Magnetic details' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Magnetic assignments to Worker · 1' })).toBeTruthy();
     fireEvent.doubleClick(magnetic);
     expect(screen.getByRole('region', { name: 'Magnetic details' })).toBeTruthy();
@@ -306,14 +317,14 @@ it('keeps Magnetic out of the 2D scene and one selectable home in 3D when the ex
       .getAttribute('data-relationship')).toBe('coordination');
     expect(screen.queryByRole('button', { name: /Magnetic contribution/ })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Works' })).toBeNull();
-    expect(screen.getByRole('tab', { name: 'Assignment' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('tab', { name: 'Missions' }).getAttribute('aria-selected')).toBe('true');
     expect(screen.queryByText('Supporting records')).toBeNull();
-    fireEvent.click(screen.getByRole('tab', { name: 'Activity' }));
-    expect(screen.getByRole('tabpanel', { name: 'Activity' })).toBeTruthy();
-    expect(screen.getByRole('list', { name: 'Mission roster' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: 'Tasks' }));
+    expect(screen.getByRole('tabpanel', { name: 'Tasks' })).toBeTruthy();
+    expect(screen.queryByRole('list', { name: 'Mission roster' })).toBeNull();
     expect(screen.getByRole('list', { name: 'Worker tasks' })).toBeTruthy();
-    fireEvent.keyDown(screen.getByRole('tab', { name: 'Activity' }), { key: 'ArrowRight' });
-    expect(screen.getByRole('tabpanel', { name: 'Assignment' })).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Tasks' }), { key: 'ArrowRight' });
+    expect(screen.getByRole('tabpanel', { name: 'Missions' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '2D' }));
     expect(renderer.setData.mock.lastCall?.[0]).toEqual(scene2D);
     expect(document.querySelector('.magnetic-graph-core')).toBeNull();
@@ -421,7 +432,7 @@ it.each(['thinkgraph', 'knowgraph'] as const)('follows directed %s relationships
   const [, events] = create.mock.calls[0];
   act(() => events.onNodeClick({ id: provider + ':a' }));
   expect(renderer.setHighlight).toHaveBeenLastCalledWith(provider + ':a', null);
-  expect(screen.queryByRole('button', { name: 'Move panel' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Move panel' })).toBeTruthy();
   act(() => events.onNodeDoubleClick!({ id: provider + ':a' }));
   fireEvent.click(screen.getByText('Relationships · 1'));
   fireEvent.click(screen.getByRole('button', { name: 'Inspect Outgoing SUPPORTS · B' }));
@@ -485,7 +496,7 @@ it('hands 2D selection the exact displayed edge and clears it on background clic
   expect(screen.getByRole('button', { name: 'Graph Inspector' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Open graph settings' })).toBeNull();
   act(() => events.onNodeClick({ id: 'thinkgraph:a' }));
-  expect(screen.queryByRole('complementary', { name: 'A' })).toBeNull();
+  expect(screen.getByRole('complementary', { name: 'A' })).toBeTruthy();
   act(() => events.onNodeDoubleClick!({ id: 'thinkgraph:a' }));
   expect(screen.getByRole('complementary', { name: 'A' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Graph settings' })).toBeNull();

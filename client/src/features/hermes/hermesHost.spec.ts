@@ -164,6 +164,18 @@ describe('Hermes Webapp host', () => {
     } finally { leave(); }
   });
 
+  it('requires the native Webapp and a verified login on the local gateway', async () => {
+    const gateway = 'http://127.0.0.1:9120';
+    const http = vi.fn<typeof fetch>().mockResolvedValueOnce(health(false))
+      .mockResolvedValueOnce(health(true)).mockResolvedValueOnce(profiles());
+    vi.stubGlobal('fetch', http);
+    expect(await checkJoomlaSession(gateway)).toBe('blocked');
+    expect(http).not.toHaveBeenCalled();
+    Object.assign(window, { __HERMES_UI_SURFACE__: 'webapp' });
+    expect(await checkJoomlaSession(gateway)).toBe('blocked');
+    expect(await checkJoomlaSession(gateway)).toBe('ready');
+  });
+
   it('keeps private launches on the exact workstation and refuses missing and revoked grants', async () => {
     const requests = vi.fn<typeof fetch>().mockResolvedValueOnce(health(false))
       .mockResolvedValueOnce(health(false)).mockResolvedValueOnce(new Response(null, {status:401}));

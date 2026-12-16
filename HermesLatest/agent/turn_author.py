@@ -81,6 +81,10 @@ def parse_turn_author(raw: Any) -> Optional[dict[str, Any]]:
         origin = _clean_text(raw.get("origin"))
         if origin and author["id"] and author["id"].startswith("bot:") and "/" not in author["id"]:
             author["id"] = _clean_text(bot_author_id(author["id"][len("bot:"):], origin))
+        destination = raw.get("reply_session_id")
+        if (author["is_bot"] and author["id"] == "bot:main" and not origin
+                and destination and destination == _clean_text(destination)):
+            author["reply_session_id"] = destination
         return author
     except Exception:
         return None

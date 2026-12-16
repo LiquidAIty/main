@@ -1,6 +1,6 @@
 /**
  * Entity: Magnetic Tasks
- * Relationship: Displays authenticated missions, dependencies, blockers and worker results and identifies the exact mission being inspected.
+ * Relationship: Displays the selected mission’s input, attributed Hermes reports and child assignments from its authenticated task lineage.
  * Entity: Run Ledger
  * Relationship: This file resolves the selected profile's saved Bot Chat and reads Hermes's Kanban APIs for its exact task creator lineage without mutating work.
  */
@@ -8,6 +8,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { GRAPH_THEME } from '../../../components/graph/graphVisualTokens';
 import { hermesRequest, hermesWebappHost } from '../../hermes/hermesHost';
 import { applicationFetch } from '../../../lib/applicationApi';
+import { yieldGraphStream } from '../state/useAgentBuilderKnowledgeGraphs';
 import type { CanonicalReplayEvent } from '../../../../../HermesLatest/apps/shared/src/gateway-contract.generated';
 import './MagneticTasksTab.css';
 
@@ -46,6 +47,7 @@ export type MagneticTask = {
   instructions: string;
   result: string;
   resultRetained?: boolean;
+  reports?: { id: number; body: string; author: string }[];
   summary?: string;
   blockReason?: string;
   error: string;
@@ -230,6 +232,9 @@ export function readKanbanTaskgraphStatus(
         : [],
       instructions: text(task.body),
       result: text(task.result) || text(report),
+      reports: (detail.comments ?? []).flatMap(comment => typeof comment.id === 'number'
+        && text(comment.body) && task.assignee && comment.author === task.assignee
+        ? [{id: comment.id, body: text(comment.body), author: text(comment.author)}] : []),
       summary: text(task.latest_summary) || text(latest?.summary),
       blockReason: reason === 'initial_status' ? '' : reason,
       resultRetained: Boolean(text(task.result) || text(report)),
@@ -391,27 +396,31 @@ function TaskRows({
 
 type TaskgraphCardScope = { projectId: string; cardId: string };
 
-export function useTaskgraphStatus(profile: string, selectedRootId = '', scope?: TaskgraphCardScope) {
+export function useTaskgraphStatus(profile: string, selectedRootId = '', scope?: TaskgraphCardScope, through = Infinity) {
   const projectId = scope?.projectId || '', cardId = scope?.cardId || '';
   const [run, setRun] = useState<MagneticRunStatus | null>(null);
-  const [roots, setRoots] = useState<Array<{ id: string; title: string }>>([]);
+  const [roots, setRoots] = useState<Array<{ id: string; title: string; createdAt?: number }>>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async (signal?: AbortSignal): Promise<MagneticRunStatus | null> => {
     const requestController = new AbortController();
     let timedOut = false;
+    let awaitingProject = false;
     const forwardAbort = (): void => requestController.abort();
     if (signal?.aborted) requestController.abort();
     else signal?.addEventListener('abort', forwardAbort, { once: true });
     const timeout = window.setTimeout(() => {
       timedOut = true;
+      if (awaitingProject) yieldGraphStream(projectId);
       requestController.abort();
     }, STATUS_REQUEST_TIMEOUT_MS);
     try {
       const allowedRoots = projectId && cardId ? async () => {
         const query = new URLSearchParams({ projectId, cardId });
+        awaitingProject = true;
         const response = await applicationFetch(`/api/thinkgraph/card-missions?${query}`, { signal: requestController.signal });
+        awaitingProject = false;
         if (!response.ok) throw new Error('Project mission read is unavailable.');
         const value = await response.json();
         if (value.projectId !== projectId || value.cardId !== cardId || !Array.isArray(value.rootIds)) {
@@ -438,14 +447,22 @@ export function useTaskgraphStatus(profile: string, selectedRootId = '', scope?:
         Number(right.created_at || 0) - Number(left.created_at || 0)
         || text(right.id).localeCompare(text(left.id))
       ));
-      setRoots(roots.map(task => ({ id: text(task.id), title: text(task.title) || text(task.id) })));
-      const root = selectedRootId ? roots.find(task => text(task.id) === selectedRootId) : roots[0];
+      if (requestController.signal.aborted) return null;
+      setRoots(roots.map(task => ({ id: text(task.id), title: text(task.title) || text(task.id),
+        createdAt: Number(task.created_at || 0) * 1000 })));
+      const root = roots.find(task => (!selectedRootId || text(task.id) === selectedRootId)
+        && Number(task.created_at || 0) * 1000 <= through);
       if (!root && selectedRootId) throw new Error('The selected mission is unavailable.');
       if (!root) return null;
       const rootCreatedAt = Number(root.created_at || 0);
+      // A mission tick selects the entire run. Stop before the next admitted root
+      // and retain the normal creator-lineage check on every candidate.
+      const nextRoot = roots[roots.indexOf(root) - 1];
+      const upper = nextRoot ? Number(nextRoot.created_at) : Infinity;
       const candidates = tasks.filter((task) => (
         text(task.session_id) === sessionId
         && Number(task.created_at || 0) >= rootCreatedAt
+        && (!Number.isFinite(through) || Number(task.created_at || 0) < upper || text(task.id) === text(root.id))
         && (text(task.id) === text(root.id) || !isTaskgraphRoot(task, profile, sessionId))
       ));
       if (candidates.length > MAX_TASKGRAPH_STATUS_TASKS) {
@@ -463,7 +480,7 @@ export function useTaskgraphStatus(profile: string, selectedRootId = '', scope?:
       window.clearTimeout(timeout);
       signal?.removeEventListener('abort', forwardAbort);
     }
-  }, [profile, selectedRootId, projectId, cardId]);
+  }, [profile, selectedRootId, projectId, cardId, through]);
 
   useEffect(() => {
     setRun(null);
@@ -481,6 +498,7 @@ export function useTaskgraphStatus(profile: string, selectedRootId = '', scope?:
         setRun(next);
         setError(null);
         setLoading(false);
+        if (Number.isFinite(through)) return;
         const active = next && ['pending', 'running'].includes(next.state);
         timer = window.setTimeout(() => { void load(); }, active ? ACTIVE_REFRESH_MS : QUIET_REFRESH_MS);
       } catch (reason) {
@@ -496,7 +514,7 @@ export function useTaskgraphStatus(profile: string, selectedRootId = '', scope?:
       controller.abort();
       if (timer !== null) window.clearTimeout(timer);
     };
-  }, [profile, refresh]);
+  }, [profile, refresh, through]);
 
   return { run, roots, loading, error };
 }
@@ -507,7 +525,7 @@ export function TaskgraphInspector({ status, label, cardTitlesByProfile, openTas
   cardTitlesByProfile: Readonly<Record<string, string>>;
   openTaskId?: string | null;
   renderText?: (content: string) => React.ReactNode;
-  view?: 'activity' | 'mission';
+  view?: 'activity' | 'mission' | 'reports';
 }): React.ReactElement {
   const { run, loading, error } = status;
 
@@ -549,7 +567,7 @@ export function TaskgraphInspector({ status, label, cardTitlesByProfile, openTas
       {view === 'activity' ? <>
         <ul className="magnetic-task-rows" aria-label="Worker tasks">
           {run.tasks.filter(task => task.taskId !== run.rootTaskId).map(task => <li key={task.taskId}>
-            <strong>{task.title}</strong>
+            <strong>{task.title}</strong> <code>{task.taskId}</code>
             <div>{task.assignee ? cardTitlesByProfile[task.assignee] || task.assignee : 'Unassigned'} · {taskStatusLabel(task.status)}</div>
             {task.instructions ? <div className="magnetic-task-instructions">{renderText?.(task.instructions) ?? task.instructions}</div> : null}
             {!error ? <TaskActivityOption task={task} names={cardTitlesByProfile} inline /> : null}
@@ -559,14 +577,37 @@ export function TaskgraphInspector({ status, label, cardTitlesByProfile, openTas
       </> : null}
       {!error && !view ? <TaskActivityOption key={openTaskId || run.rootTaskId} task={tasksById.get(openTaskId || run.rootTaskId)}
         names={cardTitlesByProfile} /> : null}
-      {view !== 'activity' ? <TaskRows
+      {view === 'mission' && root ? <section className="magnetic-task-instructions" data-task-id={root.taskId}>
+        <h4>{root.title}</h4>
+        <code>{root.taskId}</code> · {taskStatusLabel(root.status)}
+        {root.instructions && <div>{renderText?.(root.instructions) ?? root.instructions}</div>}
+        {root.blockReason && <div>Blocked · {renderText?.(root.blockReason) ?? root.blockReason}</div>}
+      </section> : null}
+      {view === 'reports' ? <ul className="magnetic-task-rows" aria-label="Mission reports">
+        {[...(root ? [root] : []), ...run.tasks.filter(task => task !== root)].map(task => {
+          const comments = task.reports ?? [];
+          const output = task.result || task.summary;
+          if (!comments.length && !output) return null;
+          return <li key={task.taskId} data-task-id={task.taskId}>
+            <h4>{task.assignee ? cardTitlesByProfile[task.assignee] || task.assignee : task.title}</h4>
+            <code>{task.taskId}</code> · {taskStatusLabel(task.status)}
+            {comments.map(comment => <section key={comment.id}>
+              <h5>Comment {comment.id}</h5>
+              <div className="magnetic-task-instructions">{renderText?.(comment.body) ?? comment.body}</div>
+            </section>)}
+            {output && !comments.some(comment => comment.body === output) &&
+              <div className="magnetic-task-instructions">{renderText?.(output) ?? output}</div>}
+          </li>;
+        })}
+        {!run.tasks.some(task => task.reports?.length || task.result || task.summary) && <li>No reports yet.</li>}
+      </ul> : null}
+      {!view ? <TaskRows
         key={`${run.rootTaskId}:${openTaskId || ''}`}
-        rows={view === 'mission' ? root ? [root] : [] : focused ? [focused] : rows}
+        rows={focused ? [focused] : rows}
         tasksById={tasksById}
-        childrenByCreator={view === 'mission' ? new Map() : childrenByCreator}
+        childrenByCreator={childrenByCreator}
         cardTitlesByProfile={cardTitlesByProfile}
         openTaskId={openTaskId || run.rootTaskId}
-        compact={view === 'mission'}
         renderText={renderText}
       /> : null}
     </section>
@@ -709,13 +750,13 @@ export default function MagneticTaskHistory({ profile, label, cardTitlesByProfil
   initialRootId?: string;
   onInspectedRun?: (run: MagneticRunStatus | null | undefined) => void;
   renderText?: (content: string) => React.ReactNode;
-  view?: 'activity' | 'mission';
+  view?: 'activity' | 'mission' | 'reports';
 }) {
   const [rootId, setRootId] = useState(initialRootId);
   const history = useTaskgraphStatus(!current || rootId ? profile : '', rootId, scope);
-  const state = current && (!rootId || view === 'activity') ? current : history;
+  const state = current && !rootId ? current : history;
   useEffect(() => {
-    onInspectedRun?.(rootId && view !== 'activity'
+    onInspectedRun?.(rootId
       ? !history.error && history.run?.rootTaskId === rootId ? history.run : null
       : undefined);
     return () => onInspectedRun?.(undefined);

@@ -1,11 +1,11 @@
 /**
  * Entity: Magnetic Tasks
- * Relationship: Places workers along a widening spiral and keeps each executing orbit at its assigned height around Magnetic.
+ * Relationship: Eases each worker into a clockwise minute orbit at its assigned height and coasts to rest without resetting its position.
  * Entity: Project Knowledge Graph
- * Relationship: Draws labeled blue stars sized by saved work, with execution cues independent of knowledge physics.
+ * Relationship: Aligns accessible controls with the WebGL agents and supplies the original orbit, caption and relationship data.
  */
 
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import type { ProfessionalIcon } from '../../features/agentbuilder/rail/railVisibility';
 import type { MagneticTask } from '../../features/agentbuilder/tasks/MagneticTasksTab';
 
@@ -27,12 +27,13 @@ export type KnowledgeGraphAgents = {
 
 export type GraphActivityPoint = {
   x: number; y: number; scale?: number; radius?: number; sceneCore?: boolean;
-  caption?: { path: string; visible: boolean; text: string };
+  caption?: { y: number; side: number; radius: number; visible: boolean; text: string };
 };
-export type GraphActivityPositions = (ids: readonly string[], angles?: ReadonlyMap<string, number>) => ReadonlyMap<string, GraphActivityPoint>;
+export type ActivityArrow = { from: string; to: string; label: string; kind: 'coordination' | 'contribution' | 'consumption' };
+export type GraphActivityPositions = (ids: readonly string[], angles?: ReadonlyMap<string, number>, arrows?: readonly ActivityArrow[], light?: ReadonlyMap<string, number>) => ReadonlyMap<string, GraphActivityPoint>;
 export type GraphLayoutAnchor = { x: number; y: number; z?: number; radius: number; collisionRadius?: number; curveRadius?: number;
   planetRadius?: number; eccentricity?: number };
-export type GraphActivityHome = { id: string; label: string; anchor: GraphLayoutAnchor };
+export type GraphActivityHome = { workCount?: number; id: string; label: string; anchor: GraphLayoutAnchor };
 type Worker = { id: string; title: string; diameter: number; task: MagneticTask | undefined; executing?: boolean; outputting?: boolean; workCount?: number };
 
 export function magneticWireCurvature(from: GraphActivityPoint, to: GraphActivityPoint, center: GraphLayoutAnchor): number | undefined {
@@ -50,6 +51,10 @@ export function magneticWireCurvature(from: GraphActivityPoint, to: GraphActivit
   return side * Math.min(1.8, clearance / (Math.max(0.1, 2 * t * (1 - t)) * length));
 }
 
+export function agentStarRadius(workCount: number, mostWork: number) {
+  return 10 * (0.74 + 0.26 * Math.sqrt(workCount / Math.max(1, mostWork)));
+}
+
 export function agentContributionDiameter(thinks: number, knows: number, code: number, works: number, subjects: number): number {
   const mass = (thinks + knows + code + works + subjects) / 2;
   return 22 + Math.round(4 * Math.sqrt(Math.min(25, mass)));
@@ -57,7 +62,6 @@ export function agentContributionDiameter(thinks: number, knows: number, code: n
 
 const CORE_RADIUS = 44;
 export const MAGNETIC_HORIZON_RATIO = 0.46;
-export const MAGNETIC_HORIZON_COLOR = '#020308';
 export const horizonRadius = CORE_RADIUS * MAGNETIC_HORIZON_RATIO;
 const magneticHeight = horizonRadius * 1.15;
 const workerRadius = (diameter: number) => diameter * 0.3;
@@ -66,12 +70,13 @@ export const planetPixels = (radius: number, scale: number) => radius * Math.max
 
 type LabelBox = { left: number; right: number; top: number; bottom: number };
 
-// The label canvas and the clickable SVG planets share one screen-space collision list.
+// The label canvas and the agent controls share one screen-space collision list.
 export function fitPlanetCaption(point: GraphActivityPoint, radius: number, name: string,
   measure: (text: string) => number, width: number, height: number, reserved: LabelBox[], preferAbove = false) {
-  const chars = Array.from(name);
+  const chars = Array.from(name).slice(0, 12);
   const limit = Math.min(120, width - 12);
-  let text = name;
+  let text = chars.join('');
+  if (text !== name) text += '…';
   while (chars.length > 1 && measure(text) > limit) {
     chars.pop();
     text = chars.join('') + '…';
@@ -87,9 +92,18 @@ export function fitPlanetCaption(point: GraphActivityPoint, radius: number, name
   const y = clear(first) || !clear(alternate) ? first : alternate;
   const visible = clear(y);
   if (visible) reserved.push({ left, right, top: y - 10, bottom: y + 10 });
-  const cx = radius, cy = radius + y - point.y + 4;
-  const bow = y > point.y ? 7 : -7;
-  return { text, visible, path: `M ${cx - half},${cy - bow} Q ${cx},${cy + bow} ${cx + half},${cy - bow}` };
+  return { text, visible, y, side: y > point.y ? -1 : 1, radius: Math.max(36, half * half / 14) };
+}
+
+// Integrate speed over elapsed time so different refresh rates follow the same path.
+export function advanceOrbit(previous: { angle: number; speed: number }, running: boolean, elapsedMs: number) {
+  const target = running ? 1 : 0;
+  const response = 360;
+  const decay = Math.exp(-elapsedMs / response);
+  const travel = target * elapsedMs + (previous.speed - target) * response * (1 - decay);
+  const speed = target + (previous.speed - target) * decay;
+  return { angle: previous.angle + travel * Math.PI / 30_000,
+    speed: Math.abs(speed - target) < 0.001 ? target : speed };
 }
 
 // Keep the saved height while travelling around Magnetic in one direction.
@@ -134,32 +148,32 @@ export function magneticLayoutAnchors(coreId: string, workers: readonly (Pick<Wo
   return anchors;
 }
 
-export default function MagneticGraphActivity({ magnetic, coordinating = false, workers, arrows, onSubject, selectedId, foregroundIds, getPositions, onMagnetic, onAgent, onWorker, onDetails }: {
+export default function MagneticGraphActivity({ magnetic, coordinating = false, workers, arrows, onSubject, selectedId, foregroundIds, getPositions, onMagnetic, onAgent, onWorker, onDetails, onHover }: {
   magnetic?: { id: string; title: string };
   coordinating?: boolean;
   workers: Worker[];
-  arrows: readonly { from: string; to: string; label: string; kind: 'roster' | 'coordination' | 'contribution' | 'consumption' }[];
+  arrows: readonly ActivityArrow[];
   onSubject: (id: string) => void;
   selectedId: string | null;
   foregroundIds: ReadonlySet<string> | null;
   getPositions: GraphActivityPositions;
   onMagnetic: () => void;
   onAgent: (id: string) => void;
+  onHover?: (id: string | null) => void;
   onDetails?: (id: string) => void;
   onWorker: (id: string, task: MagneticTask) => void;
 }) {
   const layer = useRef<HTMLDivElement>(null);
   const core = useRef<HTMLButtonElement>(null);
   const anchors = useRef(new Map<string, HTMLButtonElement>());
-  const arrowId = useId();
-  const paths = useRef(new Map<string, SVGPathElement>());
   const inputs = useRef({ magnetic, coordinating, workers, arrows, foregroundIds, getPositions });
   inputs.current = { magnetic, coordinating, workers, arrows, foregroundIds, getPositions };
 
   useEffect(() => {
     let timer = 0;
     let frame = 0;
-    const orbitStarts = new Map<string, number>();
+    const orbits = new Map<string, ReturnType<typeof advanceOrbit>>();
+    let lastFrame = performance.now();
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     const paint = () => {
       const host = layer.current;
@@ -169,20 +183,26 @@ export default function MagneticGraphActivity({ magnetic, coordinating = false, 
       const quiet = document.hidden || width === 0 || height === 0;
       const ids = workers.map(worker => worker.id);
       const angles = new Map<string, number>();
+      const light = new Map<string, number>();
       const now = performance.now();
-      if (coordinating && magnetic) angles.set(magnetic.id, reducedMotion?.matches ? 0 : now / 9000);
-      for (const worker of workers) {
-        if (worker.executing && !reducedMotion?.matches) {
-          const start = orbitStarts.get(worker.id) ?? now;
-          orbitStarts.set(worker.id, start);
-          angles.set(worker.id, (now - start) * 2 * Math.PI / 60_000);
-        } else {
-          orbitStarts.delete(worker.id);
-        }
-      }
+      const elapsed = quiet ? 0 : Math.max(0, now - lastFrame);
+      lastFrame = now;
+      let animating = false;
+      const advance = (id: string, running: boolean, central: boolean) => {
+        const previous = orbits.get(id) ?? { angle: 0, speed: 0 };
+        if (!running && !previous.angle && !previous.speed) return;
+        const next = advanceOrbit(previous, running, elapsed);
+        if (central || reducedMotion?.matches) next.angle = previous.angle;
+        orbits.set(id, next);
+        if (next.angle || running) angles.set(id, next.angle);
+        if (next.speed) light.set(id, next.speed);
+        animating ||= next.speed !== Number(running) || (running && !central && !reducedMotion?.matches);
+      };
+      if (magnetic) advance(magnetic.id, coordinating, true);
+      for (const worker of workers) advance(worker.id, !!worker.executing, false);
       for (const arrow of arrows) ids.push(arrow.from, arrow.to);
       if (magnetic) ids.push(magnetic.id);
-      const points = quiet ? new Map<string, GraphActivityPoint>() : getPositions(ids, angles);
+      const points = quiet ? new Map<string, GraphActivityPoint>() : getPositions(ids, angles, arrows, light);
       const center = magnetic && points.get(magnetic.id);
       const visible = (point: GraphActivityPoint | undefined) => point && point.x >= -24
         && point.x <= width + 24 && point.y >= -24 && point.y <= height + 24;
@@ -196,67 +216,36 @@ export default function MagneticGraphActivity({ magnetic, coordinating = false, 
       };
       const fade = (id: string) => !foregroundIds || foregroundIds.has(id) ? 1 : 0.12;
       const scale = center?.scale;
-      place(core.current, center, magnetic ? fade(magnetic.id) : 1, 2 * CORE_RADIUS * (scale ?? 1.6875));
+      place(core.current, center, magnetic ? fade(magnetic.id) : 1, 2 * horizonRadius * (scale ?? 1.6875));
       if (core.current) core.current.dataset.sceneCore = String(center?.sceneCore === true);
-      const mostWork = Math.max(1, ...workers.map(worker => worker.workCount ?? 0));
       for (const worker of workers) {
         const point = points.get(worker.id);
         const button = anchors.current.get(worker.id);
         const radius = point?.radius ?? planetPixels(workerBodyRadius(worker.diameter), point?.scale ?? 0);
         place(button, point, fade(worker.id), 2 * radius);
-        if (point && button && !button.hidden) {
-          // Hit targets stay accessible at Fit. Only the visible star scales with work.
-          const weight = Math.sqrt((worker.workCount ?? 0) / mostWork);
-          const size = 2 * workerBodyRadius(42) * (0.74 + 0.26 * weight) * (point.scale ?? 1);
-          button.style.setProperty('--star-size', `${size}px`);
-        }
-        if (point?.caption && button && !button.hidden) {
-          button.dataset.caption = String(point.caption.visible);
-          button.querySelector('path[data-worker-label]')?.setAttribute('d', point.caption.path);
-          const text = button.querySelector('textPath');
-          if (text && text.textContent !== point.caption.text) text.textContent = point.caption.text;
-        }
       }
-      for (const arrow of arrows) {
-        const path = paths.current.get(JSON.stringify([arrow.from, arrow.to]));
-        const a = points.get(arrow.from), b = points.get(arrow.to);
-        if (!path) continue;
-        if (!a || !b) { path.removeAttribute('d'); continue; }
-        const dx = b.x - a.x, dy = b.y - a.y, distance = Math.hypot(dx, dy);
-        const start = a.sceneCore ? (a.radius ?? 0) * MAGNETIC_HORIZON_RATIO : a.radius ?? 0;
-        const end = (b.radius ?? 0) + 2;
-        if (distance <= start + end) { path.removeAttribute('d'); continue; }
-        const bend = center && magneticWireCurvature(a, b, { ...center, radius: CORE_RADIUS * 0.62 * (scale ?? 1) });
-        const curve = bend ?? Math.min(0.07, 10 / distance);
-        path.setAttribute('d', `M ${a.x + dx * start / distance},${a.y + dy * start / distance} Q ${(a.x+b.x)/2+curve*dy},${(a.y+b.y)/2-curve*dx} ${b.x-dx*end/distance},${b.y-dy*end/distance}`);
-      }
-      timer = window.setTimeout(() => { frame = requestAnimationFrame(paint); }, quiet ? 500 : 65);
+      if (animating && !quiet) frame = requestAnimationFrame(paint);
+      else timer = window.setTimeout(() => { frame = requestAnimationFrame(paint); }, quiet ? 500 : 65);
     };
     frame = requestAnimationFrame(paint);
     return () => { window.clearTimeout(timer); cancelAnimationFrame(frame); };
   }, []);
 
   return <div className="magnetic-graph-activity" ref={layer}>
-    {arrows.length > 0 && <svg className="graph-turn-contributions">
-      {arrows.map(arrow => {
-        const key = JSON.stringify([arrow.from, arrow.to]);
-        const subject = arrow.kind === 'consumption' ? arrow.from : arrow.to;
-        return <path key={key} data-relationship={arrow.kind} ref={el => { if (el) paths.current.set(key, el); else paths.current.delete(key); }}
-          role="button" tabIndex={0} aria-label={arrow.label} onClick={() => onSubject(subject)}
-          onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onSubject(subject); } }} />;
-      })}</svg>}
+    {arrows.map(arrow => <button type="button" key={JSON.stringify([arrow.from, arrow.to])}
+      className="sr-only" data-relationship={arrow.kind} aria-label={arrow.label}
+      onClick={() => onSubject(arrow.kind === 'consumption' ? arrow.from : arrow.to)} />)}
     {magnetic ? <button type="button" hidden ref={core} className="magnetic-graph-core"
       data-coordinating={coordinating}
       aria-label={`Inspect ${magnetic.title}`} aria-pressed={selectedId === magnetic.id}
+      onPointerEnter={() => onHover?.(magnetic.id)} onPointerMove={() => onHover?.(magnetic.id)}
+      onPointerLeave={() => onHover?.(null)}
       onClick={onMagnetic} onDoubleClick={() => onDetails?.(magnetic.id)}
       aria-keyshortcuts="Shift+Enter" onKeyDown={event => {
         if (event.key === 'Enter' && event.shiftKey) { event.preventDefault(); onDetails?.(magnetic.id); }
       }}>
-      <svg className="magnetic-core-art" viewBox="-100 -100 200 200" aria-hidden="true">
-        <circle className="magnetic-core-horizon" r={MAGNETIC_HORIZON_RATIO * 100} fill={MAGNETIC_HORIZON_COLOR} stroke="#bba1ff" strokeOpacity=".3" />
-      </svg>
       </button> : null}
-    {workers.map((worker, index) => <button type="button" hidden key={worker.id}
+    {workers.map(worker => <button type="button" hidden key={worker.id}
       ref={element => { if (element) anchors.current.set(worker.id, element); else anchors.current.delete(worker.id); }}
       className="magnetic-graph-worker magnetic-graph-home"
       aria-busy={Boolean(worker.executing)} data-working={Boolean(worker.executing)}
@@ -265,13 +254,10 @@ export default function MagneticGraphActivity({ magnetic, coordinating = false, 
       aria-keyshortcuts="Shift+Enter" onKeyDown={event => {
         if (event.key === 'Enter' && event.shiftKey) { event.preventDefault(); onDetails?.(worker.id); }
       }}
+      onPointerEnter={() => onHover?.(worker.id)} onPointerMove={() => onHover?.(worker.id)}
+      onPointerLeave={() => onHover?.(null)}
       data-home="magnetic"
       aria-label={`Inspect ${worker.title}`} aria-pressed={selectedId === worker.id} onClick={() => onAgent(worker.id)}>
-      <span className="graph-worker-star" aria-hidden="true" />
-      <svg className="graph-worker-title" aria-hidden="true">
-        <defs><path id={`${arrowId}-worker-${index}`} data-worker-label="" /></defs>
-        <text textAnchor="middle"><textPath href={`#${arrowId}-worker-${index}`} startOffset="50%">{worker.title}</textPath></text>
-      </svg>
     </button>)}
   </div>;
 }

@@ -35,9 +35,13 @@ export const DEFAULT_GRAPH_LAYER_VISIBILITY: GraphLayerVisibility = Object.freez
   codegraph: false,
 });
 
-// Engraphis cyber film stops. Both renderers use its unmodified iridescent face.
-export const CODE_GRAPH_PALETTE = { violet: '#8d61ff', blue: '#367cff', aqua: '#21dff3' } as const;
-export const CODE_GRAPH_LAYER_COLOR = CODE_GRAPH_PALETTE.violet;
+// Agents retain the unmodified Engraphis spectrum. Code uses its own green identity.
+export const AGENT_GRAPH_MATERIAL = {
+  material_kind: 'joined-cyber', material_role: 'AGENT_MATERIAL',
+  material_surface: GRAPH_THEME.surface.base, color: '#8d61ff',
+} as const;
+export const CODE_GRAPH_PALETTE = { green: '#60d995', emerald: '#2ba877', mint: '#98f3bd' } as const;
+export const CODE_GRAPH_LAYER_COLOR = CODE_GRAPH_PALETTE.green;
 export const CODE_GRAPH_MATERIAL = {
   material_kind: 'joined-cyber', material_role: 'CODE_MATERIAL',
   material_surface: GRAPH_THEME.surface.base, color: CODE_GRAPH_LAYER_COLOR,
@@ -52,7 +56,7 @@ const GRAPH_NODE_MATERIALS = {
 } as const;
 
 export type GraphNodeMaterialRole = typeof GRAPH_NODE_MATERIALS[keyof typeof GRAPH_NODE_MATERIALS]
-  | typeof CODE_GRAPH_MATERIAL.material_role;
+  | typeof CODE_GRAPH_MATERIAL.material_role | typeof AGENT_GRAPH_MATERIAL.material_role;
 
 export type SolarpunkColors = {
   think: string;

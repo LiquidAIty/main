@@ -232,6 +232,45 @@ def test_completed_team_attempt_requires_one_matching_project_session(monkeypatc
         assert resolve() is None
 
 
+def test_partial_magnetic_report_requires_exact_project_author_and_attempt(monkeypatch, tmp_path):
+    import sqlite3
+    from contextlib import closing
+    from app.application_tool_error import ApplicationToolError
+    from app.python_models import native_task_result as reader
+    path = tmp_path / "board.db"
+    monkeypatch.setattr(reader, "_DB", path)
+    root = "t_10000000"
+    monkeypatch.setattr(agentgraph_inspection, "read_card_mission_roots",
+        lambda project, deck, card, root_id: [root] if (project, deck, card, root_id) ==
+        ("project", "deck", "card_magentic", root) else [])
+    with closing(sqlite3.connect(path)) as db:
+        db.executescript("""
+            CREATE TABLE tasks(id PRIMARY KEY, assignee, status, current_run_id, title, body, result,
+                               session_id, tenant, project_id, workflow_template_id);
+            CREATE TABLE task_runs(id INTEGER PRIMARY KEY, task_id, profile, outcome, summary, started_at, ended_at);
+            CREATE TABLE task_events(task_id, kind, payload, run_id);
+            CREATE TABLE task_comments(id INTEGER PRIMARY KEY,task_id,author,created_at,body);
+            INSERT INTO tasks VALUES('t_10000000','card_magentic','blocked',NULL,'Title','Original assignment',
+                                     NULL,'bot',NULL,NULL,'liquidaity-magnetic-v1');
+            INSERT INTO task_runs VALUES(9,'t_10000000','card_magentic','blocked','Partial',100,120);
+            INSERT INTO task_events VALUES('t_10000000','created','{}',NULL),
+              ('t_10000000','owner_admitted','{"request_id":"kanban:[\\"default\\",\\"t_10000000\\",9]","session_id":"worker"}',9);
+            INSERT INTO task_comments VALUES(1,'t_10000000','card_magentic',99,'earlier'),
+                (3,'t_10000000','another',114,'other');
+        """)
+        db.execute("INSERT INTO task_comments VALUES(2,?,'card_magentic',113,?)", (root, "x"*4100))
+        db.commit()
+    def read(project="project", **kwargs):
+        return reader.read_inspector_task(project, "deck", task_id=root, **kwargs)
+    first = read()
+    assert first["status"] == "blocked" and first["commentId"] == 2
+    assert first["assignment"] == "Original assignment" and first["nextOffset"] == 3500
+    assert first["result"] + read(comment_id=2, offset=3500)["result"] == "x"*4100
+    for bad in ({"project":"outside"}, {"comment_id":1}, {"comment_id":3}, {"comment_id":True}):
+        with pytest.raises(ApplicationToolError):
+            read(**bad)
+
+
 def test_status_read_uses_exact_mission_and_current_attempt(monkeypatch, tmp_path):
     import asyncio
     import json

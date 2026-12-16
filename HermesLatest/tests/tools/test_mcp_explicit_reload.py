@@ -7,9 +7,9 @@ import pytest
 
 @pytest.mark.no_isolate
 def test_explicit_reload_updates_tool_filter_and_connection_policy(monkeypatch, tmp_path):
-    from tools import mcp_tool_discovery as discovery, mcp_tool_loop
-    from tools.mcp_tool_common import _core
-    from tools.mcp_tool_lifecycle import shutdown_mcp_servers
+    from tools.mcp import manager as discovery, runtime as mcp_tool_loop
+    from tools.mcp.models import get_runtime_store
+    from tools.mcp.runtime import shutdown_mcp_servers
     from tools.registry import registry
 
     home = tmp_path / 'home'
@@ -37,7 +37,7 @@ app.run()
     try:
         save()
         discovery.discover_mcp_tools()
-        first = _core._servers['reloadfixture']
+        first = get_runtime_store().servers['reloadfixture']
         assert 'mcp__reloadfixture__one' in names() and 'mcp__reloadfixture__two' not in names()
         utilities = names() - {'mcp__reloadfixture__one'}
         config['tools']['include'] = ['one', 'two']
@@ -45,11 +45,11 @@ app.run()
         save()
         # Ordinary housekeeping and plugin settings keep a healthy transport intact.
         assert discovery.restart_mcp_servers_with_new_inputs({'reloadfixture'}) == []
-        assert _core._servers['reloadfixture'] is first
+        assert get_runtime_store().servers['reloadfixture'] is first
         assert discovery.restart_mcp_servers_with_new_inputs({'reloadfixture'}, refresh=True) == ['reloadfixture']
-        assert _core._servers['reloadfixture'] is first  # no teardown of in-flight calls
+        assert get_runtime_store().servers['reloadfixture'] is first  # no teardown of in-flight calls
         assert names() == utilities | {'mcp__reloadfixture__one', 'mcp__reloadfixture__two'}
-        assert _core._servers['reloadfixture']._config['include_execution_context'] is True
+        assert get_runtime_store().servers['reloadfixture']._config['include_execution_context'] is True
         entry = registry.get_entry('mcp__reloadfixture__two')
         assert 'second' in entry.handler({})
         for selected in [['two'], []]:

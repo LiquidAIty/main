@@ -1,6 +1,6 @@
 """AgentGraph references to originals in the existing worker tables."""
 # Entity: AgentGraph
-# Relationship: Indexes worker versions, subjects and inputs in AGE and separates active turn reads from authored contributions.
+# Relationship: Indexes worker versions, subjects and inputs in AGE and separates historical and active evidence reads from authored contributions.
 # Entity: Worker Records
 # Relationship: Resolves subject membership and lists original worker record references without storing their payloads.
 
@@ -107,9 +107,9 @@ def contribution_activity(project, deck):
         reads = execute_fixed_agentgraph_query(cursor, """
             MATCH (t:NativeReference {projectId:$project,deckId:$deck,authority:'hermes'})
               -[:USED]->(r:NativeReference {projectId:$project,deckId:$deck,kind:'knowledge_record'})
-            WHERE t.startedAt IS NOT NULL AND t.finishedAt IS NULL
+            WHERE t.startedAt IS NOT NULL
             RETURN DISTINCT t.cardId,t.sessionId,t.turnId,r.authority,r.nativeId""", params,
-            "card agtype, session agtype, turn agtype, authority agtype, record agtype") if running else []
+            "card agtype, session agtype, turn agtype, authority agtype, record agtype")
         works = execute_fixed_agentgraph_query(cursor, """
             MATCH (t:NativeReference {projectId:$project,deckId:$deck,authority:'hermes'})
               -[:PRODUCED_ARTIFACT]->(a:Artifact {projectId:$project,deckId:$deck,status:'completed'})
@@ -126,7 +126,9 @@ def contribution_activity(project, deck):
               -[e:PRODUCED_ARTIFACT]->(r:NativeReference {projectId:$project,deckId:$deck,kind:'knowledge_record'})
             RETURN DISTINCT t.cardId,t.sessionId,t.turnId,r.authority,r.nativeId,e.role""", params,
             "card agtype, session agtype, turn agtype, authority agtype, record agtype, role agtype")
-    return {"latest": latest, "activeSessions": running, "activeReads": reads, "workSubjects": works,
+    active = {(r["card"], r["session"], r["turn"]) for r in running}
+    active_reads = [r for r in reads if (r["card"], r["session"], r["turn"]) in active]
+    return {"latest": latest, "activeSessions": running, "activeReads": active_reads, "reads": reads, "workSubjects": works,
             "codeFiles": files, "knowledge":knowledge}
 
 

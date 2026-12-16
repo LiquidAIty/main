@@ -478,7 +478,7 @@ def test_team_process_marker_blocks_nested_task_creation(team_board, monkeypatch
     ):
         kb.create_task(conn, title="Nested escape")
 
-    from tools.delegate_tool import delegate_task
+    from agent.subagents.spawn import delegate_task
 
     refusal = delegate_task(goal="Nested delegate escape", parent_agent=object())
     assert "cannot delegate nested" in refusal

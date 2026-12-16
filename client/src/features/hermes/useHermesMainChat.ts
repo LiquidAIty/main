@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   AdmissionStatus,
   ApprovalChoice,
-  CanonicalControlParams,
+  CanonicalRpcMethods,
   CanonicalSessionHandle,
   CanonicalSnapshot,
   ClarifyQuestion,
@@ -921,7 +921,7 @@ export default function useHermesMainChat(
         session_id: snapshot.session_id,
         profile,
         execution_generation: snapshot.execution_generation,
-      } satisfies CanonicalControlParams);
+      } satisfies CanonicalRpcMethods['session.interrupt']['params']);
       // Keep the running state until Hermes reports actual execution completion.
     })().catch((cause) => {
       if (generationRef.current === requestGeneration && sessionRef.current === sessionId) {

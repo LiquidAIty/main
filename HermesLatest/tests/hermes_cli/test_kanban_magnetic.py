@@ -52,6 +52,69 @@ def magnetic_board(tmp_path, monkeypatch):
     return db_path, magnetic_home
 
 
+def test_only_verified_main_receives_the_root_completion(magnetic_board, monkeypatch):
+    from types import SimpleNamespace
+    from agent.turn_author import parse_turn_author
+    from bots import live_delivery
+    from gateway import session_context
+    from gateway.kanban_watchers_notifier import _origin_still_bound, _KanbanNotification
+    from gateway.owner_identity import host_owner_subject
+    from hermes_cli.kanban_db_notify import list_notify_subs
+    from hermes_cli.kanban_magnetic import create_magnetic_root
+    from tools.kanban_tools import _subscribe_magnetic_sender
+
+    db_path, home = magnetic_board
+    main = _profile(home.parent.parent, "main", roster=[MAGNETIC])
+    for path in (main, home):
+        with (path / "config.yaml").open("a", encoding="utf-8") as f:
+            f.write("plugins:\n  entries:\n    liquidaity:\n      settings:\n        project_id: alpha\n")
+    author = parse_turn_author({"id": "bot:main", "name": "Main", "is_bot": True,
+                                "reply_session_id": "original"})
+    assert author["reply_session_id"] == "original"
+    assert "reply_session_id" not in parse_turn_author(dict(author, origin="peer"))
+    key = "a" * 64
+    event = SimpleNamespace(internal=True, message_id="bot:" + key, metadata={"turn_author": author})
+    receipt = dict(author=author, admission_id="admission", delivery_id=key,
+                   session_id="magnetic", profile_home=str(home.resolve()), principal_id=host_owner_subject(),
+                   status="claimed")
+    monkeypatch.setattr(live_delivery, "read_delivery_result", lambda path, identity: receipt)
+    monkeypatch.setattr(live_delivery, "_bot_chat_tip", lambda path: "original" if path == main else "magnetic")
+    token = session_context._SESSION_TURN_EVENT.set(event)
+    try:
+        with kbc.connect_closing(db_path) as conn:
+            task = create_magnetic_root(conn, assignee=MAGNETIC, worker_profiles=WORKERS,
+                                        profile_home=home, title="Mission", body="Evaluate",
+                                        created_by="message_agent:main", session_id="magnetic")
+            event.internal = False
+            _subscribe_magnetic_sender(conn, task, home)
+            assert not list_notify_subs(conn, task.id)
+            event.internal = True
+            receipt["session_id"] = "other"
+            _subscribe_magnetic_sender(conn, task, home)
+            assert not list_notify_subs(conn, task.id)
+            receipt["session_id"] = "magnetic"
+            _subscribe_magnetic_sender(conn, task, home)
+            _subscribe_magnetic_sender(conn, task, home)
+            sub, = list_notify_subs(conn, task.id)
+            assert _origin_still_bound(sub, task)
+            assert not _origin_still_bound(dict(sub, chat_id="other"), task)
+            assert not _origin_still_bound(dict(sub, delivery_metadata={
+                "origin_root": task.id, "origin_project": "beta"}), task)
+            for kind in ("blocked", "completed"):
+                ev = SimpleNamespace(kind=kind, payload={"summary": "private long report", "kind": "capability"})
+                notification = _KanbanNotification(None, {"task":task, "sub":dict(sub, report_comment=147),
+                    "events":[ev]}, platform_cls=None, sub_fail_counts={})
+                notification.build_wake_text()
+                assert notification.session_key == "original"
+                assert kind in notification.synth and task.id in notification.synth
+                assert "147" in notification.synth and "private long report" not in notification.synth
+                assert not notification.wake_diagnostic
+            child = kb.create_task(conn, title="worker", assignee="worker-a", creator_task_id=task.id)
+            assert not list_notify_subs(conn, child)
+    finally:
+        session_context._SESSION_TURN_EVENT.reset(token)
+
+
 def test_blue_roster_is_the_complete_assignment_ceiling(magnetic_board):
     from hermes_cli.kanban_magnetic import (
         activate_staged_magnetic_root,

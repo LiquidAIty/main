@@ -290,7 +290,7 @@ export default function AgentGraphWorkInspector({ projectId, cardId, author, run
         <ul>{active.sources.map((source, i) => <li key={i}>{/^https?:\/\//i.test(source)
           ? <a href={source} target="_blank" rel="noreferrer">{source}</a> : renderText(source)}</li>)}</ul>
       </section> : null}
-      {active.rootTaskId && onTeamReport ? <button type="button" onClick={() => onTeamReport(active.rootTaskId!)}>Open team report</button> : null}
+      {active.rootTaskId && onTeamReport ? <button type="button" onClick={() => onTeamReport(active.rootTaskId!)}>Open Magnetic report</button> : null}
     </> : <>
       <h4>Works</h4>
       {files?.length && readFile ? <ul aria-label="Implementation references">{files.map(file => <li key={file.path}>

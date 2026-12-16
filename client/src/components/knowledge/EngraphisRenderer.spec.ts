@@ -13,7 +13,7 @@
  */
 
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { CODE_GRAPH_MATERIAL, CODE_GRAPH_PALETTE, solarpunkMaterialFields } from './knowledgeGraphProjection';
+import { AGENT_GRAPH_MATERIAL, CODE_GRAPH_MATERIAL, CODE_GRAPH_PALETTE, solarpunkMaterialFields } from './knowledgeGraphProjection';
 
 beforeAll(async () => {
   // The vendored renderer is an IIFE. Importing it installs its public test seam;
@@ -24,16 +24,18 @@ beforeAll(async () => {
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('Engraphis graph renderer contracts', () => {
-  it('keeps the same face for each knowledge combination and uses the cyber film for code alone', () => {
+  it('keeps the full Engraphis spectrum for agents and the green cyber film for Code', () => {
     const { materialRecipe } = (window as any).EngraphisGraph._internals;
-    const film = materialRecipe('cyber', {}, 'theme', CODE_GRAPH_PALETTE.violet, CODE_GRAPH_MATERIAL);
-    expect(film.fixedPalette).toMatchObject({ violet: CODE_GRAPH_PALETTE.violet,
-      blue: CODE_GRAPH_PALETTE.blue, cyan: CODE_GRAPH_PALETTE.aqua });
+    const film = materialRecipe('cyber', {}, 'theme', CODE_GRAPH_PALETTE.green, CODE_GRAPH_MATERIAL);
+    expect(film.fixedPalette.cyan).toBe(CODE_GRAPH_PALETTE.green);
+    const agent = materialRecipe('cyber', {}, 'theme', AGENT_GRAPH_MATERIAL.color, AGENT_GRAPH_MATERIAL);
+    expect(agent.fixedPalette).toEqual({cyan:'#21dff3', blue:'#367cff', violet:'#8d61ff', magenta:'#ec4fc4', teal:'#4ce4cf'});
+    expect(film.fixedPalette).not.toEqual(agent.fixedPalette);
     expect(film.codePresent).toBe(false);
     for (const source of ['think', 'know', 'paired'] as const) {
       const face = solarpunkMaterialFields(source, false, false);
       const plain = materialRecipe('cyber', {}, 'theme', '#ffffff', face);
-      const withCode = materialRecipe('cyber', { material_code: CODE_GRAPH_PALETTE.violet }, 'theme',
+      const withCode = materialRecipe('cyber', { material_code: CODE_GRAPH_PALETTE.green }, 'theme',
         '#ffffff', { ...face, material_code_present: true });
       expect(plain.codePresent).toBe(false);
       expect(withCode).toMatchObject({ codePresent: true, codeColour: film.identity,

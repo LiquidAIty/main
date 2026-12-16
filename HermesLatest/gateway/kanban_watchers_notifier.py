@@ -330,13 +330,25 @@ class _Collector:
         if _adapter_for_subscription(self.runner, Platform(platform), sub, owner_profile or self.notifier_profile) is None:
             _warn_anchorless_thread_sub_once(sub, platform)
             return None
+        origin = (sub.get("delivery_metadata") or {}).get("origin_root")
+        if origin:
+            if not conn.execute("""SELECT 1 FROM task_events WHERE task_id=? AND id>?
+                    AND kind IN ('completed','blocked') LIMIT 1""",
+                    (sub["task_id"], sub.get("last_event_id") or 0)).fetchone():
+                return None
+            if not _origin_still_bound(sub, self.kb.get_task(conn, sub["task_id"])):
+                return None
         old_cursor, cursor, events = _kbn().claim_unseen_events_for_sub(
             conn, task_id=sub["task_id"], platform=sub["platform"], chat_id=sub["chat_id"],
-            thread_id=sub.get("thread_id") or "", kinds=TERMINAL_KINDS,
+            thread_id=sub.get("thread_id") or "", kinds=("completed", "blocked") if origin else TERMINAL_KINDS,
         )
         if not events:
             return None
         task = self.kb.get_task(conn, sub["task_id"])
+        if origin:
+            # Do not attribute another attempt's retained comment to this result.
+            events = events[-1:]
+            sub = dict(sub, report_comment=_origin_report(conn, task, events[0]))
         logger.debug("kanban notifier: claimed %d event(s) for %s on board %s cursor %s→%s",
                      len(events), sub["task_id"], slug, old_cursor, cursor)
         return {"sub": sub, "old_cursor": old_cursor, "cursor": cursor, "events": events, "task": task, "board": slug}
@@ -406,6 +418,48 @@ _NL = "\n{}"
 def _first_line(text: str, limit: int) -> str:
     lines = text.strip().splitlines()
     return lines[0][:limit] if lines else text[:limit]
+
+
+def _origin_still_bound(sub, task) -> bool:
+    """Never redirect a final result to a replacement profile, session or Project."""
+    from bots.live_delivery import _bot_chat_tip
+    from bots.roster_probe import configured_bot_roster, resolve_live_profile_home
+    from gateway.owner_identity import host_owner_subject, same_owner
+    from hermes_cli.kanban_magnetic import MAGNETIC_WORKFLOW_ID
+    from hermes_cli.kanban_team import _profile_config
+    from hermes_constants import get_hermes_home
+    metadata = sub.get("delivery_metadata") or {}
+    project = metadata.get("origin_project")
+    if (not task or not project or task.id != metadata.get("origin_root")
+            or task.workflow_template_id != MAGNETIC_WORKFLOW_ID or task.assignee != "card_magentic"
+            or sub.get("notifier_profile") != "main" or sub.get("platform") != "local"
+            or not same_owner(sub.get("user_id"), host_owner_subject())):
+        return False
+    root = get_hermes_home()
+    if root.parent.name == "profiles":
+        root = root.parent.parent
+    for name, session in (("main", sub.get("chat_id")), (task.assignee, task.session_id)):
+        home = resolve_live_profile_home(root, name)
+        if not home or not session or _bot_chat_tip(home) != session:
+            return False
+        _, config = _profile_config(name, profile_home=home)
+        if config.get("plugins", {}).get("entries", {}).get("liquidaity", {}).get("settings", {}).get("project_id") != project:
+            return False
+        if name == "main" and task.assignee not in (configured_bot_roster(home) or []):
+            return False
+    return True
+
+
+def _origin_report(conn, task, event):
+    """Read only the author's report ID for the admitted attempt, never the report body."""
+    if not task or not getattr(event, "run_id", None):
+        return None
+    row = conn.execute("""SELECT c.id FROM task_comments c JOIN task_runs r ON r.task_id=c.task_id
+        WHERE c.task_id=? AND c.author=? AND r.id=? AND r.profile=c.author
+        AND c.created_at BETWEEN r.started_at AND r.ended_at
+        AND r.outcome=? AND length(trim(c.body))>0 ORDER BY c.id DESC LIMIT 1""",
+        (task.id, task.assignee, event.run_id, event.kind)).fetchone()
+    return int(row[0]) if row else None
 
 
 def _fmt_completed(ev, n) -> tuple:
@@ -604,6 +658,18 @@ class _KanbanNotification:
             # subscriber registered). task.session_id may be a WORKER session
             # for child tasks; use it only for legacy rows.
             self.session_key = sub["chat_id"] or getattr(task, "session_id", None) or ""
+        if (sub.get("delivery_metadata") or {}).get("origin_root"):
+            self.session_key = sub["chat_id"]
+            state = "blocked" if "blocked" in self.wake_kinds else "completed"
+            comment = sub.get("report_comment")
+            self.wake_diagnostic = False
+            report = (f" Retained report comment {comment}." if comment else "")
+            self.synth = (
+                f"[kanban] Magnetic mission {sub['task_id']} is {state}.{report} "
+                "Give the owner a short status with the exact mission ID in backticks so they can open "
+                "the Magnetic Inspector. A blocked report is partial. Do not start, resume, retry or delegate work."
+            )
+            return
         # i18n keys: gateway.kanban.wake.<kind> for each _WAKE_KINDS entry.
         _parts = [t(f"gateway.kanban.wake.{k}") for k in _WAKE_KINDS if k in self.wake_kinds]
         _status = t("gateway.kanban.wake.status_joiner").join(_parts) or t("gateway.kanban.wake.status_default")
@@ -688,7 +754,8 @@ class _KanbanNotification:
                 raise RuntimeError(f"Kanban wake profile {self.sub_profile!r} no longer exists")
         async with _async_profile_runtime_scope(self.runner._resolve_profile_home_for_source(_source)):
             await deliver_wake(self.adapter, text=self.synth, session_id=self.session_key, source=_source,
-                               notification_category="diagnostic" if self.wake_diagnostic else "result")
+                               notification_category="diagnostic" if self.wake_diagnostic else "result",
+                               display_text=self.synth.partition("\n")[0])
         self._log_woke()
 
     async def _send_event(self, ev: Any, msg: str) -> bool:

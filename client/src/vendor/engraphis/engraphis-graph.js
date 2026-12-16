@@ -744,7 +744,12 @@
       if (materialNode && materialNode.material_kind === 'joined-cyber') {
         const think = materialNode.material_blue || themeColors.material_blue || '#3979e8';
         const know = materialNode.material_orange || themeColors.material_orange || '#f2a64a';
-        if (materialNode.material_role === 'THINK_MATERIAL') {
+        if (materialNode.material_role === 'CODE_MATERIAL') {
+          const green = materialNode.color || themeColors.material_code || '#60d995';
+          fixedPalette = { cyan: green, blue: mixColours(green, '#125343', 0.42), violet: green,
+            magenta: mixColours(green, '#efffea', 0.38), teal: mixColours(green, '#16a687', 0.48) };
+          materialIdentity = green;
+        } else if (materialNode.material_role === 'THINK_MATERIAL') {
           fixedPalette = { cyan: think, blue: think, violet: think, magenta: think, teal: think };
           materialIdentity = think;
         } else if (materialNode.material_role === 'KNOW_MATERIAL') {

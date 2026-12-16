@@ -212,7 +212,9 @@ export async function checkJoomlaSession(origin: string): Promise<
   'ready' | 'login' | 'launch' | 'blocked' | 'unavailable'
 > {
   const workstation = origin === 'http://127.0.0.1:4173';
-  if (!workstation && !origin.startsWith('https://')) return 'blocked';
+  const localGateway = origin === 'http://127.0.0.1:9120'
+    && (window as HermesWindow).__HERMES_UI_SURFACE__ === 'webapp';
+  if (!workstation && !localGateway && !origin.startsWith('https://')) return 'blocked';
   const read: RequestInit = { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15000) };
   try {
     const health = await fetch('/api/health', read);

@@ -3,8 +3,8 @@
 import json
 
 from gateway.run_notifications import GatewayNotificationsMixin
-from tools.bot_mode_dm import REPLY_COMPLETION_CHARS
-from tools.process_registry import ProcessSession
+from bots.dm_delivery import REPLY_COMPLETION_CHARS
+from terminal_backends.process_registry import ProcessSession
 
 
 def test_bot_completion_preserves_its_whole_reply_and_routing():
@@ -53,7 +53,7 @@ def test_gateway_redacts_before_a_cut_can_remove_the_secret_prefix():
 
     code = '''
 from gateway.run_notifications import GatewayNotificationsMixin
-from tools.process_registry import ProcessSession
+from terminal_backends.process_registry import ProcessSession
 from agent.redact import _redact_enabled
 assert not _redact_enabled()
 raw = 'Bearer ' + 'X' * 3000 + '\\n'

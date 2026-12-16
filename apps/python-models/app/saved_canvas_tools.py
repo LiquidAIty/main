@@ -8,7 +8,7 @@
 # Entity: Builder Card
 # Relationship: This file permits authenticated Builder to change only non-core blue worker membership and protects orange and core Team wiring.
 # Entity: TaskGraphs
-# Relationship: Routes exact Canvas task selections to either scoped status metadata or the original completed handoff.
+# Relationship: Routes scoped Canvas task reads to status metadata or the original assignment and attributed report.
 
 from __future__ import annotations
 
@@ -89,7 +89,7 @@ async def canvas_inspect(args: dict[str, Any]) -> dict[str, Any]:
     project_id = str(args["projectId"]).strip()
     deck_id = str(args["deckId"]).strip()
     if args.get("taskResult") is not None:
-        from app.python_models.native_task_result import read_completed_task, read_task_status
+        from app.python_models.native_task_result import read_inspector_task, read_task_status
         task = args["taskResult"]
         if not isinstance(task, dict) or type(task.get("statusOnly", False)) is not bool:
             raise ApplicationToolError("Invalid Hermes task selection.")
@@ -98,7 +98,7 @@ async def canvas_inspect(args: dict[str, Any]) -> dict[str, Any]:
                 raise ApplicationToolError("Status reads cannot select commentId or offset.")
             return await asyncio.to_thread(read_task_status, project_id, deck_id, task_id=task.get("taskId"))
         return await asyncio.to_thread(
-            read_completed_task, project_id, deck_id, task_id=task.get("taskId"),
+            read_inspector_task, project_id, deck_id, task_id=task.get("taskId"),
             comment_id=task.get("commentId"), offset=task.get("offset", 0))
     deck, revision = await asyncio.to_thread(
         _load_saved_deck, project_id, deck_id

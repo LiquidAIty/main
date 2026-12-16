@@ -47,8 +47,8 @@ def _described() -> dict:
 def test_describe_matches_the_runtime_once_legacy_disabled_is_migrated(profile_dir):
     """Describe reads ``enabled``; a legacy ``disabled: true`` reads as off, and the config
     migration turns it into the ``enabled: false`` the runtime resolver honours."""
-    from hermes_cli.config_migrations import run_migrations
-    from hermes_cli.tools_config import enabled_mcp_server_names
+    from tests.migration_helpers import run_migrations
+    from tools.toolsets import enabled_mcp_server_names
     from hermes_constants import reset_hermes_home_override, set_hermes_home_override
 
     _write_mcp(profile_dir, {
@@ -72,7 +72,7 @@ def test_describe_matches_the_runtime_once_legacy_disabled_is_migrated(profile_d
 
 
 def test_configure_toggle_is_what_the_runtime_resolver_and_describe_see(profile_dir):
-    from hermes_cli.tools_config import enabled_mcp_server_names
+    from tools.toolsets import enabled_mcp_server_names
 
     _write_mcp(profile_dir, {
         "keep": {"command": "keep", "enabled": False},
@@ -127,3 +127,14 @@ def test_profile_roster_rejects_self_and_unknown_profiles(profile_dir):
     assert missing_result["ok"] is False
     assert missing_result["applied"]["bot_mode_roster"] is False
     assert _call("profiles.describe", {})["bot_mode_roster"] is None
+
+
+def test_configure_under_ignore_user_config_writes_nothing(profile_dir, monkeypatch):
+    _write_mcp(profile_dir, {"on": {"command": "on", "enabled": True}})
+    before = (profile_dir / "config.yaml").read_text(encoding="utf-8")
+    monkeypatch.setenv("HERMES_IGNORE_USER_CONFIG", "1")
+    resp = server._methods["profiles.configure"](
+        1, {"name": "bot", "soul": "new soul", "description": "new", "enabled_mcp_servers": []})
+    assert "--ignore-user-config" in resp["error"]["message"]
+    assert not (profile_dir / "SOUL.md").exists()
+    assert (profile_dir / "config.yaml").read_text(encoding="utf-8") == before

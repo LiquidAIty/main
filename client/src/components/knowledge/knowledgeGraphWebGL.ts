@@ -1,12 +1,12 @@
 /**
  * Entity: Project Knowledge Graph
- * Relationship: Renders knowledge and live Magnetic activity, labels selected connections and separates 3D selection from inspection.
+ * Relationship: Renders knowledge and live Magnetic activity, highlights hovered connections and opens the Inspector on a click.
  * Entity: CodeGraph
  * Relationship: Captures and restores the 3D camera across File navigation without changing the layout or camera of the saved knowledge scene.
  */
 
 import {
-  AmbientLight, OrthographicCamera, PlaneGeometry, ShaderMaterial, BackSide, Box3, BufferGeometry, CanvasTexture, Color, DoubleSide,
+  AmbientLight, OrthographicCamera, BackSide, Box3, BufferGeometry, CanvasTexture, Color, DoubleSide,
   DirectionalLight, Group, InstancedBufferAttribute, Matrix4, Mesh, MeshBasicMaterial, MeshPhongMaterial,
   MOUSE, TOUCH, PerspectiveCamera, QuadraticBezierCurve3, Quaternion, Raycaster, Scene, Shape, ShapeGeometry, SphereGeometry, Spherical, SRGBColorSpace, Vector2, Vector3, WebGLRenderer,
 } from 'three';
@@ -14,12 +14,12 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Line2 } from 'three/addons/lines/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
-import { CODE_GRAPH_LAYER_COLOR, DEFAULT_SOLARPUNK_COLORS } from './knowledgeGraphProjection';
+import { CODE_GRAPH_LAYER_COLOR, AGENT_GRAPH_MATERIAL, DEFAULT_SOLARPUNK_COLORS } from './knowledgeGraphProjection';
 import { galaxyDepthOpacity, type KnowledgePresentation } from './knowledgeRange';
 import {
-  fitPlanetCaption, horizonRadius, orbitalPosition, MAGNETIC_HORIZON_RATIO, planetPixels,
+  agentStarRadius, fitPlanetCaption, horizonRadius, orbitalPosition, MAGNETIC_HORIZON_RATIO, planetPixels,
 } from './MagneticGraphActivity';
-import type { GraphActivityHome, GraphActivityPoint, GraphActivityPositions } from './MagneticGraphActivity';
+import type { ActivityArrow, GraphActivityHome, GraphActivityPoint, GraphActivityPositions } from './MagneticGraphActivity';
 import {
   createSpatialLayout, galaxyRelationshipDirected, KNOWLEDGE_INNER_RADIUS, spatialLayoutSignature,
   type GraphDepthScene, type SpatialNode,
@@ -36,63 +36,6 @@ type Callbacks = { camera?: (perspective: GalaxyPerspective | null) => void; nod
 const KNOWLEDGE_MATERIAL_EXTENT = 1.12;
 const KNOWLEDGE_STROKE_SCALE = 1.4;
 
-// The sphere supplies the changing surface normal. Keep most of the core
-// unlit, with reflected violet sky at grazing angles and a soft upper limb.
-function horizonMaterial() {
-  return new ShaderMaterial({
-    transparent: true, uniforms: { emphasis: { value: 1 } },
-    vertexShader: `
-      varying vec3 face;
-      void main() {
-        face = normalMatrix * normal;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }`,
-    fragmentShader: `
-      varying vec3 face;
-      uniform float emphasis;
-      void main() {
-        vec3 n = normalize(face);
-        float limb = 1.0 - clamp(n.z, 0.0, 1.0);
-        float key = max(dot(n, normalize(vec3(-0.53, 0.73, 0.43))), 0.0);
-        float bounce = max(dot(n, normalize(vec3(0.79, -0.48, 0.19))), 0.0);
-        float angle = atan(n.y, n.x);
-        // Keep the reflection on the spherical surface, inside its silhouette.
-        float sheen = 0.76 + 0.24*cos(4.0*angle + 7.0*limb);
-        vec3 body = vec3(0.0013,0.0016,0.0030);
-        body += vec3(0.014,0.012,0.023)*pow(key,4.0);
-        body += vec3(0.055,0.047,0.071)*pow(key,50.0);
-        body += vec3(0.003,0.003,0.008)*pow(bounce,5.0);
-        body += vec3(0.115,0.058,0.235)*pow(limb,2.4)*sheen*(0.23+key+0.45*bounce);
-        gl_FragColor = vec4(body, emphasis);
-        #include <colorspace_fragment>
-      }`,
-  });
-}
-
-// This plane is hidden when coordination ends, including in reduced motion.
-function accretionMaterial() {
-  return new ShaderMaterial({
-    transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true,
-    uniforms: { phase: { value: 0 }, emphasis: { value: 1 } },
-    vertexShader: `
-      varying vec2 disk;
-      void main() {
-        disk = position.xy * 1.35;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }`,
-    fragmentShader: `
-      varying vec2 disk;
-      uniform float phase, emphasis;
-      void main() {
-        float d = length(disk) - 1.09;
-        float a = atan(disk.y, disk.x) + phase;
-        float gold = (0.42*exp(-100.0*d*d) + 0.25*exp(-780.0*d*d))
-                   * (0.77 + 0.23*cos(d*121.0 + 4.0*a));
-        gl_FragColor = vec4(1.0, 0.57, 0.115, gold*emphasis);
-        #include <colorspace_fragment>
-      }`,
-  });
-}
 const KNOWLEDGE_ARROW_SCALE = 1.55;
 
 export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas: HTMLCanvasElement, callbacks: Callbacks) {
@@ -109,7 +52,6 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
   const inspection = new OrthographicCamera();
   const camera = new PerspectiveCamera(34, 1, 0.1, 4000);
   let projection: PerspectiveCamera | OrthographicCamera = camera;
-  const diskGeometry = new PlaneGeometry(2, 2);
   const horizonGeometry = new SphereGeometry(1, 64, 36);
   camera.up.set(0, 0, 1);
   camera.position.set(0, -0.000001, 110);
@@ -149,7 +91,7 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
 
   type MeshShape = Mesh<BufferGeometry, MeshPhongMaterial | MeshBasicMaterial>;
   type VisibleNode = { node: SpatialNode; mesh: MeshShape; rim: Mesh<BufferGeometry, MeshBasicMaterial> | null };
-  type VisibleLink = { id: string; from: VisibleNode; to: VisibleNode; width: number; arrowLength: number; arrowPosition: number; line: Line2;
+  type VisibleLink = { activityTarget?: string; id: string; from: VisibleNode; to: VisibleNode; width: number; arrowLength: number; arrowPosition: number; line: Line2;
     color: string; bend: number; planeBend: number; arrow: Mesh<BufferGeometry, MeshBasicMaterial>;
     directed: boolean; knowledge: boolean; records: string[]; direction: Vector3; arrowTravel: number;
     join?: { point: Vector3; tangent: Vector3; incoming: boolean };
@@ -157,9 +99,12 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
     paintedFrom?: Vector3; paintedTo?: Vector3; paintedJunction?: Vector3;
     path: Vector3[]; drawable: boolean; hasArrow: boolean };
   let nodes: VisibleNode[] = [], links: VisibleLink[] = [];
+  let activityKey = '';
   let activityHomes: readonly GraphActivityHome[] = [];
   const projectedHomes = new Map<string, GraphActivityPoint>();
-  let orbitAngles: ReadonlyMap<string, number> | undefined;
+  let orbitAngles: ReadonlyMap<string, number> = new Map();
+  let lights: ReadonlyMap<string, number> = new Map();
+  const intensity = (id: string) => 1 + 0.52 * (lights.get(id) ?? 0);
   const rivers: { line: Line2; path: Vector3[]; members: VisibleLink[]; width: number }[] = [];
   const riverRouteCache: RiverRouteCache = new Map();
   let knowledge: KnowledgePresentation | null = null;
@@ -173,8 +118,7 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
   let landing = true;
   let focus: Focus = { node: null, edge: null, labels: true };
   let neighbours = new Set<string>();
-  let corePaint: { id: string; horizon: Mesh<SphereGeometry, ShaderMaterial>;
-    disk: Mesh<PlaneGeometry, ShaderMaterial> } | null = null;
+  let corePaint: { id: string; horizon: Mesh<SphereGeometry, MeshBasicMaterial | MeshPhongMaterial> } | null = null;
   let down: { x: number; y: number } | null = null;
 
   function material(color: string) {
@@ -265,7 +209,7 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
       link.duplicateBranch = false;
       delete link.arrow.userData.choices;
     }
-    const available = links.filter(link => link.directed && link.knowledge
+    const available = links.filter(link => !link.activityTarget && link.directed && link.knowledge
       && (knowledge?.linkOpacity.get(link.id) ?? 1) > 0);
     const groups = selectRiverTrunks(available, chronologyInLayout ? KNOWLEDGE_INNER_RADIUS : 0, riverRouteCache);
     groups.forEach((group, index) => {
@@ -315,16 +259,22 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
     canvas.dataset.bundledRelationships = String(groups.reduce((sum, group) => sum + group.members.length, 0));
   }
 
-  function moveObjects() {
+  function moveObjects(agentsOnly = false) {
     for (const { node, mesh, rim } of nodes) {
+      if (agentsOnly && !node.layout_anchor) continue;
       // The age scale spans 96 units for opacity and time selection. The disk
       // uses half that height in space, independently of planet elevation.
       const height = chronologyInLayout && !node.layout_anchor ? Math.min(0, node.z) * 0.5 : node.z;
-      mesh.position.set(node.x, -node.y, height);
+      const angle = node.layout_anchor && orbitAngles?.get(node.id);
+      if (angle && node.layout_anchor?.eccentricity) {
+        const current = orbitalPosition(node.layout_anchor, angle);
+        mesh.position.set(current.x, -current.y, current.z);
+      } else mesh.position.set(node.x, -node.y, height);
       rim?.position.copy(mesh.position);
     }
-    drawSharedStrokes();
+    if (!agentsOnly) drawSharedStrokes();
     for (const link of links) {
+      if (agentsOnly && !link.activityTarget) continue;
       const { id, from, to, arrowLength, arrowPosition, line, bend, planeBend, arrow, join } = link;
       if (link.duplicateBranch) {
         link.drawable = link.hasArrow = line.visible = arrow.visible = false;
@@ -350,13 +300,14 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
         if (!perpendicular.lengthSq()) perpendicular.set(1, 0, 0);
         curve.v1.addScaledVector(perpendicular.normalize(), bend);
       }
+      const avoidCore = chronologyInLayout && !from.node.layout_anchor?.curveRadius && !to.node.layout_anchor?.curveRadius;
       const path = join ? branchCurve(join.incoming ? a : b, join.point, join.tangent, join.incoming)
-        : chronologyInLayout ? routeAroundOpening(curve, KNOWLEDGE_INNER_RADIUS) : curve;
+        : avoidCore ? routeAroundOpening(curve, KNOWLEDGE_INNER_RADIUS) : curve;
       const divisions = path !== curve ? 24 : planeBend || bend ? 16 : 1;
       path.arcLengthDivisions = divisions === 1 ? 1 : 32;
       path.updateArcLengths();
       const arc = path.getLength();
-      const start = join && !join.incoming ? 0 : from.node.radius;
+      const start = join && !join.incoming ? 0 : from.node.layout_anchor?.curveRadius ? horizonRadius : from.node.radius;
       const end = Math.max(start, arc - (join?.incoming ? 0 : to.node.radius));
       link.drawable = end > start;
       const individualArrow = !join?.incoming && link.directed && arrowLength > 0 && end - start >= arrowLength;
@@ -375,7 +326,7 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
       for (let i = 0; i <= divisions; i++) {
         link.path[i] = path.getPointAt(arc ? Math.min(1, (start + (end - start) * i / divisions) / arc) : 0, link.path[i]);
       }
-      if (chronologyInLayout) clearSampledOpening(link.path, KNOWLEDGE_INNER_RADIUS);
+      if (avoidCore) clearSampledOpening(link.path, KNOWLEDGE_INNER_RADIUS);
       writePath(line, link.path, !join || join.incoming, !join || !join.incoming);
       const available = (knowledge?.linkOpacity.get(id) ?? 1) > 0;
       line.visible = available && link.drawable;
@@ -445,11 +396,6 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
 
   function projectPoint({ node, mesh }: VisibleNode): GraphActivityPoint | undefined {
     activityPoint.copy(mesh.position);
-    const angle = node.layout_anchor && orbitAngles?.get(node.id);
-    if (angle && node.layout_anchor?.eccentricity) {
-      const { x, y, z } = orbitalPosition(node.layout_anchor, angle);
-      activityPoint.set(x, -y, z);
-    }
     const scale = pixelsPerUnit(activityPoint);
     activityPoint.project(projection);
     if (activityPoint.z < -1 || activityPoint.z > 1) return;
@@ -478,17 +424,6 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
     }
     if (!labelCtx) return;
     labelCtx.clearRect(0, 0, width, height);
-    if (focus.node) {
-      const selected = nodes.find(entry => entry.node.id === focus.node && entry.mesh.visible);
-      const point = selected && projectPoint(selected);
-      if (point?.radius) {
-        labelCtx.strokeStyle = '#c296ff';
-        labelCtx.lineWidth = 2;
-        labelCtx.beginPath();
-        labelCtx.arc(point.x, point.y, point.radius + 3, 0, Math.PI * 2);
-        labelCtx.stroke();
-      }
-    }
     // Reserve the actual range and compass footprints at the current pointer size.
     const surface = canvas.getBoundingClientRect();
     for (const tool of canvas.parentElement?.querySelectorAll('.knowledge-viewport-tools > *') ?? []) {
@@ -503,6 +438,11 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
       point.caption = fitPlanetCaption(point, point.radius!, label, text => labelCtx.measureText(text).width,
         width, height, reserved, coreY !== undefined && coreY !== null && point.y < coreY);
       point.caption.visible &&= focus.labels;
+      if (point.caption.visible) {
+        const { text, y, radius, side } = point.caption;
+        labelCtx.fillStyle = '#f0faff';
+        window.EngraphisGraph.paintCurvedName(labelCtx, { x: point.x, y, text, arc: { radius, side } });
+      }
     }
     if (!focus.labels && !focused) return;
     reserved.push(...knowledgeBodies);
@@ -532,8 +472,10 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
       const offset = node.radius * pixelsPerUnit(mesh.position);
       const p = scratch.copy(mesh.position).project(projection);
       if (p.z < -1 || p.z > 1) return [];
+      const name = Array.from(node.label || node.id);
+      const text = !focused && name.length > 12 ? name.slice(0, 12).join('') + '…' : name.join('');
       return [{ id: node.id, x: (p.x + 1) * width / 2 + offset + 1.6, y: (1 - p.y) * height / 2,
-        r: offset, text: node.label || node.id, rank, isHilite: node.id === focus.node, focused,
+        r: offset, text, rank, isHilite: node.id === focus.node, focused,
         opacity: focused ? 1 : mesh.material.opacity }];
     });
     const labelLimit = focused ? candidates.length : Math.max(1, focus.labelDensity || 40);
@@ -752,7 +694,10 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
       const selected = entry.node.id === focus.node;
       const available = knowledge?.nodeOpacity.get(entry.node.id) ?? 1;
       const opacity = available * depthOpacity(entry.node) * (selected ? 1 : neighbours.size && !neighbours.has(entry.node.id) ? 0.19 : 1);
-      entry.mesh.visible = available > 0 && !entry.node.layout_anchor;
+      entry.mesh.visible = available > 0 && !entry.node.layout_anchor?.curveRadius;
+      if (entry.node.layout_anchor && entry.mesh.material.userData.knowledgePaint) {
+        entry.mesh.material.color.setScalar(intensity(entry.node.id));
+      }
       setOpacity(entry.mesh, opacity);
       if (entry.rim) { entry.rim.visible = entry.mesh.visible; setOpacity(entry.rim, opacity * 0.9); }
     }
@@ -762,7 +707,7 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
       const matches = from.node.id === focus.node || to.node.id === focus.node;
       const available = knowledge?.linkOpacity.get(id) ?? 1;
       const muted = neighbours.size > 0;
-      const emphasis = selected ? 0.96 : matches ? 0.85 : muted ? 0.06 : 0.4;
+      const emphasis = selected ? 0.96 : matches ? 0.85 : muted ? 0.06 : link.activityTarget ? 0.78 : 0.4;
       const opacity = emphasis * available * Math.min(depthOpacity(from.node), depthOpacity(to.node));
       line.visible = available > 0 && drawable;
       arrow.visible = available > 0 && hasArrow;
@@ -786,9 +731,11 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
     }
     if (corePaint) {
       const opacity = !neighbours.size || neighbours.has(corePaint.id) ? 1 : 0.12;
-      corePaint.horizon.material.uniforms.emphasis.value = opacity;
+      corePaint.horizon.material.opacity = opacity;
+      if (corePaint.horizon.material.userData.knowledgePaint) {
+        corePaint.horizon.material.color.setScalar(intensity(corePaint.id));
+      }
       corePaint.horizon.material.depthWrite = opacity > 0.8;
-      corePaint.disk.material.uniforms.emphasis.value = opacity;
 
     }
   }
@@ -837,7 +784,24 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
     if (!fittedKnowledge && !cameraExplored && nodes.some(({ node }) => !node.layout_anchor)) fitted = false;
     const byId = new Map(nodes.map(node => [node.node.id, node]));
     const parallel = new Map<string, number>();
-    links = layout.links.map(({ edge }) => {
+    links = layout.links.map(({ edge }) => makeLink(edge, byId, parallel, !!(scene.sharedPlane || scene.knowledgeDepth)));
+    moveObjects();
+    refreshActivityHomes();
+    updateFocus(focus);
+    if (changed || settling) { ticks = 0; settling = !scene.sharedPlane && layout.nodes.length > 0; layoutStart = performance.now(); }
+    if (scene.sharedPlane && nodes.length) {
+      const depths = nodes.map(({ node }) => node.z);
+      canvas.dataset.depth = String(Math.round((Math.max(...depths) - Math.min(...depths)) * 10) / 10);
+    }
+    canvas.dataset.settled = String(!settling);
+    canvas.dataset.nodes = String(nodes.length);
+    canvas.dataset.links = String(links.length);
+    canvas.dataset.undirectedLinks = String(links.filter(link => !link.directed).length);
+    schedule();
+  }
+
+  function makeLink(edge: GraphDepthScene['links'][number], byId: Map<string, VisibleNode>,
+    parallel: Map<string, number>, plane: boolean): VisibleLink {
       const color = edge.material_color || (edge.layer === 'codegraph' ? CODE_GRAPH_LAYER_COLOR
         : edge.layer === 'knowgraph' ? DEFAULT_SOLARPUNK_COLORS.knowRelationship : DEFAULT_SOLARPUNK_COLORS.thinkRelationship);
       // The capture already applied the user multiplier to the Jev transfer.
@@ -865,7 +829,7 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
       const pair = JSON.stringify([edge.source, edge.target].sort());
       const index = parallel.get(pair) ?? 0;
       parallel.set(pair, index + 1);
-      const planeBend = scene.sharedPlane || scene.knowledgeDepth ? edge.layout_bend ?? 0 : 0;
+      const planeBend = plane ? edge.layout_bend ?? 0 : 0;
       const bend = (index % 2 ? 1 : -1) * (edge.source < edge.target ? 1 : -1) * Math.min(8, 3 * Math.ceil(index / 2));
       return { id: edge.id, from: byId.get(edge.source)!, to: byId.get(edge.target)!, width,
         arrowLength: Math.max(0, edge.directional_arrow_length ?? 0.625),
@@ -876,55 +840,75 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
           .map(id => `${edge.material_authority ?? edge.layer}:${id}`),
         line, color, bend, planeBend, arrow, directed: galaxyRelationshipDirected(edge), path: [],
         drawable: false, hasArrow: false };
+  }
+
+  // Activity uses the native link meshes without adding edges to the knowledge simulation.
+  function updateActivityLinks(arrows: readonly ActivityArrow[]) {
+    const key = JSON.stringify(arrows.map(a => [a.from, a.to, a.kind]));
+    if (key === activityKey) return false;
+    activityKey = key;
+    links = links.filter(link => {
+      if (!link.activityTarget) return true;
+      content.remove(link.line, link.arrow);
+      link.line.geometry.dispose(); link.line.material.dispose(); link.arrow.material.dispose();
+      return false;
     });
-    moveObjects();
-    refreshActivityHomes();
-    updateFocus(focus);
-    if (changed || settling) { ticks = 0; settling = !scene.sharedPlane && layout.nodes.length > 0; layoutStart = performance.now(); }
-    if (scene.sharedPlane && nodes.length) {
-      const depths = nodes.map(({ node }) => node.z);
-      canvas.dataset.depth = String(Math.round((Math.max(...depths) - Math.min(...depths)) * 10) / 10);
+    if (!arrows.length) return true;
+    const byId = new Map(nodes.map(entry => [entry.node.id, entry]));
+    const parallel = new Map<string, number>();
+    // Use the displayed widths after Engraphis applies the user's width control.
+    // Assignments have no Jev score. Use a representative visible stroke.
+    const widths = links.filter(link => link.knowledge && link.width > 0)
+      .map(link => link.width).sort((a, b) => a - b);
+    const visualWidth = widths[Math.floor(widths.length * 0.75)] ?? 1;
+    for (const { from, to, kind } of arrows) {
+      if (!byId.has(from) || !byId.has(to)) continue;
+      const link = makeLink({ id: JSON.stringify([kind, from, to]), source: from, target: to,
+        predicate: kind, directed: true, material_color: AGENT_GRAPH_MATERIAL.color, layout_bend: .07,
+        visual_width: visualWidth, directional_arrow_length: 3, directional_arrow_rel_pos: .9 },
+        byId, parallel, true);
+      link.activityTarget = kind === 'consumption' ? from : to;
+      link.directed = true;
+      links.push(link);
     }
-    canvas.dataset.settled = String(!settling);
-    canvas.dataset.nodes = String(nodes.length);
-    canvas.dataset.links = String(links.length);
-    canvas.dataset.undirectedLinks = String(links.filter(link => !link.directed).length);
-    schedule();
+    return true;
   }
 
   // The original camera, Fit and label projection still read the same pinned
   // positions. Only the saved knowledge scene can start or replace a simulation.
   function refreshActivityHomes() {
+    activityKey = '';
+    updateActivityLinks([]);
     for (const entry of nodes) if (entry.node.layout_anchor) {
       content.remove(entry.mesh);
       entry.mesh.material.dispose();
     }
     nodes = nodes.filter(entry => !entry.node.layout_anchor);
     if (corePaint) {
-      for (const mesh of [corePaint.horizon, corePaint.disk]) { content.remove(mesh); mesh.material.dispose(); }
+      content.remove(corePaint.horizon); corePaint.horizon.material.dispose();
       corePaint = null;
     }
     // Planets are presentation anchors, outside all knowledge layout forces.
-    for (const { id, label, anchor } of activityHomes) {
+    const mostWork = Math.max(1, ...activityHomes.map(home => home.workCount ?? 0));
+    for (const { id, label, anchor, workCount } of activityHomes) {
+      const radius = anchor.curveRadius ? anchor.radius : agentStarRadius(workCount ?? 0, mostWork);
       const node: SpatialNode = { id, label, authority: 'agentgraph', layout_anchor: anchor,
-        x: anchor.x, y: anchor.y, z: anchor.z ?? 0, radius: anchor.radius };
-      const mesh = new Mesh(sphere, new MeshBasicMaterial());
-      mesh.visible = false;
+        x: anchor.x, y: anchor.y, z: anchor.z ?? 0, radius };
+      const paint = knowledgeMaterial({ ...node, ...AGENT_GRAPH_MATERIAL }, AGENT_GRAPH_MATERIAL.color);
+      const mesh = new Mesh(sphere, paint);
+      mesh.scale.setScalar(radius * (paint.userData.knowledgePaint ? KNOWLEDGE_MATERIAL_EXTENT : 1));
+      mesh.visible = !anchor.curveRadius;
+      mesh.userData.node = id;
       mesh.position.set(node.x, -node.y, node.z);
       content.add(mesh);
       nodes.push({ node, mesh, rim: null });
     }
     const core = nodes.find(({ node }) => node.layout_anchor?.curveRadius);
     if (core) {
-      const horizon = new Mesh(horizonGeometry, horizonMaterial());
-      const disk = new Mesh(diskGeometry, accretionMaterial());
-      disk.visible = false;
-      disk.scale.setScalar(1.35 * horizonRadius);
-      disk.rotation.y = 0.17;
-      disk.renderOrder = 2;
-      horizon.scale.setScalar(horizonRadius);
-      for (const mesh of [horizon, disk]) { mesh.position.copy(core.mesh.position); content.add(mesh); }
-      corePaint = { id: core.node.id, horizon, disk };
+      const horizon = new Mesh(horizonGeometry, knowledgeMaterial({ ...core.node, ...AGENT_GRAPH_MATERIAL }, AGENT_GRAPH_MATERIAL.color));
+      horizon.scale.setScalar(horizonRadius * (horizon.material.userData.knowledgePaint ? KNOWLEDGE_MATERIAL_EXTENT : 1));
+      horizon.position.copy(core.mesh.position); content.add(horizon);
+      corePaint = { id: core.node.id, horizon };
     }
   }
 
@@ -934,7 +918,7 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
       && Boolean(prior.get(home.id)!.anchor.curveRadius) === Boolean(home.anchor.curveRadius));
     if (sameRoster && next.every(home => {
       const old = prior.get(home.id)!;
-      return home.label === old.label && home.anchor.radius === old.anchor.radius;
+      return home.label === old.label && home.workCount === old.workCount && home.anchor.radius === old.anchor.radius;
     })) return;
     activityHomes = sameRoster ? next.map(home => {
       const { x, y } = prior.get(home.id)!.anchor;
@@ -990,14 +974,21 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
     down = null;
     if (!start || event.button !== 0 || Math.hypot(start.x - event.clientX, start.y - event.clientY) > 5) return;
     const picked = hitObject(event);
-    if (typeof picked?.userData.node === 'string') { callbacks.node(picked.userData.node, false); return; }
+    if (typeof picked?.userData.node === 'string') { callbacks.node(picked.userData.node, true); return; }
     const ids = picked?.userData.choices ?? (typeof picked?.userData.edge === 'string' ? [picked.userData.edge] : nearbyLink());
-    if (ids.length) callbacks.edge(ids[0], ids); else callbacks.clear();
+    const target = links.find(link => link.id === ids[0])?.activityTarget;
+    if (target) callbacks.node(target, true);
+    else if (ids.length) callbacks.edge(ids[0], ids); else callbacks.clear();
   }
-  function inspectNode(event: MouseEvent) {
+  function hoverNode(event: PointerEvent) {
+    if (event.buttons || event.pointerType === 'touch') return;
     const id = hitObject(event)?.userData.node;
-    if (typeof id === 'string') callbacks.node(id, true);
+    callbacks.node(typeof id === 'string' ? id : '', false);
   }
+  const clearHover = (event: PointerEvent) => {
+    if (event.relatedTarget instanceof Element && event.relatedTarget.closest('.magnetic-graph-activity')) return;
+    callbacks.node('', false);
+  };
   const remember = (event: PointerEvent) => { down = { x: event.clientX, y: event.clientY }; };
   function keyboard(event: KeyboardEvent) {
     const axes = new Map([['ArrowLeft', [-1, 0]], ['ArrowRight', [1, 0]], ['ArrowUp', [0, -1]], ['ArrowDown', [0, 1]]]);
@@ -1017,27 +1008,31 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
   canvas.addEventListener('wheel', pinch, { capture: true, passive: false });
   canvas.addEventListener('pointerdown', remember);
   canvas.addEventListener('pointerup', pick);
-  canvas.addEventListener('dblclick', inspectNode);
+  canvas.addEventListener('pointermove', hoverNode);
+  canvas.addEventListener('pointerleave', clearHover);
   canvas.addEventListener('keydown', keyboard);
   controls.addEventListener('change', schedule);
   controls.addEventListener('start', () => { cameraExplored = true; refitOnSettle = false; });
   resize();
 
-  const projectActivityNodes: GraphActivityPositions = (ids, angles) => {
+  const projectActivityNodes: GraphActivityPositions = (ids, angles = new Map(), arrows = [], light = new Map()) => {
     const points = new Map<string, GraphActivityPoint>();
     if (!active) return points;
-    if (angles?.size || orbitAngles?.size) {
+    const changed = updateActivityLinks(arrows);
+    const moved = angles.size !== orbitAngles.size || light.size !== lights.size ||
+      activityHomes.some(({ id }) => angles.get(id) !== orbitAngles.get(id) || light.get(id) !== lights.get(id));
+    if (changed || moved) {
       orbitAngles = angles;
-      if (corePaint) {
-        const { disk } = corePaint;
-        const rotation = angles?.get(corePaint.id);
-        if (disk.visible !== (rotation !== undefined) || disk.material.uniforms.phase.value !== (rotation ?? 0)) {
-          disk.visible = rotation !== undefined;
-          disk.material.uniforms.phase.value = rotation ?? 0;
-          schedule();
-        }
+      lights = light;
+      moveObjects(true);
+      if (changed) updateFocus(focus);
+      else {
+        for (const {node, mesh} of nodes) if (node.layout_anchor && mesh.material.userData.knowledgePaint)
+          mesh.material.color.setScalar(intensity(node.id));
+        if (corePaint?.horizon.material.userData.knowledgePaint)
+          corePaint.horizon.material.color.setScalar(intensity(corePaint.id));
+        schedule();
       }
-      drawLabels();
     }
     for (const id of ids) {
       const home = projectedHomes.get(id);
@@ -1089,9 +1084,10 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
       disposed = true; cancelAnimationFrame(frame); observer.disconnect(); controls.dispose();
       canvas.removeEventListener('wheel', pinch, true);
       canvas.removeEventListener('pointerdown', remember); canvas.removeEventListener('pointerup', pick);
-      canvas.removeEventListener('dblclick', inspectNode);
+      canvas.removeEventListener('pointermove', hoverNode);
+      canvas.removeEventListener('pointerleave', clearHover);
       canvas.removeEventListener('keydown', keyboard);
-      clearObjects(); sphere.dispose(); diskGeometry.dispose(); horizonGeometry.dispose(); arrowGeometry.dispose(); renderer.dispose();
+      clearObjects(); sphere.dispose(); horizonGeometry.dispose(); arrowGeometry.dispose(); renderer.dispose();
     },
   };
 }

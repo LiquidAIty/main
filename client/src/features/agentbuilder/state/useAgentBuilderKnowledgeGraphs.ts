@@ -4,7 +4,7 @@
  * Use codebase-memory-mcp cli to search tags, trace structure both ways, check coverage, then read source.
  * Change the smallest existing path; remove what it replaces, never duplicate, and update tags when meaning changes.
  * Entity: Project Knowledge Graph
- * Relationship: Manages independent provider reads and signals the mounted view to republish its current context after reconnection.
+ * Relationship: Manages independent provider reads and yields this tab’s event stream when a Project mission lookup stalls.
  * Entity: ThinkGraph
  * Relationship: Reads Engraphis projections, retries transient Python rails startup failures, and subscribes to graph commits independently of Main chat.
  * Entity: KnowGraph
@@ -63,6 +63,13 @@ type KnowledgeGraphState = {
 };
 
 const GRAPH_STARTUP_RETRY_DELAYS_MS = [250, 750, 1_500] as const;
+
+// HTTP/1 event streams share the browser's per-origin connection pool with
+// authenticated Project reads. Only yield this document's own passive stream.
+const passiveStreams = new Map<string, () => void>();
+export function yieldGraphStream(projectId: string) {
+  passiveStreams.get(projectId)?.();
+}
 
 function waitForRetry(delayMs: number, signal: AbortSignal): Promise<void> {
   if (signal.aborted) return Promise.resolve();
@@ -197,6 +204,16 @@ export default function useAgentBuilderKnowledgeGraphs({
   worldViewRef.current = worldView;
   const [projections, setProjections] = useState(() => emptyGraphs(projectId));
   const [activityRevision, setActivityRevision] = useState(0);
+  const [streamPaused, setStreamPaused] = useState(false);
+  useEffect(() => {
+    const foreground = () => setStreamPaused(document.hidden);
+    document.addEventListener('visibilitychange', foreground);
+    window.addEventListener('focus', foreground);
+    return () => {
+      document.removeEventListener('visibilitychange', foreground);
+      window.removeEventListener('focus', foreground);
+    };
+  }, [projectId]);
   const [viewRevision, setViewRevision] = useState(0);
   const recovering = useRef(false);
   const [errors, setErrors] = useState<KnowledgeGraphState['errors']>({});
@@ -395,8 +412,11 @@ export default function useAgentBuilderKnowledgeGraphs({
     if (!projectId.trim()) return undefined;
     const query = new URLSearchParams({ projectId });
     const mountedWorldView = worldView;
+    if (streamPaused && !mountedWorldView) return;
     if (mountedWorldView) query.set('worldViewCardId', mountedWorldView.cardId);
     const stream = new EventSource(applicationApiUrl(`/api/thinkgraph/events?${query}`), { withCredentials: true });
+    const pause = () => setStreamPaused(true);
+    if (!mountedWorldView) passiveStreams.set(projectId, pause);
     let connectionId = '';
     let disposed = false;
     const actions = new Map<string, AbortController>();
@@ -474,9 +494,10 @@ export default function useAgentBuilderKnowledgeGraphs({
       stream.removeEventListener('error', disconnected);
       stream.removeEventListener('worldview-action', runWorldViewAction as EventListener);
       stream.removeEventListener('worldview-cancel', cancelAction as EventListener);
+      if (passiveStreams.get(projectId) === pause) passiveStreams.delete(projectId);
       stream.close();
     };
-  }, [projectId, refreshKnowGraph, refreshThinkGraph, applyCodeSelection, worldView?.cardId, worldView?.bridge]);
+  }, [projectId, refreshKnowGraph, refreshThinkGraph, applyCodeSelection, worldView?.cardId, worldView?.bridge, streamPaused]);
 
   const loadCodeGraph = useCallback(async (background = false, confirmOnly = false): Promise<GraphProjectionV1 | null> => {
     const requestId = ++codeProjectionRequestRef.current;

@@ -1,7 +1,7 @@
 # Entity: AgentGraph
 # Relationship: Authorizes exact Hermes status and result reads through Project mission admissions, run observations and native session receipts.
 # Entity: TaskGraphs
-# Relationship: Reads native dependency and attempt state separately from the bounded result of a confirmed completion.
+# Relationship: Reads native attempt status and scoped Magnetic reports without treating a blocked handoff as completed.
 
 from contextlib import closing
 from datetime import datetime, timezone
@@ -158,6 +158,56 @@ def read_task_status(project_id, deck_id, *, task_id):
                 attemptOutcome=row["outcome"] if same_agent else None,
                 waitingOn=[dict(taskId=p["id"], assignee=p["assignee"], nativeStatus=p["status"])
                            for p in dependencies[:32]], truncated=len(dependencies) > 32)
+
+
+def read_inspector_task(project_id, deck_id, *, task_id, comment_id=None, offset=0):
+    """Expose an admitted Magnetic attempt's input and retained output under the Canvas read grant."""
+    if not isinstance(task_id, str) or not re.fullmatch(r"t_[a-f0-9]{8}", task_id):
+        raise ApplicationToolError("Invalid Hermes task ID.")
+    if type(offset) is not int or offset < 0 or (comment_id is not None and
+            (type(comment_id) is not int or comment_id < 1)):
+        raise ApplicationToolError("Invalid Hermes report selection.")
+    try:
+        with closing(sqlite3.connect(_DB.resolve().as_uri() + "?mode=ro", uri=True, timeout=4)) as db:
+            db.row_factory = sqlite3.Row
+            db.execute("BEGIN")
+            row = db.execute("""
+                SELECT t.title, t.body, t.result, t.status, t.assignee, r.id, r.outcome,
+                       r.summary, r.started_at, r.ended_at, e.payload
+                FROM tasks t JOIN task_runs r ON r.task_id=t.id AND r.profile=t.assignee
+                JOIN task_events e ON e.task_id=t.id AND e.run_id=r.id AND e.kind='owner_admitted'
+                WHERE t.id=? AND t.current_run_id IS NULL AND r.ended_at IS NOT NULL
+                  AND r.id=(SELECT max(id) FROM task_runs WHERE task_id=t.id)
+                  AND ((t.status='blocked' AND r.outcome='blocked') OR
+                       (t.status IN ('done','archived') AND r.outcome='completed'))
+                  AND t.assignee!='team'
+            """, (task_id,)).fetchone()
+            if row:
+                root = _status_root(db, project_id, deck_id, task_id)
+                magnetic = db.execute("""SELECT 1 FROM tasks WHERE id=? AND assignee='card_magentic'
+                    AND workflow_template_id='liquidaity-magnetic-v1'""", (root,)).fetchone()
+                receipt = json.loads(row["payload"])
+                request = "kanban:" + json.dumps([_BOARD, task_id, row["id"]], separators=(",", ":"))
+                if magnetic and receipt.get("request_id") == request and receipt.get("session_id"):
+                    comment = db.execute("""SELECT id,body FROM task_comments WHERE task_id=? AND author=?
+                        AND created_at BETWEEN ? AND ? AND (? IS NULL OR id=?) ORDER BY id DESC LIMIT 1""",
+                        (task_id, row["assignee"], row["started_at"], row["ended_at"], comment_id, comment_id)).fetchone()
+                    if comment_id is not None and not comment:
+                        raise ApplicationToolError("Report not found on this attempt.")
+                    text = comment["body"] if comment else (row["result"] if row["outcome"] == "completed" else None)
+                    kind = "report" if comment else "result" if text else "summary"
+                    text = text or row["summary"] or ""
+                    end = min(len(text), offset + 3500)
+                    return dict(projectId=project_id, deckId=deck_id, taskId=task_id, rootTaskId=root,
+                                status=row["outcome"], nativeStatus=row["status"], attemptId=str(row["id"]),
+                                author=row["assignee"], assignee=row["assignee"], title=row["title"],
+                                assignment=row["body"], summary=row["summary"], result=text[offset:end],
+                                resultKind=kind, commentId=comment["id"] if comment else None, offset=offset,
+                                nextOffset=end if end < len(text) else None,
+                                finishedAt=datetime.fromtimestamp(row["ended_at"], timezone.utc).isoformat())
+    except (ValueError, sqlite3.Error) as error:
+        raise ApplicationToolError("The recorded Hermes report is unavailable.") from error
+    return read_completed_task(project_id, deck_id, task_id=task_id, comment_id=comment_id, offset=offset)
 
 
 def read_completed_task(project_id, deck_id, *, task_id, comment_id=None, offset=0, full=False):

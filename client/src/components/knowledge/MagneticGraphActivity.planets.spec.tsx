@@ -5,7 +5,7 @@
  */
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import MagneticGraphActivity, { fitPlanetCaption, horizonRadius, magneticLayoutAnchors, orbitalPosition, planetPixels } from './MagneticGraphActivity';
+import MagneticGraphActivity, { advanceOrbit, agentStarRadius, fitPlanetCaption, horizonRadius, magneticLayoutAnchors, orbitalPosition, planetPixels } from './MagneticGraphActivity';
 
 vi.mock('../../features/agentbuilder/core/AgentBuilderRail', () => ({ ProfessionalGlyph: () => null }));
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
@@ -87,7 +87,7 @@ it('places a caption above an occupied lower arc and keeps its space for the Ent
 it('keeps the same curved name on the planet as it pans through either edge', () => {
   const caption = (x: number) => fitPlanetCaption({ x, y: 74 }, 21, 'Agent', t => t.length * 8, 140, 160, []);
   for (const x of [-7, 8, 130, 146]) {
-    expect(caption(x).path).toBe(caption(70).path);
+    expect(caption(x)).toEqual(caption(70));
     expect(caption(x).text).toBe('Agent');
   }
 });
@@ -97,15 +97,16 @@ it('bounds a long planet caption near the edge and keeps its path for focused in
   const name = 'A very long saved Card title';
   const caption = fitPlanetCaption({ x: 128, y: 74 }, 21, name, t => t.length * 8, 140, 110, reserved);
   expect(caption.text).toMatch(/…$/);
-  expect(caption.path).toContain(' Q ');
+  expect(caption.radius).toBeGreaterThan(0);
+  expect(caption.y).toBeLessThan(74);
   expect(reserved[0].left).toBeGreaterThanOrEqual(0);
   expect(reserved[0].right).toBeLessThanOrEqual(140);
   expect(reserved[0].bottom).toBeLessThan(74);
 });
 
-it('uses the same untextured star for all workers, scales by Work count and orbits only during execution', () => {
+it('uses WebGL for all workers, scales by Work count and orbits only during execution', () => {
   vi.useFakeTimers();
-  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => window.setTimeout(() => callback(performance.now()), 1));
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => window.setTimeout(() => callback(performance.now()), 16));
   vi.stubGlobal('cancelAnimationFrame', (id: number) => window.clearTimeout(id));
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(700);
   vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(500);
@@ -130,13 +131,30 @@ it('uses the same untextured star for all workers, scales by Work count and orbi
   expect(parseFloat(small.style.width)).toBeGreaterThan(39);
   expect(parseFloat(large.style.width) / parseFloat(small.style.width)).toBeLessThan(1.2);
   for (const button of [small,large]) {
-    expect(button.querySelector('.graph-worker-star')).toBeTruthy();
+    expect(button.querySelector('svg, canvas, .graph-worker-star')).toBeNull();
     expect(button.querySelector('.graph-worker-planet, .graph-worker-glyph, img')).toBeNull();
   }
-  expect(parseFloat(large.style.getPropertyValue('--star-size'))).toBeGreaterThan(parseFloat(small.style.getPropertyValue('--star-size')));
+  expect(agentStarRadius(36, 36)).toBe(10);
+  expect(agentStarRadius(0, 36)).toBeCloseTo(7.4);
   expect(small.getAttribute('aria-busy')).toBe('false');
   expect(large.getAttribute('aria-busy')).toBe('true');
   act(() => { vi.advanceTimersByTime(61_000); });
   expect(phases.at(-1)).toBeGreaterThan(2 * Math.PI);
   expect(phases.every((v, i) => i === 0 || v > phases[i-1])).toBe(true);
+});
+
+it('eases into a minute orbit and slows without snapping back or reversing', () => {
+  const origin = { angle: 0, speed: 0 };
+  const first = advanceOrbit(origin, true, 16);
+  const second = advanceOrbit(first, true, 16);
+  expect(second.angle - first.angle).toBeGreaterThan(first.angle);
+  const cruising = advanceOrbit(origin, true, 5000);
+  expect(advanceOrbit(cruising, true, 60000).angle - cruising.angle).toBeCloseTo(2 * Math.PI);
+  const slowing = advanceOrbit(cruising, false, 100);
+  expect(slowing.speed).toBeLessThan(cruising.speed);
+  expect(slowing.angle).toBeGreaterThan(cruising.angle);
+  const stopped = advanceOrbit(slowing, false, 5000);
+  expect(stopped.speed).toBe(0);
+  expect(advanceOrbit(stopped, false, 1000).angle).toBe(stopped.angle);
+  expect(advanceOrbit(stopped, true, 16).angle).toBeGreaterThan(stopped.angle);
 });

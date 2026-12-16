@@ -6,8 +6,8 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from tools import mcp_tool_handlers as handlers
-from tools.approval_context import (
+from tools.mcp import handlers
+from approval.context import (
     get_current_observability_context,
     reset_current_observability_context,
     set_current_observability_context,
@@ -25,7 +25,7 @@ def test_execution_reference_crosses_thread_only_for_opted_in_connection(monkeyp
     monkeypatch.setattr(handlers, "_trust_gate_check", lambda *args: None)
     monkeypatch.setattr(handlers, "_check_circuit_breaker", lambda *args: None)
     monkeypatch.setattr(handlers, "_acquire_call_server", lambda *args: (server, None))
-    monkeypatch.setattr(handlers, "_tool_is_read_only", lambda *args: False)
+    monkeypatch.setattr(handlers, "classify_retry_safety", lambda *args: handlers.RetrySafety.PRE_DISPATCH)
     monkeypatch.setattr("hermes_cli.profiles.get_active_profile_name", lambda: "quant-analyst")
     # Deliberately do not propagate ContextVars into the transport thread.
     with ThreadPoolExecutor(max_workers=1) as pool:

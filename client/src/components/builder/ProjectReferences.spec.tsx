@@ -30,6 +30,14 @@ it('shares the Quant catalog across a list of exact study IDs and preserves the 
   expect(get).toHaveBeenCalledTimes(1);
   expect(JSON.parse(String(get.mock.calls[0][1]?.body))).toEqual({ projectId: 'p', deckId: 'deck_builder', cardId: 'a', action: 'catalog' });
 });
+it('preserves a task ID without inventing a link before the Project verifies it', () => {
+  render(<ProjectReferences cards={cards} projectId="p" showGraph={vi.fn()}>
+    {renderChatMarkdown('Root `t_12345678`', 'assistant', null, undefined)}
+  </ProjectReferences>);
+  expect(screen.getByText('t_12345678').tagName).toBe('CODE');
+  expect(screen.queryByText('Unresolved task reference')).toBeNull();
+  expect(get).not.toHaveBeenCalled();
+});
 it('declines an unknown destination and lets the reader expand its exact ID', async () => {
   render(<ProjectReferences cards={cards} projectId="p" showGraph={vi.fn()}>
     {renderChatMarkdown('[Unknown](revision:' + id + ')', 'assistant', null, undefined)}

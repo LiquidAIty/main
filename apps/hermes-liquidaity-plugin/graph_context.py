@@ -128,11 +128,3 @@ class ThinkGraphContextEngine(GraphContextEngine):
             # Map failure must not activate Hermes's fail-open history replay.
             _LOGGER.exception("ThinkGraph Entity map unavailable; retaining current-turn context")
             return selected
-
-
-def register_graph_context(ctx: Any, read) -> None:
-    project = str(ctx.get_config("project_id", "") or "").strip()
-    if not project:
-        return
-    engine = ThinkGraphContextEngine if ctx.profile_name == "thinkgraph" else GraphContextEngine
-    ctx.register_context_engine(engine(project, ctx.profile_name, read))

@@ -160,6 +160,7 @@ function RecordLink({ id, kind, literal }: { id: string; kind: string; literal: 
     return () => { stopped = true; };
   }, [lookup, id, kind]);
   if (!scope) return <>{literal}</>;
+  if ((kind === 'task' || kind === 'mission') && !task) return <code>{id}</code>;
   const entry: Entry | undefined = task || (file ? { id, title: id.split('/').pop()!, kind: 'file' }
     : result && typeof result !== 'string' ? result : undefined);
   const label = entry?.title || [result || 'Unresolved', kind, 'reference'].filter(Boolean).join(' ');
