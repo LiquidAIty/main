@@ -99,15 +99,17 @@ class QuantStudyTests(TestCase):
                 asyncio.run(quant_result(**scope,mode='study',symbol='TST'))
             start.assert_not_called()
 
-    def test_registered_comparison_enforces_saved_quant_grant_without_starting_studies(self):
+    def test_registered_comparison_uses_saved_read_grant_without_starting_studies(self):
         import asyncio
         from app.application_tool_error import ApplicationToolError
         from app.python_models.trading_tool_operations import trading_tool_operation_definitions
         op,=[o for o in trading_tool_operation_definitions() if o.canonical_id=='trading.get_backtest']
         self.assertEqual(op.access,'read')
-        self.assertEqual(op.grant_profiles,{'quant-analyst'})
+        self.assertFalse(op.grant_profiles)
         self.assertFalse(op.parameters_schema['additionalProperties'])
         self.assertIn('comparison',op.description)
+        backtest,=[o for o in trading_tool_operation_definitions() if o.canonical_id=='trading.backtest']
+        self.assertEqual(backtest.grant_profiles,{'quant-analyst'})
         scope=dict(projectId='p',deckId='d',_callerCardId='q')
         with patch('app.python_models.quant_optimization.connect_postgres') as connect, \
              patch('app.python_models.quant_optimization._require_forecast_card',
@@ -118,10 +120,15 @@ class QuantStudyTests(TestCase):
                 with self.assertRaises(ApplicationToolError):
                     asyncio.run(op.handler(**scope,**invalid))
             connect.assert_not_called()
-            with self.assertRaises(ApplicationToolError):
-                asyncio.run(op.handler(**scope))
+            cursor=connect.return_value.__enter__.return_value.cursor.return_value.__enter__.return_value
+            cursor.fetchall.return_value=[]
+            result=asyncio.run(op.handler(**scope,mode='recent'))
+            self.assertEqual(result['studies'],[])
             self.assertEqual(check.call_args.args[1:],('p','d','q'))
             self.assertEqual(check.call_args.kwargs,{'grant':'trading.get_backtest'})
+            query=cursor.execute.call_args_list[-1].args[0]
+            self.assertIn('project_id=%s AND deck_id=%s',query)
+            self.assertNotIn('card_id=%s',query)
             start.assert_not_called()
 
     def test_agent_page_projects_the_optimizer_frontier_without_rescoring(self):

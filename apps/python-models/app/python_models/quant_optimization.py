@@ -153,13 +153,13 @@ def _comparison_page(studies, events, timeframe, period, offset, limit, bot):
 def saved_comparison(project, deck, card, mode, *, symbol='', timeframe='', first='', last='', campaignId='',
                      bot='', offset=0, limit=5):
     """Read scoped study metadata and completed receipts without loading charts, forecasts or equity paths."""
-    from app.python_models.quant_count_studies import SCOPED
+    from app.python_models.quant_count_studies import PROJECT_READ_SCOPED
     if (mode not in ('recent','comparison') or bool(first) != bool(last) or offset < 0 or not 1 <= limit <= 40
             or timeframe not in ('','1Day','5Min') or (mode == 'recent' and bot)):
         raise TradingBoundaryError('Choose recent or comparison, an optional pair of dates and a valid page.')
     scope = (project, deck, card)
-    filters = [SCOPED]
-    params = list(scope)
+    filters = [PROJECT_READ_SCOPED]
+    params = [project, deck]
     if campaignId:
         filters.append("data_provenance->>'campaignId'=%s")
         params.append(campaignId)
@@ -171,9 +171,7 @@ def saved_comparison(project, deck, card, mode, *, symbol='', timeframe='', firs
             params.extend([key,value])
     with connect_postgres(autocommit=False) as db, db.cursor(row_factory=dict_row) as cur:
         cur.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY')
-        caller = _require_forecast_card(cur, *scope, grant='trading.get_backtest')
-        if caller['runtime_profile'] != 'quant-analyst':
-            raise TradingBoundaryError('Saved studies require the owning Quant Card.')
+        _require_forecast_card(cur, *scope, grant='trading.get_backtest')
         cur.execute(f"""SELECT lifecycle_run_id::text AS id, data_provenance->'definition' AS definition,
             data_provenance->>'campaignId' AS campaign, data_provenance->>'executionEngine' AS engine,
             data_provenance->'coverage'->'evaluationSessions' AS sessions,
@@ -209,10 +207,10 @@ def saved_comparison(project, deck, card, mode, *, symbol='', timeframe='', firs
             FROM ag_catalog.trading_lifecycle_runs r
             CROSS JOIN LATERAL ROWS FROM (jsonb_to_recordset(r.lifecycle_events)
                 AS (id text,status text,phase text,genome jsonb,metrics jsonb)) WITH ORDINALITY AS e
-            WHERE {SCOPED} AND r.lifecycle_run_id=ANY(%s::uuid[]) AND e.status='completed'
+            WHERE {PROJECT_READ_SCOPED} AND r.lifecycle_run_id=ANY(%s::uuid[]) AND e.status='completed'
             AND jsonb_typeof(e.metrics)='object' AND e.phase IS DISTINCT FROM 'validation'
             AND coalesce(e.genome->>'category','original')='original'
-            ORDER BY r.created_at DESC,r.lifecycle_run_id DESC,e.ordinality""", (*scope,list(selected)))
+            ORDER BY r.created_at DESC,r.lifecycle_run_id DESC,e.ordinality""", (project,deck,list(selected)))
         report=_comparison_page(selected,cur.fetchall(),timeframe,period,offset,limit,bot)
         report['campaignId']=campaignId or None
         if campaignId:report['source']='Quant campaign'
@@ -221,9 +219,7 @@ def saved_comparison(project, deck, card, mode, *, symbol='', timeframe='', firs
 
 def ticker_results(project, deck, card, ticker='', mode='', result_id='', *, include_memory=False):
     with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cur:
-        caller=_require_forecast_card(cur,project,deck,card,write=False)
-        if not caller['enabled'] or caller['runtime_profile'] not in ('quant-analyst','trading'):
-            raise TradingBoundaryError('A saved Quant or Trader Card is required to read study evidence.')
+        _require_forecast_card(cur,project,deck,card,write=False,grant='trading.get_backtest')
         attached,_=_attached_study(project)
         if not attached: raise TradingBoundaryError('No saved annual market study is attached to this Project.')
         root=(attached.parent/ANNUAL_STUDY).resolve()

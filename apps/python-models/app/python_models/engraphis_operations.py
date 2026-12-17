@@ -175,7 +175,7 @@ def operation_definitions() -> list[Any]:
             parameters_schema={"type": "object", "additionalProperties": False,
                 "required": ["entity_id"], "properties": {"entity_id": {"type": "string", "minLength": 1, "maxLength": 200}}},
             handler=read_entity_operation, access="read", grant_eligible=True,
-            grant_profiles=frozenset({"thinkgraph"}), publishers=frozenset({"internal-plugin"}),
+            publishers=frozenset({"internal-plugin"}),
             output_schema={"type": "object"},
             annotations={"readOnlyHint": True, "destructiveHint": False,
                          "idempotentHint": True, "openWorldHint": False},

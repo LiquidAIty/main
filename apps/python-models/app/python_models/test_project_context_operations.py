@@ -35,7 +35,8 @@ def test_only_main_can_review_open_research():
         asyncio.run(context.retrieve_project_context(research=True, projectId="project"))
     definition, = context.project_context_operation_definitions()
     assert definition.annotations["readOnlyHint"]
-    assert "card_magentic" not in definition.grant_profiles
+    assert definition.access == "read" and definition.grant_eligible
+    assert not definition.grant_profiles
 
 
 @pytest.mark.parametrize("winner, distribution, expected", [

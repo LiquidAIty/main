@@ -268,13 +268,11 @@ describe('Hermes profile skill binding', () => {
     expect(roster).toEqual(['builder', 'thinkgraph', 'knowgraph']);
   });
 
-  it.each(['openrouter', 'nous', 'openai-api'])('stops before writing a disconnected %s selection', async provider => {
-    host.request.mockResolvedValueOnce(structuredClone(described))
-      .mockResolvedValueOnce({ providers: [{ slug: provider, authenticated: false }] });
+  it.each(['openrouter', 'nous', 'openai-api'])('saves a %s selection without an editor connection check', async provider => {
     await expect(configureHermesProfile({ profile: 'switch-test', provider, model: 'org/shared' }))
-      .rejects.toThrow(/Connect .* in Hermes for profile switch-test/);
-    expect(host.request).toHaveBeenCalledWith('switch-test', 'model.options', { include_unconfigured: true });
-    expect(host.request.mock.calls.some(([, method]) => method === 'profiles.configure')).toBe(false);
+      .resolves.toMatchObject({ model: { provider, default: 'org/shared' } });
+    expect(host.request.mock.calls.some(([, method]) => method === 'model.options')).toBe(false);
+    expect(host.request.mock.calls.some(([, method]) => method === 'profiles.configure')).toBe(true);
   });
 
   it.each([true, false])('requires an explicit decision for a guarded switch (accept %s)', async accept => {
@@ -282,7 +280,6 @@ describe('Hermes profile skill binding', () => {
     vi.stubGlobal('window', { confirm });
     try {
       host.request.mockResolvedValueOnce(structuredClone(described))
-        .mockResolvedValueOnce({ providers: [{ slug: 'nous', authenticated: true }] })
         .mockResolvedValueOnce({ ok: true, applied: {}, confirm_required: true, confirm_message: 'Review model cost' });
       const pending = configureHermesProfile({ profile: 'switch-test', provider: 'nous', model: 'org/shared' });
       if (accept) {
@@ -303,7 +300,6 @@ describe('Hermes profile skill binding', () => {
   it('rejects an unchanged provider even when Hermes returns the same model ID', async () => {
     described.model = { provider: 'openrouter', default: 'org/shared' };
     host.request.mockResolvedValueOnce(structuredClone(described))
-      .mockResolvedValueOnce({ providers: [{ slug: 'nous', authenticated: true }] })
       .mockResolvedValueOnce({ ok: true, applied: { model: true } });
     await expect(configureHermesProfile({ profile: 'switch-test', provider: 'nous', model: 'org/shared' }))
       .rejects.toThrow('model readback mismatch');

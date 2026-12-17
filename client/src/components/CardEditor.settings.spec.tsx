@@ -565,6 +565,63 @@ describe('restored Card settings surfaces', () => {
     });
   });
 
+  it('autosaves Magnetic shared readers without replacing its native mission toolset', async () => {
+    const save = vi.fn();
+    const readers = [
+      'project.retrieve', 'engraphis_get_memory', 'engraphis_read_entity',
+      'graphiti.get_entity_knows', 'graphiti.get_know', 'graphiti.search_knows',
+      'agentgraph.read', 'agentgraph.search', 'agentgraph.inspect',
+    ];
+    hermes.loadProfile.mockResolvedValue(profileView({
+      name: 'card_magentic',
+      applicationConnectionConfigured: true,
+      applicationTools: [],
+      enabledMcpServers: [],
+      toolsets: [{ name: 'card-tools', label: 'Card tools', enabled: true, toolCount: 2 }],
+      taskMode: 'magnetic',
+    }));
+    vi.mocked(fetch).mockImplementation(async () => ({ ok: true, json: async () => ({
+      ok: true,
+      script: null,
+      fields: [],
+      catalogs: {},
+      references: readers.map(canonicalId => ({
+        canonicalId, displayName: canonicalId, available: true, grantEligible: true, grantProfiles: [],
+      })),
+      selectedKnownReferences: [],
+      unresolvedSelectedIds: [],
+      namespaces: ['project', 'engraphis', 'graphiti', 'agentgraph'],
+    }) } as Response));
+    const magnetic = {
+      ...config,
+      tools: [],
+      toolsets: ['card-tools'],
+      mcp_connection_ids: [],
+      runtime: { kind: 'hermes' as const, mode: 'magentic_one' as const, profile: 'card_magentic' },
+      runtime_options: { subagentType: 'none' as const },
+    };
+    render(<CardEditor cardId="card_magentic" projectId="project" deckId="deck"
+      activeTab="Tools" localConfig={magnetic} onSaveLocalConfig={save} />);
+
+    fireEvent.click(await screen.findByLabelText('Selected only'));
+    for (const tool of readers) fireEvent.click(await screen.findByLabelText(`Include ${tool}`));
+
+    await waitFor(() => expect(save.mock.calls.at(-1)?.[0]).toMatchObject({
+      tools: readers,
+      toolsets: ['card-tools'],
+      mcp_connection_ids: [],
+      runtime: magnetic.runtime,
+    }));
+    await waitFor(() => expect(hermes.configureProfile).toHaveBeenCalledWith(expect.objectContaining({
+      profile: 'card_magentic',
+      applicationTools: readers,
+      enabledMcpServers: ['liquidaity'],
+      enabledToolsets: ['card-tools'],
+      taskMode: 'magnetic',
+      cardScript: null,
+    })));
+  });
+
   it('saves compiled PromptBlocks without a second profile publication path', async () => {
     const save = vi.fn();
     render(<CardEditor cardId="trader" projectId="project" deckId="deck" activeTab="Prompt" localConfig={config} onSaveLocalConfig={save} />);

@@ -85,6 +85,8 @@ EXTRA.update(peak_commitment='Maximum capital committed ($)',turnover='Entry and
              loss_adjusted_efficiency='Loss-adjusted capital efficiency',gross_losses='Gross losses ($)')
 SCOPED = """project_id=%s AND deck_id=%s AND card_id=%s AND mode='workbench'
             AND data_provenance->>'format'='quant.count-study.v1'"""
+PROJECT_READ_SCOPED = """project_id=%s AND deck_id=%s AND mode='workbench'
+                          AND data_provenance->>'format'='quant.count-study.v1'"""
 
 
 class EvolutionSettings(BaseModel):
@@ -1127,8 +1129,8 @@ def read_study_summary(project, deck, card_id, study_id, *, solution=None, offse
         raise TradingBoundaryError('Invalid Quant study ID.') from None
     with connect_postgres() as db, db.cursor(row_factory=dict_row) as cur:
         if solution:
-            caller=_require_forecast_card(cur,project,deck,card_id,grant='trading.get_backtest')
-            if caller['runtime_profile']!='quant-analyst' or offset<0 or not 1<=limit<=40:
+            _require_forecast_card(cur,project,deck,card_id,grant='trading.get_backtest')
+            if offset<0 or not 1<=limit<=40:
                 raise TradingBoundaryError('Choose an exact saved Quant backtest and a valid fill page.')
             cur.execute(f"""SELECT data_provenance->'definition' AS definition,data_provenance->>'campaignId' AS campaign,
                 data_provenance->>'executionEngine' AS engine,data_provenance->'candidates' AS candidates,
@@ -1138,11 +1140,11 @@ def read_study_summary(project, deck, card_id, study_id, *, solution=None, offse
                 (data_provenance->'search'->'frozen') ? (e->'genome'->>'id') AS frozen,
                 e - ARRAY['decisions','equity','orders','months','positions','training'] AS event
                 FROM ag_catalog.trading_lifecycle_runs CROSS JOIN LATERAL jsonb_array_elements(lifecycle_events) e
-                WHERE {SCOPED} AND lifecycle_run_id=%s AND e->>'id'=%s LIMIT 1""",
-                (project,deck,card_id,identity,solution))
+                WHERE {PROJECT_READ_SCOPED} AND lifecycle_run_id=%s AND e->>'id'=%s LIMIT 1""",
+                (project,deck,identity,solution))
             row=cur.fetchone()
             if not row:
-                raise TradingBoundaryError('No such result in the requested study for this Quant Card.')
+                raise TradingBoundaryError('No such result in the requested Project study.')
             event=row['event']
             definition=row['definition']
             config=next((c for c in row['candidates'] or [] if c['id']==solution),{})
@@ -1164,16 +1166,16 @@ def read_study_summary(project, deck, card_id, study_id, *, solution=None, offse
                 realizedPnl=event.get('realized'),unrealizedPnl=event.get('unrealized'),
                 fillCount=len(fills),fills=fills[offset:offset+limit],
                 nextOffset=offset+limit if offset+limit<len(fills) else None)
-        _require_forecast_card(cur, project, deck, card_id, write=False)
+        _require_forecast_card(cur, project, deck, card_id, write=False, grant='trading.get_backtest')
         cur.execute(f"""SELECT data_provenance,lifecycle_events,status,error_code,created_at,finished_at
-            FROM ag_catalog.trading_lifecycle_runs WHERE {SCOPED} AND lifecycle_run_id=%s""",
-                    (project,deck,card_id,identity))
+            FROM ag_catalog.trading_lifecycle_runs WHERE {PROJECT_READ_SCOPED} AND lifecycle_run_id=%s""",
+                    (project,deck,identity))
         row = cur.fetchone()
     if not row:
         attached,_=_attached_study(project)
         archived=archive_study(identity) if attached and attached.parent==DATA.parent else None
         if not archived:
-            raise TradingBoundaryError('Study unavailable in this Quant Card.')
+            raise TradingBoundaryError('Study unavailable in this Project.')
         row=dict(data_provenance=archived['design'],lifecycle_events=archived['receipts'],status='completed',
                  error_code=None,created_at=None,finished_at=None)
     design = row['data_provenance']

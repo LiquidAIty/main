@@ -936,7 +936,7 @@ export function CardEditor({
       professionalIcon: professionalIconId || undefined,
       professionalIconEnabled,
       stellarColorOverride: stellarColorOverride || undefined,
-      tools: magneticCoordinator ? [] : parseListText(toolsText),
+      tools: parseListText(toolsText),
       skills: parseListText(skillsText),
       toolsets: magneticCoordinator ? ['card-tools'] : parseListText(toolsetsText),
       mcp_connection_ids: magneticCoordinator ? [] : parseListText(mcpConnectionIdsText),
@@ -1162,14 +1162,10 @@ export function CardEditor({
       const state = await configureHermesProfile({
         profile: localConfig.runtime.profile,
         enabledToolsets: next,
-        ...(magneticCoordinator ? { enabledMcpServers: [], applicationTools: [], cardScript: null } : {}),
+        ...(magneticCoordinator ? { cardScript: null } : {}),
       });
       setHermesProfile(state);
       setToolsetsText(next.join('\n'));
-      if (magneticCoordinator) {
-        setToolsText('');
-        setMcpConnectionIdsText('');
-      }
       markDraftDirty();
     } catch (error) {
       setHermesProfileError(error instanceof Error ? error.message : 'Hermes profile update failed.');

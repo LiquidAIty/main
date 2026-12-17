@@ -1,6 +1,6 @@
 /**
  * Entity: Card Profiles
- * Relationship: Creates confirmed missing profiles, initializes new Card memory, checks provider connections and model confirmations, and verifies plugin activation and saved settings through Hermes.
+ * Relationship: Creates confirmed missing profiles, initializes new Card memory, handles model confirmations, and verifies plugin activation and saved settings through Hermes.
  * Entity: Credentials
  * Relationship: Disables credential mirroring and shared authentication requests for hosted profile creation and the first Main profile.
  */
@@ -367,25 +367,6 @@ export async function configureHermesProfile(input: {
   const before = await loadHermesProfile(input.profile);
   if (before.disabledPlugins.includes('liquidaity')) {
     throw new Error('Hermes explicitly disables the LiquidAIty plugin for this profile.');
-  }
-  // Public catalog entries can be saved by Hermes even without a usable connection.
-  // Only check changed picks so a disconnected old provider cannot block switching away.
-  const changedProviders = [
-    input.model && (input.model !== before.model.default || input.provider !== before.model.provider)
-      ? input.provider : undefined,
-    input.subagentModel && input.subagentType !== 'none' && (input.subagentModel.model !== before.subagentModel.model
-      || input.subagentModel.provider !== before.subagentModel.provider)
-      ? input.subagentModel.provider : undefined,
-  ].filter(provider => provider === 'openrouter' || provider === 'nous' || provider === 'openai-api');
-  if (changedProviders.length) {
-    const inventory = await hermesRequest(input.profile, 'model.options', { include_unconfigured: true });
-    for (const provider of changedProviders) {
-      if (!inventory.providers.some(row => row.slug === provider && row.authenticated === true)) {
-        const name = provider === 'nous' ? 'Nous Portal'
-          : provider === 'openai-api' ? 'an OpenAI API key' : 'OpenRouter';
-        throw new Error(`Connect ${name} in Hermes for profile ${input.profile}, then retry the model switch.`);
-      }
-    }
   }
   // Saved grants do not create a transport or issue credentials. Hermes owns
   // the shared connection authentication; saves only update its tool selections.

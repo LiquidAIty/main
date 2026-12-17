@@ -19,8 +19,6 @@ from app.python_models.operation_definition import OperationDefinition
 
 
 TOOL = "project.retrieve"
-PROFILES = frozenset({"main", "builder", "worldview", "signal-analyst", "agent-gjt2ed",
-                      "bear", "quant-analyst", "trading"})
 MAX_RESULT_BYTES = 2500
 
 
@@ -445,7 +443,7 @@ def project_context_operation_definitions() -> list[OperationDefinition]:
             "limit": {"type": "integer", "minimum": 1, "maximum": 5, "default": 4},
         }},
         handler=retrieve_project_context, access="read", available=True, grant_eligible=True,
-        namespace="project", external_source_id="python_runtime", grant_profiles=PROFILES,
+        namespace="project", external_source_id="python_runtime",
         publishers=frozenset({"internal-plugin"}), output_schema={"type": "object"},
         annotations={"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
         dispatcher_context_arguments=frozenset({"projectId"}),

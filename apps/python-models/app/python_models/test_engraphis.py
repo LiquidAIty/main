@@ -185,7 +185,7 @@ def test_card_entity_reader_is_bounded_and_preserves_the_recorded_support(monkey
     monkeypatch.setattr(operations, "get_service", lambda _project: SimpleNamespace(store=Store()))
     monkeypatch.setattr(operations, "bounded_graph_snapshot", graph_snapshot)
     definition = next(row for row in operations.operation_definitions() if row.canonical_id == "engraphis_read_entity")
-    assert definition.grant_profiles == {"thinkgraph"}
+    assert not definition.grant_profiles
     assert definition.annotations["readOnlyHint"] is True
     actual = asyncio.run(definition.handler(projectId="project-one", entity_id="center"))
     assert actual["relationships"][0]["source_id"] == "other"

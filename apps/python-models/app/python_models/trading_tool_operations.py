@@ -930,7 +930,7 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
                 "offset": {"type":"integer","minimum":0,"description":"Use the returned nextOffset to read another page."},
             }, "additionalProperties": False},
             output_schema={"type": "object"}, handler=quant_result,
-            available=True, publishers=internal, access="read", namespace="trading", grant_eligible=True, grant_profiles=frozenset({"quant-analyst"}),
+            available=True, publishers=internal, access="read", namespace="trading", grant_eligible=True,
             external_source_id="python_runtime", annotations=read_closed,
             dispatcher_context_arguments=frozenset({"projectId", "deckId", "_callerCardId"}),
         ),
