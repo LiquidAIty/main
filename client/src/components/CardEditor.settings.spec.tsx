@@ -116,8 +116,13 @@ describe('restored Card settings surfaces', () => {
   it.each([
     ['openai', 'chatgpt-account'],
     ['openrouter', 'openrouter-api'],
+    ['nous', 'nous-portal'],
   ] as const)('preserves provider-specific model choices for %s', async (provider, accessMode) => {
     const save = vi.fn();
+    hermes.modelOptions.mockResolvedValue({ providers: [{
+      slug: 'openai-codex', authenticated: true, models: ['saved-model', 'next-model'],
+      capabilities: { 'saved-model': { reasoning_efforts: ['low'] } },
+    }] });
     vi.mocked(fetch).mockImplementation(async () => ({ ok: true, json: async () => ({
       ok: true, script: null, allowCodexAccount: true,
       fields: [
@@ -125,9 +130,10 @@ describe('restored Card settings surfaces', () => {
         { name: 'accessMode', label: 'Access mode', control: 'select', options: [] },
         { name: 'modelKey', label: 'Model', control: 'catalog-select' },
         { name: 'subagentType', label: 'Subagents', control: 'select', options: [{ value: 'leaf', label: 'Leaf' }] },
-        { name: 'reasoningEffort', label: 'Reasoning effort', control: 'select', options: [{ value: 'low', label: 'Low' }] },
+        { name: 'reasoningEffort', label: 'Reasoning effort', control: 'select',
+          options: [{ value: 'low', label: 'Low' }, { value: 'high', label: 'High' }] },
       ],
-      catalogs: { 'configured-models': ['openai', 'openrouter'].flatMap(value => [
+      catalogs: { 'configured-models': ['openai', 'openrouter', 'nous'].flatMap(value => [
         { provider: value, key: 'saved-model', label: 'Saved model', providerModelId: `${value}/saved` },
         { provider: value, key: 'next-model', label: 'Next model', providerModelId: `${value}/next` },
       ]) },
@@ -142,7 +148,10 @@ describe('restored Card settings surfaces', () => {
     await waitFor(() => expect(model.disabled).toBe(false));
     await waitFor(() => expect(model.value).toBe(JSON.stringify([provider, accessMode, 'saved-model'])));
     const child = screen.getByLabelText('Subagent model') as HTMLSelectElement;
-    await waitFor(() => expect([...child.options].some(option => option.value === JSON.stringify(['openai', 'chatgpt-account', 'next-model']))).toBe(true));
+    await waitFor(() => expect([...child.options].some(option => option.value === JSON.stringify([provider, accessMode, 'next-model']))).toBe(true));
+    const reasoning = screen.getByLabelText('Reasoning effort') as HTMLSelectElement;
+    await waitFor(() => expect([...reasoning.options].map(option => option.value))
+      .toEqual(provider === 'openai' ? ['', 'low'] : ['', 'low', 'high']));
     expect(save).not.toHaveBeenCalled();
     expect(hermes.configureProfile).not.toHaveBeenCalled();
     fireEvent.change(model, { target: { value: JSON.stringify([provider, accessMode, 'next-model']) } });
@@ -155,6 +164,61 @@ describe('restored Card settings surfaces', () => {
         provider, accessMode, modelKey: 'next-model', providerModelId: provider === 'openai' ? 'next-model' : `${provider}/next`,
       } },
     });
+  });
+
+  it('searches each provider independently and reopens the saved Card and subagent while GPT Account loads', async () => {
+    hermes.modelOptions.mockReturnValue(new Promise(() => {}));
+    vi.mocked(fetch).mockImplementation(async () => ({ ok: true, json: async () => ({
+      ok: true, allowCodexAccount: true,
+      fields: [
+        { name: 'modelKey', label: 'Model', control: 'catalog-select' },
+        { name: 'subagentType', label: 'Subagents', control: 'select', options: [{ value: 'leaf', label: 'Leaf' }] },
+        { name: 'reasoningEffort', label: 'Reasoning effort', control: 'select', options: [{ value: 'low', label: 'Low' }] },
+      ],
+      catalogs: { 'configured-models': [
+        { provider: 'openrouter', key: 'router-old', label: 'Router original', providerModelId: 'org/router-old' },
+        { provider: 'openrouter', key: 'router-child', label: 'Router fast', providerModelId: 'org/router-child' },
+        { provider: 'nous', key: 'nous-old', label: 'Nous original', providerModelId: 'org/nous-old' },
+        { provider: 'nous', key: 'nous-main', label: 'Nous research', providerModelId: 'org/nous-main' },
+      ] },
+    }) } as Response));
+    const save = vi.fn();
+    const existing = {
+      ...config, provider: 'openrouter' as const, access_mode: 'openrouter-api' as const, model_key: 'router-old',
+      runtime_options: {
+        subagentType: 'leaf' as const, providerModelId: 'org/router-old',
+        subagentModel: { provider: 'nous', accessMode: 'nous-portal' as const, modelKey: 'nous-old', providerModelId: 'org/nous-old' },
+      },
+    };
+    const { unmount } = render(<CardEditor cardId="trader" projectId="project" deckId="deck" activeTab="Runtime"
+      localConfig={existing} onSaveLocalConfig={save} />);
+    const parentProvider = screen.getByLabelText('Provider') as HTMLSelectElement;
+    await waitFor(() => expect(parentProvider.value).toBe('openrouter-api'));
+    fireEvent.change(parentProvider, { target: { value: 'nous-portal' } });
+    fireEvent.change(screen.getByLabelText('Search models'), { target: { value: 'research' } });
+    fireEvent.change(screen.getByLabelText('Subagent provider'), { target: { value: 'openrouter-api' } });
+    fireEvent.change(screen.getByLabelText('Search subagent models'), { target: { value: 'fast' } });
+    const model = screen.getByLabelText('Model') as HTMLSelectElement;
+    const child = screen.getByLabelText('Subagent model') as HTMLSelectElement;
+    expect([...model.options].map(option => option.text)).toEqual(['Select model', 'Nous research']);
+    expect([...child.options].map(option => option.text)).toEqual(['Select model', 'Router fast']);
+    expect(save).not.toHaveBeenCalled();
+    fireEvent.change(model, { target: { value: JSON.stringify(['nous', 'nous-portal', 'nous-main']) } });
+    fireEvent.change(child, { target: { value: JSON.stringify(['openrouter', 'openrouter-api', 'router-child']) } });
+    await waitFor(() => expect(save.mock.calls.at(-1)?.[0]).toMatchObject({
+      provider: 'nous', access_mode: 'nous-portal', model_key: 'nous-main',
+      runtime_options: { subagentModel: { provider: 'openrouter', accessMode: 'openrouter-api', modelKey: 'router-child' } },
+    }));
+    const persisted = save.mock.calls.at(-1)?.[0];
+    const saveCount = save.mock.calls.length;
+    unmount();
+    render(<CardEditor cardId="trader" projectId="project" deckId="deck" activeTab="Runtime"
+      localConfig={persisted} onSaveLocalConfig={save} />);
+    await waitFor(() => expect((screen.getByLabelText('Provider') as HTMLSelectElement).value).toBe('nous-portal'));
+    expect((screen.getByLabelText('Subagent provider') as HTMLSelectElement).value).toBe('openrouter-api');
+    expect((screen.getByLabelText('Model') as HTMLSelectElement).value).toBe(JSON.stringify(['nous', 'nous-portal', 'nous-main']));
+    expect((screen.getByLabelText('Subagent model') as HTMLSelectElement).value).toBe(JSON.stringify(['openrouter', 'openrouter-api', 'router-child']));
+    expect(save).toHaveBeenCalledTimes(saveCount);
   });
 
   it('keeps a rejected switch out of the deck and retries with the other provider for the same model', async () => {
@@ -172,10 +236,13 @@ describe('restored Card settings surfaces', () => {
     render(<CardEditor cardId="switch-test" projectId="project" deckId="deck" activeTab="Runtime"
       localConfig={config} onSaveLocalConfig={save} />);
     const model = screen.getByLabelText('Model') as HTMLSelectElement;
-    await waitFor(() => expect(model.disabled).toBe(false));
+    const provider = screen.getByLabelText('Provider') as HTMLSelectElement;
+    await waitFor(() => expect(provider.disabled).toBe(false));
+    fireEvent.change(provider, { target: { value: 'openrouter-api' } });
     fireEvent.change(model, { target: { value: JSON.stringify(['openrouter', 'openrouter-api', 'shared']) } });
     await screen.findByText(/Hermes rejected OpenRouter/);
     expect(save).not.toHaveBeenCalled();
+    fireEvent.change(provider, { target: { value: 'nous-portal' } });
     fireEvent.change(model, { target: { value: JSON.stringify(['nous', 'nous-portal', 'shared']) } });
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
     expect(hermes.configureProfile).toHaveBeenLastCalledWith(expect.objectContaining({ provider: 'nous', model: 'org/shared' }));
@@ -199,7 +266,10 @@ describe('restored Card settings surfaces', () => {
     }) } as Response));
     render(<CardEditor cardId="trader" projectId="project" deckId="deck" activeTab="Runtime"
       localConfig={config} onSaveLocalConfig={save} />);
-    await waitFor(() => expect((screen.getByLabelText('Model') as HTMLSelectElement).disabled).toBe(false));
+    const provider = screen.getByLabelText('Provider') as HTMLSelectElement;
+    await waitFor(() => expect(provider.disabled).toBe(false));
+    fireEvent.change(provider, { target: { value: 'openrouter-api' } });
+    expect(save).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText('Model'), { target: { value: JSON.stringify(['openrouter', 'openrouter-api', 'glm']) } });
     await waitFor(() => expect(hermes.configureProfile).toHaveBeenCalledWith(expect.objectContaining({
       provider: 'openrouter', model: 'z-ai/glm-5.2',
@@ -228,14 +298,19 @@ describe('restored Card settings surfaces', () => {
       localConfig={{ ...config, provider: 'openrouter', access_mode: 'openrouter-api', model_key: 'shared' }}
       onSaveLocalConfig={save} />);
     const model = screen.getByLabelText('Model') as HTMLSelectElement;
-    await screen.findByText(/Connect a Codex account in Hermes/);
-    expect([...model.querySelectorAll('optgroup')].map(group => group.label)).toEqual(['OpenRouter', 'Nous Portal']);
-    expect([...model.options].map(option => option.text)).toEqual(['First', 'Second']);
+    const provider = screen.getByLabelText('Provider') as HTMLSelectElement;
+    await waitFor(() => expect([...provider.options].map(option => option.text)).toEqual(['OpenRouter', 'Nous Research', 'GPT Account']));
+    expect([...model.options].map(option => option.text)).toEqual(['First']);
+    fireEvent.change(provider, { target: { value: 'chatgpt-account' } });
+    await screen.findByText(/Connect GPT Account in Hermes/);
+    expect([...model.options].map(option => option.text)).toEqual(['Select model']);
     expect(save).not.toHaveBeenCalled();
+    fireEvent.change(provider, { target: { value: 'nous-portal' } });
+    expect([...model.options].map(option => option.text)).toEqual(['Select model', 'Second']);
     fireEvent.change(model, { target: { value: JSON.stringify(['nous', 'nous-portal', 'shared']) } });
     await waitFor(() => expect(hermes.configureProfile).toHaveBeenCalledWith(expect.objectContaining({ provider: 'nous', model: 'shared' })));
     expect(save.mock.calls.at(-1)?.[0]).toMatchObject({ provider: 'nous', access_mode: 'nous-portal', model_key: 'shared' });
-    expect(screen.getByText(/Connect the account before running/)).toBeTruthy();
+    expect(screen.getByText(/Connect Nous Research in Hermes/)).toBeTruthy();
   });
 
   it('keeps an older saved model key when the live catalog uses the provider ID', async () => {
@@ -276,15 +351,19 @@ describe('restored Card settings surfaces', () => {
       localConfig={{ ...config, runtime_options: { subagentType: 'leaf' } }} onSaveLocalConfig={save} />);
     const model = screen.getByLabelText('Model') as HTMLSelectElement;
     const child = screen.getByLabelText('Subagent model') as HTMLSelectElement;
-    await waitFor(() => expect([...model.options].map(option => option.text)).toEqual(expect.arrayContaining([
-      'gpt-shared · account', 'gpt-shared · API',
-    ])));
-    for (const select of [model, child]) {
-      expect([...select.querySelectorAll('optgroup')].map(group => group.label))
-        .toEqual(['Use Codex account', 'OpenRouter', 'OpenAI API']);
+    await waitFor(() => expect([...model.options].map(option => option.text)).toContain('gpt-shared · account'));
+    const provider = screen.getByLabelText('Provider') as HTMLSelectElement;
+    const childProvider = screen.getByLabelText('Subagent provider') as HTMLSelectElement;
+    for (const select of [provider, childProvider]) {
+      expect([...select.options].map(option => option.text))
+        .toEqual(['OpenRouter', 'Nous Research', 'GPT Account', 'OpenAI API']);
     }
     expect(hermes.modelOptions).toHaveBeenCalledWith('trading', 'model.options', { include_unconfigured: true });
     expect(save).not.toHaveBeenCalled();
+    fireEvent.change(provider, { target: { value: 'openai-api' } });
+    expect([...model.options].map(option => option.text)).toContain('gpt-shared · API');
+    expect([...model.options].map(option => option.text)).not.toContain('gpt-shared · account');
+    fireEvent.change(childProvider, { target: { value: 'chatgpt-account' } });
     fireEvent.change(model, { target: { value: JSON.stringify(['openai', 'openai-api', 'gpt-shared']) } });
     fireEvent.change(child, { target: { value: JSON.stringify(['openai', 'chatgpt-account', 'gpt-shared']) } });
     await waitFor(() => expect(hermes.configureProfile).toHaveBeenCalledWith(expect.objectContaining({
@@ -309,13 +388,18 @@ describe('restored Card settings surfaces', () => {
       } } }} onSaveLocalConfig={save} />);
     const model = screen.getByLabelText('Model') as HTMLSelectElement;
     const child = screen.getByLabelText('Subagent model') as HTMLSelectElement;
-    await waitFor(() => expect(model.disabled).toBe(false));
+    const provider = screen.getByLabelText('Provider') as HTMLSelectElement;
+    const childProvider = screen.getByLabelText('Subagent provider') as HTMLSelectElement;
+    await waitFor(() => expect(provider.disabled).toBe(false));
     expect(hermes.modelOptions).not.toHaveBeenCalled();
-    expect(screen.queryByText(/Codex account/)).toBeNull();
+    expect(screen.queryByRole('option', { name: 'GPT Account' })).toBeNull();
     expect(save).not.toHaveBeenCalled();
     expect(hermes.configureProfile).not.toHaveBeenCalled();
+    for (const select of [provider, childProvider]) {
+      expect([...select.options].map(option => option.text))
+        .toEqual(['Saved provider unavailable', 'OpenRouter', 'Nous Research']);
+    }
     for (const [select, savedModel] of [[model, config.model_key], [child, 'gpt-saved']] as const) {
-      expect([...select.querySelectorAll('optgroup')].map(group => group.label)).toEqual(['OpenRouter']);
       expect(select.selectedOptions[0]).toMatchObject({ disabled: true, text: `${savedModel} (saved)`, value: '' });
     }
   });
