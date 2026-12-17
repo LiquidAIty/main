@@ -1882,7 +1882,9 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
   return (
     <FrontendCrashBoundary scopeLabel="AgentBuilder">
       <ProjectReferences projectId={hermesBound ? canvasProjectId : ''} cards={knowledgeGraphAgents?.cards ?? []} quantCard={quantCard?.id}
-        magneticCardId={knowledgeGraphAgents?.magneticCardId} showGraph={() => setWorkspaceView('knowledge')}>
+        magneticCardId={knowledgeGraphAgents?.magneticCardId} workerCardIds={knowledgeGraphAgents?.blueWorkers ?? []}
+        entityMatcher={canonicalEntityMatcher}
+        onEntityFocus={handleCanonicalEntityFocus} showGraph={() => setWorkspaceView('knowledge')}>
       <WorkspaceFilm
         projectId={builderProjects.some(project => project.id === activeProject) ? activeProject : ''}
         className={`${embedded ? 'h-full' : 'h-screen'} w-full flex overflow-hidden`}

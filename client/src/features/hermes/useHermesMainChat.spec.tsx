@@ -61,6 +61,23 @@ describe('Hermes Main chat binding', () => {
     host.request.mockReset();
   });
 
+  it('submits literal punctuation and entity-like pasted text unchanged at the Hermes boundary', async () => {
+    const pasted = "KnowGraph's report says 'keep it literal'; &amp; stays text, and &#39; is not rewritten.";
+    host.request.mockImplementation(async (method: string) => {
+      if (method === 'session.list') return { sessions: [{ id: 'isolated-main-session' }] };
+      if (method === 'session.resume') return { session_id: 'isolated-main-session', messages: [], running: false };
+      if (method === 'prompt.submit') return { accepted: true };
+      throw new Error('Unexpected method ' + method);
+    });
+    const { result } = renderHook(() => useHermesMainChat('isolated-chat-fixture', 'main', 'Main'));
+    await waitFor(() => expect(result.current.historyLoading).toBe(false));
+    await act(async () => { expect(await result.current.send(pasted)).toBe(true); });
+    expect(host.request).toHaveBeenCalledWith('prompt.submit', expect.objectContaining({
+      profile: 'main', session_id: 'isolated-main-session', text: pasted,
+    }));
+    expect(result.current.messages.at(-1)?.text).toBe(pasted);
+  });
+
   it('queues literal direct messages independently and preserves their replies across a history refresh', async () => {
     host.recipientProfile = 'knowgraph';
     const publicHistory = [

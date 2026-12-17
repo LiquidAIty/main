@@ -7,8 +7,10 @@
 // Relationship: Verifies independent planet homes, selection-only contributions, saved membership and live reads scoped to the executing worker turn.
 
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { JoinedKnowledgeGraphSurface } from './KnowledgeAuthorityGraphSurface';
+import { ReferenceContext } from '../builder/ProjectReferences';
 import { agentContributionDiameter, magneticLayoutAnchors, magneticWireCurvature } from './MagneticGraphActivity';
 import { emptyCodeGraphProjection } from './codeGraphProjection';
 import type { GraphProjectionV1 } from './knowledgeGraphProjection';
@@ -126,6 +128,31 @@ it('highlights on hover without opening or replacing the Inspector and opens on 
   }
   pick();
   expect(screen.queryByRole('button', {name:'Move panel'})).toBeNull();
+});
+
+it('opens an exact relationship reference in the existing graph edge Inspector', async () => {
+  mountGraph();
+  const relationship = '854db2d1-d01d-5d89-96b4-23adc6656701';
+  const source = { ...thinkgraph, nodes: [
+    { id: 'drive', label: 'Opening drive', canonicalName: 'Opening drive', projectId: 'project' },
+    { id: 'spy', label: 'SPY', canonicalName: 'SPY', projectId: 'project' },
+  ], edges: [{ id: relationship, source: 'drive', target: 'spy', predicate: 'SUPPORTS' }],
+  canonicalEntityDirectory: { schemaVersion: 'graph-entity-directory' as const, projectId: 'project', complete: true as const,
+    counts: { engraphis: 2, graphiti: 0, total: 2 }, revisions: { engraphis: 'think-r1', graphiti: 'know-r1' },
+    entities: [
+      { authority: 'thinkgraph' as const, canonicalName: 'Opening drive', engraphisEntityId: 'drive' },
+      { authority: 'thinkgraph' as const, canonicalName: 'SPY', engraphisEntityId: 'spy' },
+    ], sha256: 'a'.repeat(64), bytes: 512, estimatedTokens: 128, readDurationMs: 1 } };
+  function ReferencedSurface() {
+    const [active, setActive] = useState<any>({ id: relationship, title: relationship, kind: 'relationship' });
+    return <ReferenceContext.Provider value={{ active, tasks: [], setTasks: vi.fn(), lookup: vi.fn(),
+      resolveEntity: vi.fn(() => null), focusEntity: vi.fn(() => false), open: setActive }}>
+      <JoinedKnowledgeGraphSurface projections={{ thinkgraph: source, knowgraph }}
+        statuses={{ thinkgraph: 'ready', knowgraph: 'ready' }} />
+    </ReferenceContext.Provider>;
+  }
+  render(<ReferencedSurface />);
+  await waitFor(() => expect(screen.getByTestId('thinkgraph-edge-inspector').getAttribute('data-provider-id')).toBe(relationship));
 });
 
 it('preserves individual Engraphis relationship widths in the 3D scene', async () => {

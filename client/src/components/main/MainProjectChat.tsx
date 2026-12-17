@@ -76,18 +76,23 @@ export type MainChatPendingRequest = {
 };
 
 const MAX_MAIN_CHAT_IMAGES = 4;
+const APOSTROPHE_ENTITIES = /&(?:(?:amp|#0*38|#x0*26);)*(?:#0*39|#x0*27|apos);/gi;
 
-function safeText(value: unknown): string {
+function decodeApostropheEntities(value: string): string {
+  return value.replace(APOSTROPHE_ENTITIES, "'");
+}
+
+export function safeText(value: unknown): string {
   if (value == null) return "";
-  if (typeof value === "string") return value;
+  if (typeof value === "string") return decodeApostropheEntities(value);
   if (typeof value === "number" || typeof value === "boolean") return String(value);
   try {
     const json = JSON.stringify(value);
-    if (typeof json === "string") return json;
+    if (typeof json === "string") return decodeApostropheEntities(json);
   } catch {
     // fallback below
   }
-  return String(value);
+  return decodeApostropheEntities(String(value));
 }
 
 export type MainProjectChatMessage = HermesChatMessage;
@@ -273,6 +278,7 @@ function linkedChatText(
   entityMatcher: CanonicalEntityMatcher | null | undefined,
   onEntityFocus: ((target: CanonicalEntityFocusTarget) => void) | undefined,
   keyPrefix: string,
+  referenceHint = '',
 ): ReactNode[] {
   const segments = (role === 'assistant' || role === 'user')
     ? entityMatcher?.segmentMessage(role, text) || [{ text }]
@@ -282,14 +288,13 @@ function linkedChatText(
       key={`${keyPrefix}:entity:${index}`}
       type="button"
       aria-label={`Open ${segment.text} in graph`}
-      title={segment.referenceId}
       onClick={() => onEntityFocus(segment.target!)}
       style={{ ...CANONICAL_ENTITY_LINK_STYLE, color: segment.target.view === 'knowgraph' ? '#efbf71'
         : segment.target.view === 'thinkgraph' ? '#8bdfd9' : CANONICAL_ENTITY_LINK_STYLE.color }}
     >
       {segment.text}
     </button>
-  ) : <Fragment key={`${keyPrefix}:text:${index}`}>{inlineReferences(segment.text)}</Fragment>);
+  ) : <Fragment key={`${keyPrefix}:text:${index}`}>{inlineReferences(segment.text, referenceHint)}</Fragment>);
 }
 
 function safeMarkdownUrl(value: string): string | null {
@@ -354,13 +359,15 @@ export function renderChatMarkdown(
   entityMatcher: CanonicalEntityMatcher | null | undefined,
   onEntityFocus: ((target: CanonicalEntityFocusTarget) => void) | undefined,
 ): ReactNode {
-  function render(tokens: Token[], prefix: string, inLink = false): ReactNode[] {
+  function render(tokens: Token[], prefix: string, inLink = false, referenceHint = ''): ReactNode[] {
     return tokens.map((token, i) => {
       const key = prefix + ':' + i;
       const nested = 'tokens' in token ? token.tokens : undefined;
-      const children = () => render(nested ?? [], key, inLink);
-      const plain = (value: string) => inLink ? value
-        : linkedChatText(value, role, entityMatcher, onEntityFocus, key);
+      const children = () => render(nested ?? [], key, inLink, referenceHint);
+      const plain = (value: string) => {
+        const decoded = decodeApostropheEntities(value);
+        return inLink ? decoded : linkedChatText(decoded, role, entityMatcher, onEntityFocus, key, referenceHint);
+      };
       switch (token.type) {
         case 'space': return null;
         case 'br': return <br key={key}/>;
@@ -371,16 +378,17 @@ export function renderChatMarkdown(
         case 'em': return <em key={key}>{children()}</em>;
         case 'del': return <del key={key}>{children()}</del>;
         case 'blockquote': return <blockquote key={key}>{children()}</blockquote>;
-        case 'code': return <pre key={key}><code>{token.text}</code></pre>;
+        case 'code': return <pre key={key}><code>{decodeApostropheEntities(token.text)}</code></pre>;
         case 'codespan': {
-          const ref = !inLink && role === 'assistant' ? entityMatcher?.segmentMessage(role, token.text) : null;
-          return ref?.length === 1 && ref[0].target && ref[0].text !== token.text
-            ? <Fragment key={key}>{plain(token.text)}</Fragment>
-            : inLink ? <code key={key}>{token.text}</code>
-            : <Fragment key={key}>{inlineReferences(token.text, tokens[i - 1]?.raw ?? '', true)}</Fragment>;
+          const codeText = decodeApostropheEntities(token.text);
+          const ref = !inLink && role === 'assistant' ? entityMatcher?.segmentMessage(role, codeText) : null;
+          return ref?.length === 1 && ref[0].target && ref[0].text !== codeText
+            ? <Fragment key={key}>{plain(codeText)}</Fragment>
+            : inLink ? <code key={key}>{codeText}</code>
+            : <Fragment key={key}>{inlineReferences(codeText, referenceHint || tokens[i - 1]?.raw || '', true)}</Fragment>;
         }
         case 'link': {
-          const record = !inLink && role === 'assistant' && typedReference(token.href);
+          const record = !inLink && role === 'assistant' && typedReference(token.href, token.text);
           if (record) return <Fragment key={key}>{record}</Fragment>;
           const href = chatLink(token.href, role);
           if (!href || inLink) return <Fragment key={key}>{children()}</Fragment>;
@@ -395,16 +403,19 @@ export function renderChatMarkdown(
         }
         case 'table': {
           const table = token as Tokens.Table;
+          const columnHints = table.header.map(cell => cell.text.trim());
           return <div className="main-table" role="region" aria-label="Message table" tabIndex={0} key={key}>
             <table><thead><tr>{table.header.map((cell, j) =>
               <th scope="col" key={j}>{render(cell.tokens, key + 'h' + j)}</th>)}</tr></thead>
               <tbody>{table.rows.map((row, n) => <tr key={n}>{row.map((cell, j) =>
-                <td key={j} style={{ textAlign: cell.align || undefined }}>{render(cell.tokens, key + n + ':' + j)}</td>)}</tr>)}</tbody>
+                <td key={j} style={{ textAlign: cell.align || undefined }}>
+                  {render(cell.tokens, key + n + ':' + j, false, columnHints[j] || '')}
+                </td>)}</tr>)}</tbody>
             </table>
           </div>;
         }
         case 'text': return <Fragment key={key}>{nested ? children() : plain(token.text)}</Fragment>;
-        case 'escape': return token.text;
+        case 'escape': return decodeApostropheEntities(token.text);
         default: return token.raw;
       }
     });

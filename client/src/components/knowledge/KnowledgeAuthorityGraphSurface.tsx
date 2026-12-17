@@ -101,7 +101,7 @@ import {
   probabilityLabel,
   type KnowInspectorRecord,
 } from './KnowledgeGraphInspector';
-import type { CanonicalEntityDirectory } from './canonicalEntityDirectory';
+import { readCanonicalEntityProviderPointers, type CanonicalEntityDirectory } from './canonicalEntityDirectory';
 import { CodeGraphChangeReview } from './CodeGraphChangeReview';
 import { applicationFetch } from '../../lib/applicationApi';
 import MagneticGraphActivity, {
@@ -1181,6 +1181,77 @@ export function KnowledgeGraphProjectionSurface({
     setInspectorOpen(true);
   };
 
+  const openedProjectReferenceRef = useRef('');
+  useEffect(() => {
+    if (!activeReference) {
+      openedProjectReferenceRef.current = '';
+      return;
+    }
+    const { id, kind } = activeReference;
+    const key = `${kind}:${id}`;
+    if (!['entity', 'think', 'know', 'relationship', 'code'].includes(kind)
+      || openedProjectReferenceRef.current === key) return;
+    if (kind === 'think' || kind === 'know') {
+      openedProjectReferenceRef.current = key;
+      setRemoveError(null);
+      void openResearchReference(kind === 'think' ? 'thinkgraph' : 'knowgraph', id);
+      return;
+    }
+    if (authority !== 'joined') return;
+    if (!displayProjection) {
+      if (status === 'ready') { openedProjectReferenceRef.current = key; setRemoveError('Project graph projection is unavailable.'); }
+      return;
+    }
+    if (kind === 'entity') {
+      const directoryEntity = canonicalEntityDirectory?.entities.find(entity =>
+        readCanonicalEntityProviderPointers(entity)?.some(pointer => pointer.entityId === id));
+      const members = directoryEntity && readCanonicalEntityProviderPointers(directoryEntity);
+      if (!directoryEntity || !members?.length) {
+        if (status === 'ready') { openedProjectReferenceRef.current = key; setRemoveError('Entity not found in this Project graph.'); }
+        return;
+      }
+      openedProjectReferenceRef.current = key;
+      openMention({ projectId: canonicalEntityDirectory!.projectId, directorySha256: canonicalEntityDirectory!.sha256,
+        canonicalName: directoryEntity.canonicalName, view: members.length > 1 ? 'all' : members[0].authority, members });
+      references?.open(null);
+      return;
+    }
+    if (kind === 'relationship') {
+      const match = [...(activeJoinedPresentation?.edgeVariants.entries() || [])]
+        .find(([, variant]) => variant.edge.id === id || variant.edge.underlying_edge_ids?.includes(id));
+      const rendered = match
+        ? displayProjection.edges.find(edge => edge.id === match[0])
+        : displayProjection.edges.find(edge => edge.id === id || edge.underlying_edge_ids?.includes(id));
+      const visualId = match?.[0] || rendered?.id;
+      if (!visualId || !rendered) {
+        if (status === 'ready') { openedProjectReferenceRef.current = key; setRemoveError('Relationship not found in this Project graph.'); }
+        return;
+      }
+      openedProjectReferenceRef.current = key;
+      references?.open(null);
+      inspectEdge(visualId);
+      const authority = match?.[1].authority || rendered.layer;
+      if (authority === 'thinkgraph' || authority === 'knowgraph') setSelectedAuthority(authority);
+      return;
+    }
+    const codeNodes = activeJoinedPresentation?.codeNodeVariants;
+    const codeMatch = [...(codeNodes?.entries() || [])].find(([visualId, node]) => visualId === id
+      || node.id === id || node.properties?.filePath === id);
+    if (codeMatch) {
+      openedProjectReferenceRef.current = key;
+      references?.open(null);
+      setSelectedAuthority('codegraph');
+      if (codeMatch[1].properties?.recordKind === 'file') openCodeFile(codeMatch[1]);
+      else inspectNodeRef.current(codeMatch[0]);
+    } else if (codeLayerStatus === 'idle') {
+      void onLoadCodeCategories?.();
+    } else if (codeLayerStatus === 'ready' || codeLayerStatus === 'error') {
+      openedProjectReferenceRef.current = key;
+      setRemoveError('Code record not found in the loaded CodeGraph.');
+    }
+  }, [activeReference, activeJoinedPresentation, authority, canonicalEntityDirectory, codeLayerStatus,
+    displayProjection, onLoadCodeCategories, status, workProjectId]);
+
   const clearGraphSelection = () => {
     evidenceRequestRef.current += 1; setPendingEvidence(null); setExactEvidence(null);
     setSelectedMemberKey(null);
@@ -1928,9 +1999,11 @@ export function KnowledgeGraphProjectionSurface({
           {activeReference && workProjectId ? <div ref={panelBodyRef} className="knowledge-authority-controls" role="region" aria-label="Referenced record">
             {activeReference.work && <AgentGraphWorkInspector projectId={workProjectId}
               focusedWork={activeReference.work} onTeamReport={openMissionReport} renderText={renderLinkedText} />}
+            {!activeReference.work && ['entity', 'think', 'know', 'relationship', 'code'].includes(activeReference.kind)
+              ? <p role={removeError ? 'alert' : 'status'}>{removeError || `Opening ${activeReference.kind} in its graph Inspector…`}</p> : null}
             {activeReference.kind === 'task' && agents && <TaskgraphInspector status={magneticStatus}
               cardTitlesByProfile={agents.cardTitlesByProfile} openTaskId={activeReference.id} renderText={renderLinkedText} />}
-            {activeReference.kind === 'mission' && agents && savedMagnetic && <MagneticTaskHistory
+            {(activeReference.kind === 'mission' || activeReference.kind === 'report') && agents && savedMagnetic && <MagneticTaskHistory
               key={activeReference.id} view="reports" profile={savedMagnetic.profile} label={savedMagnetic.title}
               scope={{ projectId: workProjectId, cardId: savedMagnetic.cardId }} initialRootId={activeReference.id}
               cardTitlesByProfile={agents.cardTitlesByProfile} renderText={renderLinkedText} />}

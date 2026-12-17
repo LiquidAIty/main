@@ -19,7 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { VirtuosoMockContext } from 'react-virtuoso';
 
-import MainProjectChat from './MainProjectChat';
+import MainProjectChat, { renderChatMarkdown, safeText } from './MainProjectChat';
 import { createCanonicalEntityMatcher } from '../builder/canonicalEntityLinks';
 
 const colors = {
@@ -43,6 +43,42 @@ function scrollVirtualViewportToBottom(totalCount: number, itemHeight: number, v
 }
 
 describe('MainProjectChat', () => {
+  it('displays escaped apostrophes as apostrophes without mutating saved message text', async () => {
+    const message = { role: 'user', text: 'KnowGraph&#39;s source; &#039;all&#x27; quotes&apos;.' };
+    const original = message.text;
+    expect(safeText(message.text)).toBe("KnowGraph's source; 'all' quotes'.");
+    const direct = render(renderChatMarkdown(safeText(message.text), 'user', null, undefined));
+    expect(direct.container.textContent).toBe("KnowGraph's source; 'all' quotes'.");
+    direct.unmount();
+    render(
+      <VirtuosoMockContext.Provider value={{ viewportHeight: 300, itemHeight: 96 }}>
+        <MainProjectChat messages={[message]} onSend={vi.fn()} knowledgeProjectId="project-1" colors={colors} />
+      </VirtuosoMockContext.Provider>,
+    );
+    scrollVirtualViewportToBottom(1, 96, 300);
+    const frame = await screen.findByTestId('main-chat-message-frame');
+    expect(frame.textContent).toContain("KnowGraph's source; 'all' quotes'.");
+    expect(frame.textContent).not.toContain('&#39;');
+    expect(message.text).toBe(original);
+  });
+
+  it('decodes only repeated apostrophe escaping and preserves unrelated HTML entities as text', () => {
+    expect(safeText('KnowGraph&amp;amp;#39;s &#38;#x27; &amp;apos;')).toBe("KnowGraph's ' '");
+    expect(safeText('&amp;lt;script&amp;gt; &amp;amp;')).toBe('&amp;lt;script&amp;gt; &amp;amp;');
+    const rendered = render(renderChatMarkdown('KnowGraph&amp;amp;#39;s <img src=x onerror=alert(1)>', 'assistant', null, undefined));
+    expect(rendered.container.textContent).toBe("KnowGraph's <img src=x onerror=alert(1)>");
+    expect(rendered.container.querySelector('img,[onerror]')).toBeNull();
+  });
+
+  it('sends apostrophes as literal text to the Hermes callback', () => {
+    const onSend = vi.fn();
+    render(<MainProjectChat messages={[]} onSend={onSend} knowledgeProjectId="project-1" colors={colors} />);
+    const draft = "KnowGraph's sourced findings";
+    fireEvent.change(screen.getByTestId('main-chat-input'), { target: { value: draft } });
+    fireEvent.click(screen.getByTestId('main-chat-submit'));
+    expect(onSend).toHaveBeenCalledExactlyOnceWith(draft);
+  });
+
   it('shows a plain author once without deriving it from mentions in the body', async () => {
     const body = '@Builder was mentioned; this answer is from KnowGraph.';
     render(

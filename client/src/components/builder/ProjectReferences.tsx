@@ -10,8 +10,9 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { applicationFetch } from '../../lib/applicationApi';
 import type { Work } from '../knowledge/AgentGraphWorkInspector';
+import type { CanonicalEntityFocusTarget, CanonicalEntityMatcher, CanonicalEntityTextSegment } from './canonicalEntityLinks';
 
-type Entry = { id: string; title: string; kind: 'work' | 'task' | 'mission' | 'file' | 'forecast' | 'study' | 'backtest' | 'publication' | 'wiki'; cardId?: string; work?: Work; href?: string };
+type Entry = { id: string; title: string; kind: 'work' | 'task' | 'mission' | 'report' | 'file' | 'code' | 'entity' | 'think' | 'know' | 'relationship' | 'forecast' | 'study' | 'backtest' | 'publication' | 'wiki'; cardId?: string; work?: Work; href?: string };
 type Result = Entry | 'Not found' | 'Access restricted' | 'Temporarily unavailable' | 'Unresolved';
 type Scope = {
   hasMagnetic?: boolean;
@@ -20,15 +21,18 @@ type Scope = {
   active: Entry | null;
   tasks: Entry[];
   setTasks: (tasks: Entry[]) => void;
+  resolveEntity: (id: string) => CanonicalEntityTextSegment | null;
+  focusEntity: (id: string) => boolean;
 };
 export const ReferenceContext = createContext<Scope | null>(null);
 
 type Card = { cardId: string; title: string };
 const recordPattern = /\b(?:[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}|t_[a-f\d]{8,32}|[a-f\d]{64}|[a-f\d]{40}|mem_[A-Z\d]{20,32})\b/gi;
-const typed = /^(work|task|mission|forecast|backtest|study|file|wiki|publication|revision|function):(.+)$/i;
+const typed = /^(work|task|mission|report|forecast|backtest|study|file|code|entity|think|know|relationship|edge|wiki|publication|revision|function):(.+)$/i;
 const sourcePath = /^(?:[\w.-]+\/)+[\w.-]+\.(?:py|ts|tsx|js|mjs|rs|sql|md|json|css|php)$/i;
 
-export function projectRecordReader(projectId: string, cards: readonly Card[], signal: AbortSignal, quantCard?: string) {
+export function projectRecordReader(projectId: string, cards: readonly Card[], signal: AbortSignal, quantCard?: string,
+  workerCardIds: readonly string[] = []) {
   const pages = new Map<string, Promise<any>>();
   async function catalog(kind: 'study' | 'backtest' | 'canvas') {
     const previous = pages.get(kind);
@@ -57,7 +61,9 @@ export function projectRecordReader(projectId: string, cards: readonly Card[], s
       const response = await applicationFetch('/api/thinkgraph/card-work?' + query, { signal, cache: 'no-store' });
       if (!response.ok) throw response.status;
       const data = await response.json();
-      if (data.projectId !== projectId || (params.cardId && data.cardId !== params.cardId && params.view !== 'domain')) throw 403;
+      const exactCardRecord = params.view === 'record' && params.cardId && data.cardId === params.cardId;
+      if ((data.projectId && data.projectId !== projectId) || (!data.projectId && !exactCardRecord)
+        || (params.cardId && data.cardId !== params.cardId && params.view !== 'domain')) throw 403;
       return data;
     })();
     pages.set(query, pending);
@@ -65,6 +71,19 @@ export function projectRecordReader(projectId: string, cards: readonly Card[], s
   }
   return async (id: string, kind: string): Promise<Result> => {
     try {
+      if (kind === 'think' || kind === 'know') {
+        const params = new URLSearchParams({ projectId,
+          [kind === 'think' ? 'memoryId' : 'knowId']: id });
+        const response = await applicationFetch(`/api/${kind}graph/record?${params}`, { signal, cache: 'no-store' });
+        if (!response.ok) throw response.status;
+        const data = await response.json();
+        const exactThink = kind === 'think' && data.memory?.id === id && typeof data.ownerEntityId === 'string';
+        const exactKnow = kind === 'know' && data.id === id && data.graphitiEpisodeId === id
+          && typeof data.ownerEntityId === 'string';
+        if (!exactThink && !exactKnow) return 'Unresolved';
+        const title = kind === 'think' ? data.memory.title : data.title;
+        return { id, title: typeof title === 'string' && title.trim() ? title : kind === 'think' ? 'Think' : 'Know', kind };
+      }
       if (kind === 'study' || kind === 'backtest') {
         if (!quantCard || !cards.some(c => c.cardId === quantCard)) return 'Unresolved';
         const data = await catalog(kind);
@@ -88,10 +107,12 @@ export function projectRecordReader(projectId: string, cards: readonly Card[], s
         const query = new URLSearchParams({ projectId, workspace: 'home', [kind]: id });
         return { id, kind, title: frame.name, href: '/agentbuilder?' + query };
       }
+      if (kind !== 'forecast' && kind !== 'work') return 'Unresolved';
       const domain = kind === 'forecast';
       const counts = domain ? null : (await read({ view: 'counts' })).workCounts;
       if (!domain && (!counts || typeof counts !== 'object')) throw 502;
-      const authors = cards.filter(c => domain || Number(counts[c.cardId]) > 0);
+      const workerRoster = new Set(workerCardIds);
+      const authors = cards.filter(c => domain || workerRoster.has(c.cardId) && Number(counts[c.cardId]) > 0);
       let more = authors.length > 24;
       // Reuse whole Inspector pages across repeated identifiers. Never follow IDs into other decks.
       for (let page = 0; page < 4; page++) {
@@ -122,18 +143,22 @@ export function projectRecordReader(projectId: string, cards: readonly Card[], s
   };
 }
 
-export function ProjectReferences({ projectId, cards, showGraph, children, quantCard, magneticCardId }: {
+export function ProjectReferences({ projectId, cards, showGraph, children, quantCard, magneticCardId, workerCardIds = [], entityMatcher, onEntityFocus }: {
   magneticCardId?: string | null;
   quantCard?: string;
+  workerCardIds?: readonly string[];
+  entityMatcher?: CanonicalEntityMatcher | null;
+  onEntityFocus?: (target: CanonicalEntityFocusTarget) => void;
   projectId: string; cards: readonly Card[]; showGraph: () => void; children: ReactNode;
 }) {
   const [tasks, setTasks] = useState<Entry[]>([]);
   const [active, setActive] = useState<Entry | null>(null);
   const roster = JSON.stringify(cards.map(({ cardId, title }) => ({ cardId, title })));
+  const workerRoster = JSON.stringify(workerCardIds);
   const lookup = useMemo(() => {
     const controller = new AbortController();
-    return { controller, read: projectRecordReader(projectId, JSON.parse(roster), controller.signal, quantCard), mounted: false };
-  }, [projectId, roster, quantCard]);
+    return { controller, read: projectRecordReader(projectId, JSON.parse(roster), controller.signal, quantCard, JSON.parse(workerRoster)), mounted: false };
+  }, [projectId, roster, quantCard, workerRoster]);
   useEffect(() => {
     lookup.mounted = true;
     setActive(null);
@@ -144,39 +169,76 @@ export function ProjectReferences({ projectId, cards, showGraph, children, quant
   }, [lookup]);
   return <ReferenceContext.Provider value={projectId ? { tasks, setTasks, active, lookup: lookup.read,
     hasMagnetic: Boolean(magneticCardId && cards.some(card => card.cardId === magneticCardId)),
+    resolveEntity(id) {
+      const segments = entityMatcher?.segmentMessage('assistant', id);
+      return segments?.find(segment => segment.target && (segment.referenceId === id || segment.text !== id)) || null;
+    },
+    focusEntity(id) {
+      const match = entityMatcher?.segmentMessage('assistant', id)
+        .find(segment => segment.target && (segment.referenceId === id || segment.text !== id));
+      if (!match?.target || !onEntityFocus) return false;
+      onEntityFocus(match.target);
+      return true;
+    },
     open(entry) { setActive(entry); if (entry) showGraph(); } } : null}>{children}</ReferenceContext.Provider>;
 }
 
-function RecordLink({ id, kind, literal }: { id: string; kind: string; literal: string }) {
+function referenceLabel(kind: string, path?: string): string {
+  if (path) return path.split('/').pop() || 'Code file';
+  return ({ entity: 'Entity', think: 'Think', know: 'Know', relationship: 'Relationship', edge: 'Relationship',
+    code: 'Code reference', work: 'Agent Work', task: 'Agent task', mission: 'Magnetic mission', report: 'Magnetic report',
+    study: 'Quant study', backtest: 'Backtest',
+    publication: 'Canvas publication', wiki: 'Wiki page', forecast: 'Forecast', revision: 'Revision' } as Record<string, string>)[kind] || 'Project reference';
+}
+
+function RecordLink({ id, kind, literal, displayLabel }: { id: string; kind: string; literal: string; displayLabel?: string }) {
   const scope = useContext(ReferenceContext);
+  if (!kind.trim()) return <span className="project-reference" role="alert">Unresolved reference: record type missing.</span>;
   const lookup = scope?.lookup;
   const [result, setResult] = useState<Result | null>(null);
-  const [expanded, setExpanded] = useState(false);
-  const task = scope?.tasks.find(row => row.id === id && (kind === 'task' || kind === 'mission'));
-  const file = kind === 'file' && sourcePath.test(id) && !id.split('/').includes('..');
+  const [showStatus, setShowStatus] = useState(false);
+  const task = scope?.tasks.find(row => row.id === id && (kind === 'task' || kind === 'mission' || kind === 'report'));
+  const file = (kind === 'file' || kind === 'code') && sourcePath.test(id) && !id.split('/').includes('..');
+  const focusKind = kind === 'entity' || kind === 'think' || kind === 'know';
+  const graphKind = kind === 'edge' ? 'relationship' : kind;
+  const canonicalReference = focusKind ? scope?.resolveEntity(id) : null;
   useEffect(() => {
     setResult(null);
-    if (!lookup || !['', 'work', 'forecast', 'study', 'backtest', 'wiki', 'publication'].includes(kind)
+    if (!lookup || !['work', 'think', 'know', 'forecast', 'study', 'backtest', 'wiki', 'publication'].includes(kind)
       || !id || id.length > 256 || (!kind && !/^[a-f\d-]{36}$/i.test(id))) return;
     let stopped = false;
     void lookup(id, kind).then(item => { if (!stopped) setResult(item); });
     return () => { stopped = true; };
   }, [lookup, id, kind]);
-  if (!scope) return <>{literal}</>;
-  if ((kind === 'task' || kind === 'mission') && !task) {
-    if (!scope.hasMagnetic || !/^t_[a-f0-9]{8}$/.test(id)) return <code>{id}</code>;
-    return <span className="project-reference"><button type="button" title="Open in Magnetic"
-      onClick={() => scope.open({ id, title:id, kind:'mission' })}>{id}</button></span>;
+  const baseLabel = displayLabel?.trim() || canonicalReference?.text || referenceLabel(kind, file ? id : undefined);
+  if (!scope) return <span>{baseLabel || literal}</span>;
+  if ((kind === 'task' || kind === 'mission' || kind === 'report') && !task) {
+    if (!scope.hasMagnetic || !/^t_[a-f0-9]{8}$/.test(id)) return <span>{baseLabel}</span>;
+    return <span className="project-reference"><button type="button" aria-label={displayLabel || referenceLabel(kind)}
+      onClick={() => scope.open({ id, title: displayLabel || referenceLabel(kind), kind: kind === 'report' ? 'report' : 'mission' })}>
+      {displayLabel || referenceLabel(kind)}</button></span>;
   }
+  const graphReference = focusKind || graphKind === 'relationship' || graphKind === 'code';
   const entry: Entry | undefined = task || (file ? { id, title: id.split('/').pop()!, kind: 'file' }
     : result && typeof result !== 'string' ? result : undefined);
-  const label = entry?.title || [result || 'Unresolved', kind, 'reference'].filter(Boolean).join(' ');
-  if (entry?.href) return <a href={entry.href} title={id} target="_blank" rel="noreferrer">{entry.title}</a>;
+  const fallback: Entry | undefined = graphReference ? { id, title: canonicalReference?.text || displayLabel || baseLabel,
+    kind: graphKind as Entry['kind'] } : undefined;
+  const destination = entry || fallback;
+  const unavailable = result === 'Not found' ? `${baseLabel} unavailable in this Project.`
+    : result === 'Access restricted' ? `${baseLabel} is not accessible in this Project.`
+    : result === 'Temporarily unavailable' ? `${baseLabel} is temporarily unavailable.` : `${baseLabel} could not be resolved in this Project.`;
+  const label = entry?.title || canonicalReference?.text || displayLabel || (graphReference ? baseLabel
+    : result ? unavailable : baseLabel);
+  if (entry?.href) return <a href={entry.href} target="_blank" rel="noreferrer">{displayLabel || entry.title}</a>;
   return <span className="project-reference">
-    <button type="button" title={id} style={{ color: file ? '#c7a8ef' : undefined }}
-      aria-expanded={entry ? undefined : expanded}
-      onClick={() => entry ? scope.open(entry) : setExpanded(!expanded)}>{label}</button>
-    {expanded && <code>{id}</code>}
+    <button type="button" aria-label={label} style={{ color: file ? '#c7a8ef' : undefined }}
+      aria-expanded={destination ? undefined : showStatus}
+      onClick={() => {
+        if (focusKind && scope.focusEntity(id)) return;
+        if (destination) scope.open(destination);
+        else setShowStatus(!showStatus);
+      }}>{label}</button>
+    {showStatus && !destination ? <span role="status">{unavailable}</span> : null}
   </span>;
 }
 
@@ -188,18 +250,22 @@ export function inlineReferences(text: string, hint = '', code = false): ReactNo
     const id = match[0], before = text.slice(start, match.index);
     if (code && id !== text) continue;
     if (/(?:https?:\/\/\S*|[\w./-]+[\/=?])$/i.test(before)) continue;
-    const kind = /\bstudies:\s*(?:[a-f\d-]{36},\s*)*$/i.test(text.slice(0, match.index)) ? 'study'
-      : (hint + before).match(/\b(work|task|mission|forecast|study|backtest|publication|wiki|revision)(?:\s+id)?[\s:#]*$/i)?.[1].toLowerCase()
+    const matchedKind = /\bstudies:\s*(?:[a-f\d-]{36},\s*)*$/i.test(text.slice(0, match.index)) ? 'study'
+      : (hint + before).match(/\b(works?|tasks?|missions?|reports?|forecasts?|studies?|backtests?|publications?|wikis?|entities?|thinks?|knows?|relationships?|edges?|codes?|revisions?)(?:\s+id)?[\s:#]*$/i)?.[1].toLowerCase()
       || (id.startsWith('t_') ? 'task' : '');
-    parts.push(before, <RecordLink key={id + match.index} id={id} kind={kind} literal={id} />);
+    const kindLabels: Record<string, string> = { works: 'work', tasks: 'task', missions: 'mission', reports: 'report',
+      studies: 'study', backtests: 'backtest', publications: 'publication', wikis: 'wiki', entities: 'entity',
+      thinks: 'think', knows: 'know', relationships: 'relationship', edges: 'edge', codes: 'code', revisions: 'revision' };
+    const kind = kindLabels[matchedKind] || matchedKind;
+    parts.push(before, <RecordLink key={id + match.index} id={id} kind={kind === 'edge' ? 'relationship' : kind} literal={id} />);
     start = match.index! + id.length;
   }
   return parts.length ? [...parts, text.slice(start)] : code ? <code>{text}</code> : text;
 }
 
-export function typedReference(destination: string) {
+export function typedReference(destination: string, displayLabel = '') {
   const match = typed.exec(destination);
-  return match ? <RecordLink kind={match[1].toLowerCase()} id={match[2]} literal={destination} /> : null;
+  return match ? <RecordLink kind={match[1].toLowerCase()} id={match[2]} literal={destination} displayLabel={displayLabel} /> : null;
 }
 
 export function ForecastReference({ projectId, entry }: { projectId: string; entry: Entry }) {
