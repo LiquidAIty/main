@@ -9,7 +9,7 @@ import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SOLARPUNK_PALETTE } from '../../../components/graph/graphVisualTokens';
-import AgentBuilderRail from './AgentBuilderRail';
+import AgentBuilderRail, { ProfessionalGlyph } from './AgentBuilderRail';
 import { WorldcyclerOrb, worldcyclerLight, worldcyclerSurfaceLight } from './BuilderRailWorldView';
 import { watDate, worldcyclerEclipses, worldcyclerFrameAt, worldcyclerReference, worldViewMoonPhase } from './WorldcyclerTiming';
 
@@ -76,6 +76,18 @@ describe('AgentBuilderRail Add Agent control', () => {
     act(() => { home.querySelector('img')!.dispatchEvent(new Event('error')); });
     expect(home.querySelector('img')).toBeNull();
     expect(home.querySelector('circle')?.getAttribute('r')).toBe('14');
+  });
+  it('uses the rail mark for the Presenter Card glyph and keeps the Property icon available', () => {
+    const host = render(<>
+      <AgentBuilderRail {...baseProps} visibleRailItems={baseVisibility} onShowHomeWorkspace={() => undefined} />
+      <ProfessionalGlyph icon="presenter" size={20} inheritColor />
+      <ProfessionalGlyph icon="home" size={20} />
+    </>);
+    const rail = host.querySelector('[aria-label="Project Home"] svg');
+    const presenter = host.querySelector('svg[data-professional-icon="presenter"][width="20"]');
+    expect(presenter?.querySelector('circle')?.getAttribute('r')).toBe('14');
+    expect(presenter?.querySelector('path')?.getAttribute('d')).toBe(rail?.querySelector('path')?.getAttribute('d'));
+    expect(host.querySelector('[data-professional-icon="home"] circle')).toBeNull();
   });
   it('keeps Agent Canvas but hides disconnected optional icons even in an open workspace', () => {
     const host = render(<AgentBuilderRail {...baseProps} workspaceView="knowledge"

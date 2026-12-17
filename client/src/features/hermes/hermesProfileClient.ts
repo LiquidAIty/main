@@ -376,12 +376,13 @@ export async function configureHermesProfile(input: {
     input.subagentModel && input.subagentType !== 'none' && (input.subagentModel.model !== before.subagentModel.model
       || input.subagentModel.provider !== before.subagentModel.provider)
       ? input.subagentModel.provider : undefined,
-  ].filter(provider => provider === 'openrouter' || provider === 'nous');
+  ].filter(provider => provider === 'openrouter' || provider === 'nous' || provider === 'openai-api');
   if (changedProviders.length) {
     const inventory = await hermesRequest(input.profile, 'model.options', { include_unconfigured: true });
     for (const provider of changedProviders) {
       if (!inventory.providers.some(row => row.slug === provider && row.authenticated === true)) {
-        const name = provider === 'nous' ? 'Nous Portal' : 'OpenRouter';
+        const name = provider === 'nous' ? 'Nous Portal'
+          : provider === 'openai-api' ? 'an OpenAI API key' : 'OpenRouter';
         throw new Error(`Connect ${name} in Hermes for profile ${input.profile}, then retry the model switch.`);
       }
     }

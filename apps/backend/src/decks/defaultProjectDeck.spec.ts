@@ -78,8 +78,8 @@ const EXPECTED_PROMPT_CONTRACTS = [
     asset: 'knowgraph.md',
     templateId: 'prompt_knowgraph',
     cardId: 'card_knowgraph',
-    bytes: 14750,
-    sha256: '4bd5599f26de7b1a411940e95463bfee6bd17661b671ae0d190d6e50635702c6',
+    bytes: 15402,
+    sha256: '838e73507d0e3c27288c53e0f9873e1e4281d3b2811a07172d8ee8acf606912c',
   },
 ] as const;
 
@@ -211,6 +211,11 @@ describe('backend-owned default Project deck', () => {
     expect(byId.get('card_main_chat')?.prompt).toContain(
       'Do not call ThinkGraph to perform, trigger, refresh, or confirm automatic completed-turn capture',
     );
+    expect(byId.get('builder')).toMatchObject({
+      professionalJob: 'Developer and Presenter',
+      professionalIcon: 'presenter',
+      professionalIconEnabled: true,
+    });
     expect(byId.get('builder')?.runtimeOptions).toMatchObject({
       subagentType: 'none',
       modelKey: 'deepseek/deepseek-v4.1-flash-1017',
@@ -323,10 +328,10 @@ describe('backend-owned default Project deck', () => {
       card_thinkgraph: ['thinkgraph', 'hermes-agent'],
       card_magentic: ['card_magentic', 'hermes-agent'],
       card_team: ['team', 'hermes-agent'],
-      card_knowgraph: ['knowgraph', 'grounded-citations'],
+      card_knowgraph: ['knowgraph', 'grounded-citations', 'youtube-content'],
     });
     expect(byId.get('card_knowgraph')?.runtimeOptions?.skills).toEqual([
-      'knowgraph', 'grounded-citations',
+      'knowgraph', 'grounded-citations', 'youtube-content',
     ]);
     expect(byId.get('card_knowgraph')?.prompt).toContain(
       'One Know is one first-class durable Graphiti Know',

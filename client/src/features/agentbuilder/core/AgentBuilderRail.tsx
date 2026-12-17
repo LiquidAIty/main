@@ -85,6 +85,7 @@ const professionalPaths = {
 };
 
 export function ProfessionalGlyph({ icon, size = 22, active = false, inheritColor = false }: { icon: ProfessionalIcon; size?: number; active?: boolean; inheritColor?: boolean }) {
+  if (icon === 'presenter') return <PresentationMark size={size} />;
   if (icon === 'hedger' || icon === 'designer') {
     const selectedColor = icon === 'hedger' ? '#58BDC7' : '#E8AD58';
     return <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none"
@@ -137,15 +138,22 @@ export function KnowledgeTriadIcon({ active, size=22, ink='#FFF' }: { active: bo
   );
 }
 
+function PresentationMark({ size, ring = 'currentColor', lines = ring, background = 'none' }: {
+  size: number; ring?: string; lines?: string; background?: string;
+}) {
+  return <svg aria-hidden="true" viewBox="0 0 32 32" width={size} height={size}
+    data-professional-icon="presenter" style={{ display: 'block' }} fill="none" strokeWidth={2} strokeLinecap="round">
+    <circle cx={16} cy={16} r={14} fill={background} stroke={ring} />
+    <path d="M9.5 13h13 M9.5 19h13" stroke={lines} />
+  </svg>;
+}
+
 function ProjectMark({ active, src }: { active: boolean; src?: string }) {
   const [failed, setFailed] = useState<string>();
   if (src && src !== failed) return <img src={src} width={28} height={28} alt=""
     style={{ width:28, height:28, objectFit:'contain' }} onError={() => setFailed(src)} />;
-  return <svg aria-hidden="true" viewBox="0 0 32 32" width={28} height={28}
-    style={{ display:'block', width:28, height:28 }} fill="none" strokeWidth={2} strokeLinecap="round">
-    <circle cx={16} cy={16} r={14} fill="#050607" stroke={active ? '#ffbe81' : '#e5e5e5'} />
-    <path d="M9.5 13h13 M9.5 19h13" stroke={active ? '#fff4e9' : '#e5e5e5'} />
-  </svg>;
+  return <PresentationMark size={28} background="#050607"
+    ring={active ? '#ffbe81' : '#e5e5e5'} lines={active ? '#fff4e9' : '#e5e5e5'} />;
 }
 
 function HexPlusIcon({ size = 32 }: { size?: number }) {

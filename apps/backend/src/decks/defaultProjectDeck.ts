@@ -205,6 +205,9 @@ export const DEFAULT_PROJECT_DECK: DeckDocument = {
       parentGraphId: null,
       title: 'Builder',
       subtitle: 'Prompts, agents, apps, and supporting code',
+      professionalJob: 'Developer and Presenter',
+      professionalIcon: 'presenter',
+      professionalIconEnabled: true,
       position: { x: 360, y: -80 },
     },
     {
@@ -280,7 +283,7 @@ export const DEFAULT_PROJECT_DECK: DeckDocument = {
         subagentType: 'none',
         subagentModel: { ...DEFAULT_SUBAGENT_MODEL },
         tools: [...KNOWGRAPH_TOOLS],
-        skills: ['knowgraph', 'grounded-citations'],
+        skills: ['knowgraph', 'grounded-citations', 'youtube-content'],
         toolsets: ['web', 'terminal', 'code_execution', 'skills', 'memory'],
         modelKey: KNOWGRAPH_MODEL_KEY,
         providerModelId: KNOWGRAPH_MODEL_KEY,

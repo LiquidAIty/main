@@ -2,6 +2,8 @@
 # Relationship: Verifies hosted source isolation and checkout-specific index selection with the structural provider disconnected.
 # Entity: MCP Host
 # Relationship: Tests authenticated Project injection and rejection of ambiguous CBM inventory before a Card read.
+# Entity: Creative Canvas
+# Relationship: Exercises Project checkout image admission with real workspace files and denied cross-Project paths.
 import asyncio
 import json
 import os
@@ -11,7 +13,7 @@ from unittest.mock import MagicMock
 import pytest
 from mcp.types import CallToolResult, TextContent, Tool
 
-from app import mcp_provider_operations as provider, team_operations
+from app import creative_canvas_operations, mcp_provider_operations as provider, team_operations
 from app.application_tool_error import ApplicationToolError
 from app.python_models import codegraph_changes, codegraph_repository as repository
 from app.python_models import codegraph_reference_reads as reader
@@ -87,6 +89,28 @@ def test_source_and_annotations_cannot_follow_cross_checkout_links(checkout):
     assert entries == [] and len(errors) == len(paths)
 
 
+def test_workstation_index_uses_only_the_bound_project_checkout(checkout, monkeypatch):
+    root, other, _, _ = checkout
+    monkeypatch.delenv("BUILDER_PROJECT_CODE_ROOT")
+    monkeypatch.setattr(repository, "_LOCAL_PROJECT_CODE_ROOT", root.parent.parent)
+    assert repository.scoped() and not repository.managed()
+    assert request()["fileSource"]["provenance"]["project"] == "project-a"
+    assert request(project="project-b")["fileSource"] is None
+    assert request(str(other / "src/engine.py"))["fileSource"] is None
+
+
+def test_canvas_image_reads_only_the_current_projects_workspace(checkout):
+    root, other, _, _ = checkout
+    png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jHuoAAAAASUVORK5CYII="
+    from base64 import b64decode
+    (root / "image.png").write_bytes(b64decode(png))
+    (other / "image.png").write_bytes(b64decode(png))
+    read = creative_canvas_operations._workspace_image
+    assert read("project-a", "deck_builder", "image.png") == {"mimeType": "image/png", "base64": png}
+    for project, path in (("project-b", "image.png"), ("project-a", str(other / "image.png")),
+                          ("project-a", "../workspace/image.png"), ("project-a", "file:///image.png")):
+        with pytest.raises(ApplicationToolError):
+            read(project, "deck_builder", path)
 def test_native_provider_uses_separate_storage_outside_the_checkout(checkout):
     root, other, _, _ = checkout
     env = repository.provider_environment(root)

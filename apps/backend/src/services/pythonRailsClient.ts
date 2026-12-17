@@ -190,6 +190,7 @@ export async function fetchCodeGraphRead(payload: {
   deckId: 'deck_builder';
   cardId: 'builder';
   mode: 'projection' | 'file' | 'source';
+  developerSourceAccess?: true;
   filePath?: string;
   filePaths?: string[];
 }): Promise<unknown> {

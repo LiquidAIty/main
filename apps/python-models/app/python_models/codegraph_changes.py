@@ -54,7 +54,7 @@ def _notify_views(assigned):
 
 async def watch_code_sources():
     """Use the rails lifespan and existing graph stream for all local editors."""
-    managed = repository.managed()
+    managed = repository.scoped()
     if not managed and not (reader._REPO_ROOT / ".git").exists():
         return
     previous = None

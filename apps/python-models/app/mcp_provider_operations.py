@@ -244,7 +244,7 @@ def namespace_provider_tools(provider: str, tools: list[Tool]) -> list[Tool]:
             "connectionKind": "external-mcp",
         }
         payload["_meta"] = meta
-        if provider == "cbm" and codegraph_repository.managed():
+        if provider == "cbm" and codegraph_repository.scoped():
             schema = payload["inputSchema"]
             if "project" not in schema.get("properties", {}):
                 continue  # This operation cannot be bound to an explicit repository.
@@ -347,12 +347,14 @@ def register_cbm_catalog(tools: list[Tool]) -> None:
         async def dispatch_cbm(
             *, _provider_tool_name: str = provider_tool_name, **arguments: Any,
         ) -> Any:
-            if codegraph_repository.managed():
+            project = arguments.pop("_authenticatedProjectId", "")
+            deck = arguments.pop("deckId", "")
+            if codegraph_repository.scoped():
                 if "project" in arguments:
                     raise ApplicationToolError("codegraph_project_override_denied")
-                arguments["project"] = await _checkout_index(
-                    arguments.pop("_authenticatedProjectId", ""), arguments.pop("deckId", ""),
-                )
+                arguments["project"] = await _checkout_index(project, deck)
+            elif not await asyncio.to_thread(codegraph_repository.developer_checkout_allowed, project, deck):
+                raise ApplicationToolError("codegraph_project_checkout_required")
             return await call_cbm_operation(_provider_tool_name, arguments)
 
         definitions.append(OperationDefinition(
@@ -378,8 +380,7 @@ def register_cbm_catalog(tools: list[Tool]) -> None:
             ),
             annotations=copy.deepcopy(annotations),
             dispatcher_owner="app.mcp_provider_operations.call_cbm_operation",
-            dispatcher_context_arguments=(frozenset({"_authenticatedProjectId", "deckId"})
-                                          if codegraph_repository.managed() else frozenset()),
+            dispatcher_context_arguments=frozenset({"_authenticatedProjectId", "deckId"}),
         ))
     replace_discovered_external_operations("cbm", definitions)
 

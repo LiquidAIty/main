@@ -10,7 +10,7 @@
  * Entity: Agent Input
  * Relationship: Maps Hermes approval and clarification requests plus their response callbacks into the Main conversation surface without creating another request owner.
  * Entity: Builder Card
- * Relationship: Mounts Builder's lower terminal and scopes its optional working directory to the connected Project.
+ * Relationship: Mounts Builder's lower terminal using the connected Project's saved Builder identity.
  * Entity: Saved Cards
  * Relationship: Composes exact deck hydration, persistence, Card attachment/authoring/editing, and explicit first-panel Card removal from the Project.
  * Entity: Card Topology
@@ -359,8 +359,6 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
   useLayoutEffect(() => bindHermesWorkspace(canvasProjectId, BUILDER_DECK_ID, hermesBound),
     [canvasProjectId, hermesBound]);
   const [stateLoaded, setStateLoaded] = useState(false);
-  const [builderDirectory, setBuilderDirectory] = useState('');
-  useEffect(() => { if (!hermesBound) setBuilderDirectory(''); }, [hermesBound]);
   const [deletingCardId, setDeletingCardId] = useState<string | null>(null);
   const [deleteCardError, setDeleteCardError] = useState<string | null>(null);
   const [savedCardChooserOpen, setSavedCardChooserOpen] = useState(false);
@@ -1267,9 +1265,6 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
                     style={graphDrawerButtonStyle({})} onClick={()=>void showHedgerWorkspace()}>Open Hedger Screener</button>}
                   <CardEditor
                     key="deck-card-editor"
-                    builderDirectory={selectedCard.id === builderCard?.id ? builderDirectory : undefined}
-                    onBuilderDirectoryChange={selectedCard.id === builderCard?.id && window.location.origin === 'http://127.0.0.1:4173'
-                      ? setBuilderDirectory : undefined}
                     cardId={selectedCard.id}
                     projectId={canvasProjectId}
                     deckId={BUILDER_DECK_ID}
@@ -1441,7 +1436,6 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
               deckId: BUILDER_DECK_ID,
               cardId: builderCard.id,
               profile: builderCard.runtime.profile,
-              cwd: builderDirectory,
             }}
           />
         </div>

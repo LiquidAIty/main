@@ -144,7 +144,6 @@ export default function HomeCanvas({ projectId, active=true, homeVisit=0, bookRe
 }) {
   const endpoint = `/api/projects/${encodeURIComponent(projectId)}/creative-canvas`;
   const cameraKey=`liquidaity.home-canvas.camera.${projectId}`;
-  const reportKey=cameraKey+'.report';
   const [viewport,setViewport]=useState<Camera>(()=>{try{const value=JSON.parse(localStorage.getItem(cameraKey)||'null');if(value&&[value.x,value.y,value.zoom].every(Number.isFinite)&&value.zoom>=MIN_ZOOM&&value.zoom<=MAX_ZOOM)return {...value,angle:Number.isFinite(value.angle)?value.angle:0}}catch{}return{x:0,y:0,zoom:1,angle:0}});
   // Author in screen-sized increments at any magnification. Store unrounded world coordinates.
   const unit=1/Math.max(1,viewport.zoom);
@@ -219,6 +218,9 @@ export default function HomeCanvas({ projectId, active=true, homeVisit=0, bookRe
     setViewport({...next,angle:cameraAngle.current});
   },[]);
   const slides=layout.frames.filter(frame=>frame.inPresentation!==false);
+  const covers=slides.filter(frame=>!frame.parentId);
+  const landingCover=covers.filter(cover=>layout.objects.some(object=>
+    object.type==='image'&&object.frameId===cover.id)).at(-1)??covers.at(-1);
   const selectedFrame=selection?.type==='frame'?layout.frames.find(f=>f.id===selection.id):undefined;
   const selectedObject=selection?.type==='object'?layout.objects.find(o=>o.id===selection.id):undefined;
   const selectedWire=selection?.type==='wire'?layout.wires.find(w=>w.id===selection.id):undefined;
@@ -329,25 +331,23 @@ export default function HomeCanvas({ projectId, active=true, homeVisit=0, bookRe
     else animation.current=requestAnimationFrame(tick);
   };
   const focusItem=(item:Frame|CanvasObject,instant=false,fitWhole=false)=>{
-    if(!host.current)return;
+    if(!host.current||!flow.current||!host.current.clientWidth||!host.current.clientHeight)return false;
     const object='frameId' in item;
     const pos=object?objectWorld(item,layout.frames):frameWorld(item,layout.frames);
     const cover=!object && !item.parentId && !editing;
     const {clientWidth:width,clientHeight:height}=host.current;
     const a=cover ? {width,height,x:width/2,y:height/2} : area();
     const angle=-pos.rotation,origin=turn(pos,angle);
-    if(!editing&&!instant){
-      const frame=object?framesById.get(item.frameId||''):item;
-      const report=frame&&coverFor(frame);
-      if(report&&covers.includes(report))try{localStorage.setItem(reportKey,report.id)}catch{}
-    }
-    const article=!fitWhole&&(object?item.type==='text':layout.objects.some(o=>o.frameId===item.id&&o.type==='text'));
+    const containsText=object?item.type==='text':layout.objects.some(o=>o.frameId===item.id&&o.type==='text');
+    const illustratedCover=cover&&layout.objects.some(o=>o.frameId===item.id&&o.type==='image');
+    const article=containsText&&(!fitWhole||!illustratedCover);
+    const readingZoom=article&&!fitWhole;
     if(!instant)host.current.querySelectorAll<HTMLElement>('.home-wiki').forEach(el=>{el.scrollTop=0});
     // A reading stop uses the visible paper width. Overview and diagrams fit both axes.
-    const zoom=Math.max(MIN_ZOOM,Math.min(MAX_ZOOM,a.width/item.width,article?840/item.width:a.height/item.height));
+    const zoom=Math.max(MIN_ZOOM,Math.min(MAX_ZOOM,a.width/item.width,readingZoom?840/item.width:a.height/item.height));
     const top=a.y-a.height/2-origin.y*zoom;
     const fullHeight=item.height*zoom;
-    const y=article||fullHeight>a.height?top:a.y-(origin.y+item.height/2)*zoom;
+    const y=readingZoom||fullHeight>a.height?top:a.y-(origin.y+item.height/2)*zoom;
     if(article){
       reading.current={id:item.id,top:y,bottom:y-Math.max(0,fullHeight-a.height)};
       setReadingId(item.id);
@@ -355,6 +355,7 @@ export default function HomeCanvas({ projectId, active=true, homeVisit=0, bookRe
     focusedItem.current={id:item.id,fitWhole};
     cameraTo({x:a.x-(origin.x+item.width/2)*zoom,y,zoom,angle},!returnView.current&&!instant,instant);
     if(!instant)select({type:object?'object':'frame',id:item.id});
+    return true;
   };
   const currentFocus=useRef(focusItem);
   currentFocus.current=focusItem;
@@ -382,10 +383,13 @@ export default function HomeCanvas({ projectId, active=true, homeVisit=0, bookRe
     const sheets=boxes.filter(box=>box.dataset.sheet==='true');
     for(const sheet of sheets)sheet.style.height=(Number(sheet.dataset.height)+shift)+'px';
     articleOverflow.current=shift;
-    // End the scroll at the last visible line, even when the author left room for future text.
+    // Use the actual last line. In a mixed slide also retain its authored visual extent.
     const view=flow.current?.getViewport();
-    if(view&&lastLine>0&&boxes.every(box=>box.dataset.sheet==='true'||blocks.includes(box))){
-      contentEnd.current=view.y+root.clientHeight-84-lastLine;
+    const stop=reading.current;
+    if(view&&stop&&lastLine>0){
+      const measuredEnd=view.y+root.clientHeight-84-lastLine;
+      const textOnly=boxes.every(box=>box.dataset.sheet==='true'||blocks.includes(box));
+      contentEnd.current=textOnly?measuredEnd:Math.min(measuredEnd,stop.bottom-shift);
     }
     return()=>{
       for(const block of blocks)block.style.removeProperty('translate');
@@ -395,8 +399,8 @@ export default function HomeCanvas({ projectId, active=true, homeVisit=0, bookRe
   const scrollReading=(dy:number)=>{
     const stop=reading.current,view=flow.current?.getViewport();
     if(!stop||!view)return;
-    const end=stop.bottom-articleOverflow.current;
-    const y=Math.min(stop.top,Math.max(end,contentEnd.current??end,view.y-dy));
+    const end=Math.min(stop.top,contentEnd.current??(stop.bottom-articleOverflow.current));
+    const y=Math.min(stop.top,Math.max(end,view.y-dy));
     if(y!==view.y)void flow.current?.setViewport({...view,y},{duration:0});
   };
   useEffect(()=>{
@@ -650,24 +654,24 @@ export default function HomeCanvas({ projectId, active=true, homeVisit=0, bookRe
     const zoom=Math.max(MIN_ZOOM,Math.min(2.5,a.width/(x2-x1),a.height/(y2-y1)));
     cameraTo({x:a.x-(x1+x2)*zoom/2,y:a.y-(y1+y2)*zoom/2,zoom,angle:0},!landing,landing);
   };
-  useEffect(()=>{
-    if(!active){landed.current=null;return}
-    if(!ready||revision===null||landed.current===homeVisit||!host.current?.clientWidth)return;
+  const landHome=()=>{
+    if(!active){landed.current=null;return false}
+    if(!ready||revision===null||landed.current===homeVisit||editing||presenting||placement
+      ||!host.current?.clientWidth||!host.current.clientHeight)return false;
+    if(landingCover){
+      if(!focusItem(landingCover,true,true))return false;
+      select({type:'frame',id:landingCover.id});
+    }else if(layout.frames.length||layout.objects.length){
+      cameraFitAll(true);
+    }else return false;
     landed.current=homeVisit;
-    if(!layout.frames.length&&!layout.objects.length)return;
-    if(editing||presenting||placement)return;
-    let saved:string|null=null;
-    try{saved=localStorage.getItem(reportKey)}catch{}
-    const illustrated=covers.filter(cover=>layout.objects.some(item=>item.type==='image'&&item.frameId===cover.id));
-    const first=illustrated.find(cover=>cover.id===saved)
-      ?? illustrated.at(-1)
-      ?? covers.find(cover=>cover.id===saved)
-      ?? covers.at(-1);
-    if(first) {
-      focusItem(first,true,true);
-      select({type:'frame',id:first.id});
-    } else cameraFitAll(true);
-  },[active,homeVisit,ready,revision,reportKey]);
+    return true;
+  };
+  const currentLanding=useRef(landHome);
+  currentLanding.current=landHome;
+  useLayoutEffect(()=>{
+    currentLanding.current();
+  },[active,homeVisit,ready,revision,editing,presenting,placement,landingCover?.id]);
   const cameraHome=()=>{
     const cover=presenting && returnView.current?.publication && framesById.get(returnView.current.publication);
     if(cover){focusItem(cover,false,true);return}
@@ -712,7 +716,6 @@ export default function HomeCanvas({ projectId, active=true, homeVisit=0, bookRe
     ...slides.filter(frame=>frame.id!==id&&coverFor(frame)?.id===id),
   ];
   const activeCover=articleFrame&&coverFor(articleFrame);
-  const covers=slides.filter(frame=>!frame.parentId);
   const selectedTour=presenting && returnView.current?.publication ? framesById.get(returnView.current.publication)
     : activeCover&&publicationSlides(activeCover.id).length ? activeCover : undefined;
   const reportSlides=selectedTour ? publicationSlides(selectedTour.id) : covers;
@@ -782,6 +785,7 @@ export default function HomeCanvas({ projectId, active=true, homeVisit=0, bookRe
       if(width<120||height<80)return;
       const before=priorArea.current;
       priorArea.current={width,height};
+      if(currentLanding.current())return;
       if(!before||gesture.current||(before.width===width&&before.height===height))return;
       const focus=focusedItem.current;
       const items=currentLayout.current;
@@ -806,7 +810,11 @@ export default function HomeCanvas({ projectId, active=true, homeVisit=0, bookRe
     const center=area(),zoom=Math.max(MIN_ZOOM,Math.min(MAX_ZOOM,viewport.zoom*factor));
     cameraTo({x:center.x-(center.x-viewport.x)*zoom/viewport.zoom,y:center.y-(center.y-viewport.y)*zoom/viewport.zoom,zoom,angle:viewport.angle});
   };
-  const fitSelection=()=>selectedFrame?focusItem(selectedFrame,false,true):selectedObject?focusItem(selectedObject,false,true):cameraFitAll();
+  const fitSelection=()=>{
+    const item=selectedFrame??selectedObject??(!editing?landingCover:undefined);
+    if(item)focusItem(item,false,true);
+    else cameraFitAll();
+  };
   const wireAnchor=(item:Frame|CanvasObject,other:Frame|CanvasObject)=>{
     const pos='frameId' in item?objectWorld(item,layout.frames):frameWorld(item,layout.frames);
     const dest='frameId' in other?objectWorld(other,layout.frames):frameWorld(other,layout.frames);
@@ -899,7 +907,8 @@ export default function HomeCanvas({ projectId, active=true, homeVisit=0, bookRe
       </div>})}
       {layout.objects.map(object=>{
         const world=objectWorld(object,layout.frames),p=project(world),chosen=editing&&selection?.type==='object'&&selection.id===object.id;
-        const readingObject=!editing&&!!readingId&&(object.id===readingId||object.frameId===readingId)&&object.width*viewport.zoom>120;
+        const readingObject=!editing&&!!readingId&&(object.id===readingId||object.frameId===readingId)
+          &&(object.type==='text'||object.width*viewport.zoom>120);
         const page=pages[object.pageKey],svg=object.type==='svg'&&page?.text?safeSvg(page.text):'';
         const container=layout.frames.find(f=>f.id===object.frameId);
         const sheet=readingObject&&object.type==='svg'&&container&&object.x===0&&object.y===0&&object.width===container.width&&object.height===container.height;

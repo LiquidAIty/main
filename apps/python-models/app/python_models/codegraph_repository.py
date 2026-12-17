@@ -1,5 +1,5 @@
 # Entity: CodeGraph
-# Relationship: Binds hosted source reads and native index storage to the installed Project's current owner and saved code folder.
+# Relationship: Binds Project source reads to the installed Project's current owner and saved code folder and scopes native index storage in hosted deployments.
 # Entity: Builder Card
 # Relationship: Restricts hosted source files to the assigned checkout without granting write or execution access.
 """Resolve the existing Project code directory independently of the application checkout."""
@@ -13,9 +13,32 @@ import stat
 from app.python_models import saved_cards
 from app.python_models.graph_read_contract import GraphReadError
 
+_LOCAL_PROJECT_CODE_ROOT = Path(__file__).resolve().parents[4] / ".project-code"
+
 
 def managed() -> bool:
     return "BUILDER_PROJECT_CODE_ROOT" in os.environ
+
+
+def scoped() -> bool:
+    return managed() or _LOCAL_PROJECT_CODE_ROOT.is_dir()
+
+
+def developer_checkout_allowed(project_id: str, deck_id: str) -> bool:
+    """The unscoped workstation index is available only to the signed local owner."""
+    from app.team_operations import installed_project_scope
+
+    scope = installed_project_scope()
+    owner = scope.get("ownerUserId")
+    if not saved_cards.runtime_matches_project(scope, project_id, deck_id, owner):
+        return False
+    with saved_cards.connect_postgres() as db, db.cursor() as cursor:
+        cursor.execute("""
+            SELECT 1 FROM ag_catalog.projects p
+            JOIN public."User" u ON u.id::text = p.owner_user_id
+            WHERE p.id=%s AND p.owner_user_id=%s AND u.email='local-user@localhost'
+        """, (project_id, owner))
+        return cursor.fetchone() is not None
 
 
 def installed_checkout(project_id: str | None = None, deck_id: str | None = None) -> tuple[str, Path]:
@@ -40,10 +63,10 @@ def installed_checkout(project_id: str | None = None, deck_id: str | None = None
         if not saved_cards.runtime_matches_project(scope, project, deck, owner):
             raise ValueError
         folder = saved_cards._validated_project_code_folder(folder)
-        base = Path(os.environ["BUILDER_PROJECT_CODE_ROOT"])
-        if not folder or not base.is_absolute():
+        base = Path(os.environ.get("BUILDER_PROJECT_CODE_ROOT", str(_LOCAL_PROJECT_CODE_ROOT)))
+        if not folder or not base.is_absolute() or base.resolve(strict=True) != base:
             raise ValueError
-        path = base.resolve(strict=True) / project / folder
+        path = base / project / folder
         if path.resolve(strict=True) != path or not path.is_dir():
             raise ValueError
         return project, path
@@ -69,9 +92,17 @@ def open_source(root: Path, relative: str):
     if not relative or Path(relative).anchor or ".." in Path(relative).parts:
         raise ValueError
     if os.open not in os.supports_dir_fd:
-        if path.resolve(strict=True) != path or not path.is_file() or path.stat().st_nlink != 1:
+        if path.resolve(strict=True) != path or not path.is_file():
             raise ValueError
-        return path.open("rb")
+        stream = path.open("rb")
+        try:
+            info = os.fstat(stream.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or not _matches_open_path(stream, path):
+                raise ValueError
+            return stream
+        except BaseException:
+            stream.close()
+            raise
     flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
     directory = os.open(root.anchor, flags)
     try:
@@ -90,3 +121,19 @@ def open_source(root: Path, relative: str):
     except BaseException:
         os.close(fd)
         raise
+
+
+def _matches_open_path(stream, path: Path) -> bool:
+    """On Windows, verify the opened handle before reading through a path an editor can replace."""
+    if os.name != "nt":
+        return False
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+
+    final_path = ctypes.WinDLL("kernel32", use_last_error=True).GetFinalPathNameByHandleW
+    final_path.argtypes = (wintypes.HANDLE, wintypes.LPWSTR, wintypes.DWORD, wintypes.DWORD)
+    final_path.restype = wintypes.DWORD
+    buffer = ctypes.create_unicode_buffer(32768)
+    length = final_path(msvcrt.get_osfhandle(stream.fileno()), buffer, len(buffer), 0)
+    return 0 < length < len(buffer) and Path(buffer.value.removeprefix("\\\\?\\")).resolve() == path

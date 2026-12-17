@@ -110,6 +110,9 @@ export type DeckCard = {
   parentGraphId?: string | null;
   title: string;
   subtitle?: string;
+  professionalJob?: string;
+  professionalIcon?: string;
+  professionalIconEnabled?: boolean;
   position: { x: number; y: number };
 };
 

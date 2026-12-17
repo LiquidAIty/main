@@ -9,6 +9,7 @@ from app.python_models import codegraph_changes as changes, project_entity_map a
 
 def test_source_events_coalesce_and_refresh_only_loaded_views(tmp_path, monkeypatch):
     root = tmp_path.resolve()
+    monkeypatch.setattr(changes.repository, "_LOCAL_PROJECT_CODE_ROOT", root / "unassigned")
     (root / ".git").mkdir()
     source = root / "client"
     source.mkdir()

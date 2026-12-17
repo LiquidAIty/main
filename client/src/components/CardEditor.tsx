@@ -1,5 +1,5 @@
 // Entity: Saved Cards
-// Relationship: Edits saved Card settings with separate provider and model selections for the primary profile and its delegated subagents.
+// Relationship: Edits saved Card settings with one provider selection and distinct models for the primary profile and its delegated subagents.
 // Entity: Agent Builder
 // Relationship: Owns the human-facing Prompt, Runtime, Skills and Tools surfaces, including the embedded Script editor, inside the construction workspace.
 // Entity: IDD
@@ -7,7 +7,7 @@
 // Entity: Card Profiles
 // Relationship: Publishes Card profile settings and skills and presents Builder's native Hermes media model selectors.
 // Entity: Builder Card
-// Relationship: Shows the working directory chooser only on the connected workstation Builder.
+// Relationship: Shows the Builder workspace availability alongside the native media controls.
 // Entity: Tool Catalog
 // Relationship: Displays selected application capabilities from IDD, preserves unavailable saved selections, and edits the Card's explicit grants through checkboxes.
 // Entity: Card Scripts
@@ -23,7 +23,6 @@ import type {
 } from '../types/agentgraph';
 import { CardScriptEditor } from '../features/agentbuilder/CardScriptEditor';
 import { HermesMediaModel } from './HermesMediaModel';
-import { BuilderDirectory } from './BuilderDirectory';
 import { PROFESSIONAL_ICONS, PROFESSIONAL_JOBS } from '../features/agentbuilder/rail/railVisibility';
 import personalityTemplates from '../../../apps/python-models/app/personality_templates.json';
 import { applicationFetch } from '../lib/applicationApi';
@@ -55,51 +54,60 @@ type ModelSelection = {
   key: string;
   providerModelId?: string | null;
 };
+type ModelSelectionDraft = {
+  scope: string;
+  provider: ModelChoice['provider'];
+  accessMode: ModelChoice['accessMode'];
+  cardModel?: ModelChoice;
+  subagentModel?: ModelChoice;
+};
 const modelChoiceValue = (provider: string, accessMode: string, key: string) => JSON.stringify([provider, accessMode, key]);
 
+function matchesProvider(model: ModelSelection, provider: ModelProvider | undefined): boolean {
+  return Boolean(provider && provider.provider === model.provider && provider.accessMode === model.accessMode);
+}
+
 function ProviderModelPicker({
-  providers, saved, ready, subagent = false, providerStatus, onSelect,
+  providers, activeProvider, saved, ready, subagent = false, providerStatus, onBrowse, onSelect,
 }: {
-  providers: ModelProvider[];
+  providers?: ModelProvider[];
+  activeProvider: ModelProvider | undefined;
   saved: ModelSelection;
   ready: boolean;
   subagent?: boolean;
   providerStatus: (provider: ModelProvider) => string | null;
+  onBrowse?: (provider: ModelProvider) => void;
   onSelect: (choice: ModelChoice) => void;
 }) {
-  // Browsing a different provider must never autosave its first model.
-  const [browsing, setBrowsing] = useState<ModelProvider['accessMode'] | ''>('');
   const [search, setSearch] = useState('');
-  const providerLabel = subagent ? 'Subagent provider' : 'Provider';
   const modelLabel = subagent ? 'Subagent model' : 'Model';
   const searchLabel = subagent ? 'Search subagent models' : 'Search models';
-  const savedProvider = providers.find(option => option.provider === saved.provider
-    && (option.accessMode === saved.accessMode || (!saved.accessMode && saved.provider !== 'openai')));
-  const active = providers.find(option => option.accessMode === browsing) ?? savedProvider;
+  const active = activeProvider;
+  useEffect(() => setSearch(''), [active?.accessMode]);
   const searchText = search.trim().toLowerCase();
   const visible = active?.models.filter(model =>
     `${model.label} ${model.key} ${model.providerModelId}`.toLowerCase().includes(searchText),
   ) ?? [];
-  const showingSavedProvider = active === savedProvider;
+  const showingSavedProvider = !active || matchesProvider(saved, active);
   const modelValue = active && showingSavedProvider && saved.key
     ? modelChoiceValue(active.provider, active.accessMode, saved.key) : '';
   const showingSavedModel = visible.some(model => model.key === saved.key) && Boolean(modelValue);
   const status = active && providerStatus(active);
   return (
     <div style={{ display: 'grid', gap: 8, minWidth: 0 }}>
-      <label style={{ display: 'grid', gap: 6, color: '#E0DED5', fontSize: 12 }}>
-        {providerLabel}
-        <select aria-label={providerLabel} disabled={!ready} value={active?.accessMode ?? ''}
+      {onBrowse && providers && <label style={{ display: 'grid', gap: 6, color: '#E0DED5', fontSize: 12 }}>
+        Provider
+        <select aria-label="Provider" disabled={!ready} value={active?.accessMode ?? ''}
           onChange={event => {
             const next = providers.find(option => option.accessMode === event.target.value);
             if (!next) return;
-            setBrowsing(next.accessMode);
+            onBrowse(next);
             setSearch('');
           }}>
           {!active && <option value="" disabled>{saved.key ? 'Saved provider unavailable' : 'Select provider'}</option>}
           {providers.map(option => <option key={option.accessMode} value={option.accessMode}>{option.label}</option>)}
         </select>
-      </label>
+      </label>}
       <input aria-label={searchLabel} placeholder={searchLabel} value={search}
         disabled={!ready || !active}
         onChange={event => setSearch(event.target.value)}
@@ -274,8 +282,6 @@ function buildInputDictionarySelectedRows(
 }
 
 interface CardEditorProps {
-  builderDirectory?: string;
-  onBuilderDirectoryChange?: (path: string) => void;
   cardId?: string;
   projectId?: string;
   deckId?: string;
@@ -509,8 +515,6 @@ async function loadCardScriptRuntime(
 }
 
 export function CardEditor({
-  builderDirectory = '',
-  onBuilderDirectoryChange,
   cardId = '',
   projectId = '',
   deckId = '',
@@ -567,10 +571,11 @@ export function CardEditor({
   >('');
   const [modelsByProvider, setModelsByProvider] = useState<Record<string, ModelOption[]>>({});
   const optionsScope = JSON.stringify([projectId, deckId, cardId]);
+  const [modelSelectionDraft, setModelSelectionDraft] = useState<ModelSelectionDraft | null>(null);
   const [codexAccountScope, setCodexAccountScope] = useState<string | null>(null);
   const allowCodexAccount = codexAccountScope === optionsScope;
   const accountProfile = localConfig?.runtime.profile;
-  const inventoryScope = JSON.stringify([optionsScope, accountProfile]);
+  const inventoryScope = JSON.stringify([optionsScope, accountProfile, allowCodexAccount]);
   const [accountInventory, setAccountInventory] = useState<{
     scope: string;
     models: ModelChoice[];
@@ -578,7 +583,7 @@ export function CardEditor({
     capabilities: Record<string, Record<string, { reasoning_efforts?: string[] | null }>>;
     status: 'ready' | 'failed';
   } | null>(null);
-  const currentInventory = allowCodexAccount && accountInventory?.scope === inventoryScope ? accountInventory : null;
+  const currentInventory = accountInventory?.scope === inventoryScope ? accountInventory : null;
   const [catalogStatus, setCatalogStatus] = useState<Record<string, string>>({});
   const [cardEditorFields, setCardEditorFields] = useState<InputDictionaryEditorField[]>([]);
   const [runtimeOptionsStatus, setRuntimeOptionsStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
@@ -642,6 +647,7 @@ export function CardEditor({
     setRuntimeOptionsStatus('loading');
     setCardEditorFields([]);
     setModelsByProvider({});
+    setModelSelectionDraft(null);
     setCodexAccountScope(null);
     void applicationFetch('/api/cards/options')
       .then(async (response) => {
@@ -671,19 +677,19 @@ export function CardEditor({
   }, [optionsScope]);
 
   useEffect(() => {
-    if (activeTab !== 'Runtime' || !allowCodexAccount || !accountProfile) return;
+    if (activeTab !== 'Runtime' || runtimeOptionsStatus !== 'ready' || !accountProfile) return;
     let active = true;
     void hermesRequest(accountProfile, 'model.options', { include_unconfigured: true })
       .then((result) => {
         if (!active) return;
         if (!Array.isArray(result.providers)) throw new Error('model_options_invalid');
-        const rows = result.providers;
+        const rows = result.providers.filter(row => row.slug !== 'openai-codex' || allowCodexAccount);
         const models = rows.flatMap((row): ModelChoice[] => {
           if (row.authenticated !== true || (row.slug !== 'openai-codex' && row.slug !== 'openai-api')) return [];
           const mode = row.slug === 'openai-codex' ? 'chatgpt-account' : 'openai-api';
           return (row.models || []).map((id) => ({
             provider: 'openai', accessMode: mode, key: id,
-            label: `${id} · ${mode === 'chatgpt-account' ? 'account' : 'API'}`, providerModelId: id,
+            label: id, providerModelId: id,
           }));
         });
         setAccountInventory({
@@ -700,7 +706,7 @@ export function CardEditor({
         });
       });
     return () => { active = false; };
-  }, [activeTab, allowCodexAccount, accountProfile, inventoryScope]);
+  }, [activeTab, allowCodexAccount, accountProfile, inventoryScope, runtimeOptionsStatus]);
 
   useEffect(() => {
     if (!isLocalConfigMode || !localConfig) return;
@@ -1020,7 +1026,14 @@ export function CardEditor({
     );
     if (switchingModel && !allowCodexAccount && (payload.access_mode === 'chatgpt-account'
       || payload.runtime_options?.subagentModel?.accessMode === 'chatgpt-account')) {
-      throw new Error('GPT Account requires the authorized developer session.');
+      throw new Error('This GPT connection is reserved for the authorized developer.');
+    }
+    const childModel = payload.runtime_options?.subagentModel;
+    const changesDelegation = payload.runtime_options?.subagentType !== localConfig.runtime_options?.subagentType;
+    if ((switchingModel || changesDelegation) && childModel && (
+      childModel.provider !== payload.provider || childModel.accessMode !== payload.access_mode
+    )) {
+      throw new Error('Select a subagent model from the Card provider.');
     }
     if (!switchingModel) await onSaveLocalConfig(payload);
     if (payload.runtime.kind === 'hermes') {
@@ -1258,27 +1271,67 @@ export function CardEditor({
     return () => window.clearTimeout(timer);
   }, [draftRevision, saveOnCardLeave]);
 
-  const accountModels = currentInventory?.models || [];
-  const codexModels = accountModels.filter(model => model.accessMode === 'chatgpt-account');
-  const apiModels = accountModels.filter(model => model.accessMode === 'openai-api');
+  const gptAccessMode = allowCodexAccount
+    && (currentInventory?.status !== 'ready' || currentInventory.connectedProviders['openai-codex'] === true)
+    ? 'chatgpt-account' : 'openai-api';
   const modelProviders: ModelProvider[] = [
     { label: 'OpenRouter', provider: 'openrouter', accessMode: 'openrouter-api', models: modelsByProvider.openrouter ?? [] },
     { label: 'Nous Research', provider: 'nous', accessMode: 'nous-portal', models: modelsByProvider.nous ?? [] },
+    { label: 'GPT', provider: 'openai', accessMode: gptAccessMode,
+      models: (currentInventory?.models ?? []).filter(model => model.accessMode === gptAccessMode) },
   ];
-  if (allowCodexAccount) {
-    modelProviders.push({ label: 'GPT Account', provider: 'openai', accessMode: 'chatgpt-account', models: codexModels });
-  }
-  if (apiModels.length || accessMode === 'openai-api' || subagentModel.accessMode === 'openai-api') {
-    modelProviders.push({ label: 'OpenAI API', provider: 'openai', accessMode: 'openai-api', models: apiModels });
-  }
+  const cardModelSelection = { provider, accessMode, key: modelKey, providerModelId };
+  const subagentModelSelection = { ...subagentModel, key: subagentModel.modelKey };
+  const editingSubagent = runtimeKind === 'hermes' && runtimeMode !== 'magentic_one'
+    && (subagentType !== 'none' || Boolean(localConfig?.runtime_options?.subagentModel) || subagentTouched);
+  const browsingDraft = modelSelectionDraft?.scope === optionsScope ? modelSelectionDraft : null;
+  const activeProvider = modelProviders.find(option => option.provider === browsingDraft?.provider)
+    ?? modelProviders.find(option => option.provider === cardModelSelection.provider);
+  const scopedDraft = browsingDraft?.accessMode === activeProvider?.accessMode ? browsingDraft : null;
+  const describeDraft = (model: ModelChoice | undefined, saved: ModelSelection): ModelSelection => model ?? saved;
+  const chooseScopedModel = (which: 'cardModel' | 'subagentModel', choice: ModelChoice) => {
+    const next: ModelSelectionDraft = {
+      ...scopedDraft,
+      scope: optionsScope,
+      provider: choice.provider,
+      accessMode: choice.accessMode,
+      [which]: choice,
+    };
+    const cardNeedsChoice = !modelKey || !matchesProvider(cardModelSelection, activeProvider);
+    const subagentNeedsChoice = editingSubagent && !matchesProvider(subagentModelSelection, activeProvider);
+    if ((cardNeedsChoice && !next.cardModel) || (subagentNeedsChoice && !next.subagentModel)) {
+      setModelSelectionDraft(next);
+      return;
+    }
+    if (next.cardModel) {
+      setProvider(next.cardModel.provider);
+      setAccessMode(next.cardModel.accessMode);
+      setModel({ key: next.cardModel.key, providerModelId: next.cardModel.providerModelId });
+    }
+    if (next.subagentModel) {
+      setSubagentTouched(true);
+      setSubagentModel({
+        ...subagentModel,
+        provider: next.subagentModel.provider,
+        accessMode: next.subagentModel.accessMode,
+        modelKey: next.subagentModel.key,
+        providerModelId: next.subagentModel.providerModelId,
+      });
+    }
+    setModelSelectionDraft(null);
+    markDraftDirty();
+  };
   const modelProviderStatus = (option: ModelProvider) => {
     const slug = hermesProfileProvider(option.provider, option.accessMode);
+    if (option.provider === 'openai' && !option.models.length) {
+      if (!accountProfile || currentInventory?.status === 'failed') return 'GPT models unavailable.';
+      if (!currentInventory) return 'Loading GPT models…';
+      return currentInventory.connectedProviders[slug] === true
+        ? 'Hermes returned no GPT models for this connection.'
+        : 'Connect an OpenAI API key in Hermes to use GPT.';
+    }
     if (currentInventory?.connectedProviders[slug] === false) {
       return `Connect ${option.label} in Hermes before using its models.`;
-    }
-    if (option.accessMode === 'chatgpt-account' && !option.models.length) {
-      if (!accountProfile || currentInventory?.status === 'failed') return 'GPT Account models unavailable.';
-      return currentInventory ? 'Hermes returned no GPT Account models.' : 'Loading GPT Account models…';
     }
     if (!option.models.length) return `${option.label} models unavailable.`;
     if (catalogStatus[slug] && catalogStatus[slug] !== 'live') {
@@ -1821,20 +1874,23 @@ export function CardEditor({
           <ProviderModelPicker
             key={optionsScope}
             providers={modelProviders}
-            saved={{ provider, accessMode, key: modelKey, providerModelId }}
+            activeProvider={activeProvider}
+            saved={describeDraft(scopedDraft?.cardModel, cardModelSelection)}
             ready={runtimeDictionaryReady}
             providerStatus={modelProviderStatus}
-            onSelect={selected => {
-              setProvider(selected.provider);
-              setAccessMode(selected.accessMode);
-              setModel({ key: selected.key, providerModelId: selected.providerModelId });
-              markDraftDirty();
-            }}
+            onBrowse={option => setModelSelectionDraft({
+              scope: optionsScope, provider: option.provider, accessMode: option.accessMode,
+            })}
+            onSelect={selected => chooseScopedModel('cardModel', selected)}
           />
+          {scopedDraft && editingSubagent && !matchesProvider(subagentModelSelection, activeProvider) && (
+            <div role="status" style={{ color: '#80969F', fontSize: 11 }}>
+              Choose the Card and subagent models to save this provider change.
+            </div>
+          )}
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 12 }}>
                 {localConfig?.runtime.profile === 'builder' ? <>
-                  {cardId === 'builder' && onBuilderDirectoryChange &&
-                    <BuilderDirectory value={builderDirectory} onChange={onBuilderDirectoryChange} />}
+                  <div style={{ fontSize: 12 }}>Project folder access requires an isolated Builder workspace.</div>
                   <HermesMediaModel toolset="image_gen" profile="builder" enabled={parseListText(toolsetsText).includes('image_gen')} />
                   <HermesMediaModel toolset="video_gen" profile="builder" enabled={parseListText(toolsetsText).includes('video_gen')} />
                 </> : null}
@@ -1882,7 +1938,7 @@ export function CardEditor({
               </label>
               <select
                 aria-label="Reasoning effort"
-                disabled={!runtimeDictionaryReady}
+                disabled={!runtimeDictionaryReady || !matchesProvider(cardModelSelection, activeProvider)}
                 value={reasoningEffort}
                 onChange={(event) => {
                   setReasoningEffort(
@@ -2089,28 +2145,16 @@ export function CardEditor({
               </span>
             </section>
             <section aria-label="Runtime configuration">{renderSectionBody('Runtime')}</section>
-            {runtimeKind === 'hermes'
-            && runtimeMode !== 'magentic_one'
-            && (subagentType !== 'none' || localConfig?.runtime_options?.subagentModel) ? (
+            {editingSubagent ? (
               <section aria-label="Subagent configuration">
                 <ProviderModelPicker
                   key={optionsScope}
                   subagent
-                  providers={modelProviders}
-                  saved={{ ...subagentModel, key: subagentModel.modelKey }}
+                  activeProvider={activeProvider}
+                  saved={describeDraft(scopedDraft?.subagentModel, subagentModelSelection)}
                   ready={runtimeDictionaryReady}
                   providerStatus={modelProviderStatus}
-                  onSelect={selected => {
-                    setSubagentTouched(true);
-                    setSubagentModel({
-                      ...subagentModel,
-                      provider: selected.provider,
-                      accessMode: selected.accessMode,
-                      modelKey: selected.key,
-                      providerModelId: selected.providerModelId,
-                    });
-                    markDraftDirty();
-                  }}
+                  onSelect={selected => chooseScopedModel('subagentModel', selected)}
                 />
               </section>
             ) : null}

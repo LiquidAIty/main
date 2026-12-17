@@ -51,7 +51,7 @@ export function cardRailWorkspace(card: AgentCardInstance) {
 
 export const PROFESSIONAL_ICONS = {
   analyst: 'Research', trading: 'Execution', quant: 'Sigma', draft: 'Drafting',
-  shield: 'Risk', book: 'Learning', building: 'Building', code: 'Code', home: 'Property',
+  shield: 'Risk', book: 'Learning', building: 'Building', code: 'Code', home: 'Property', presenter: 'Presenter',
   person: 'Agent', worldview: 'Earth/Moon Worldcycler',
   hedger: 'Counterbalance', designer: 'Sun',
 } as const;

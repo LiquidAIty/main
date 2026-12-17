@@ -268,7 +268,7 @@ describe('Hermes profile skill binding', () => {
     expect(roster).toEqual(['builder', 'thinkgraph', 'knowgraph']);
   });
 
-  it.each(['openrouter', 'nous'])('stops before writing a disconnected %s selection', async provider => {
+  it.each(['openrouter', 'nous', 'openai-api'])('stops before writing a disconnected %s selection', async provider => {
     host.request.mockResolvedValueOnce(structuredClone(described))
       .mockResolvedValueOnce({ providers: [{ slug: provider, authenticated: false }] });
     await expect(configureHermesProfile({ profile: 'switch-test', provider, model: 'org/shared' }))

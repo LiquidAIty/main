@@ -70,6 +70,39 @@ it('sends every enabled Entity into a chronological 3D funnel without requiring 
   expect(renderer.setData.mock.lastCall?.[0].nodes).toHaveLength(140);
 });
 
+it('keeps the Code layer and its markers in 2D while retaining shared Entities in 3D', async () => {
+  const { renderer } = mountGraph();
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => window.setTimeout(() => callback(performance.now()), 0));
+  vi.stubGlobal('cancelAnimationFrame', (id: number) => window.clearTimeout(id));
+  const projection = { ...codeGraph.projection, nodes: [
+    { id: 'shared-code', label: 'A', properties: { recordKind: 'feature', featureName: 'A' } },
+    { id: 'code-only', label: 'Code only', properties: { recordKind: 'feature', featureName: 'Code only' } },
+  ] };
+  render(<JoinedKnowledgeGraphSurface projections={{ thinkgraph, knowgraph }} codeGraph={{
+    ...codeGraph, projection, visible: true, status: 'ready',
+    selectedCategoryIds: ['shared-code', 'code-only'],
+  }} />);
+  const nodes = () => renderer.setData.mock.lastCall?.[0].nodes as Array<{
+    id: string; material_code_present?: boolean; authority?: string;
+  }>;
+  await waitFor(() => expect(nodes()).toEqual(expect.arrayContaining([
+    expect.objectContaining({ id: 'thinkgraph:a', material_code_present: true }),
+    expect.objectContaining({ id: 'codegraph:code-only' }),
+  ])));
+  expect(nodes().some(node => node.id === 'codegraph:shared-code')).toBe(false);
+
+  fireEvent.click(screen.getByRole('button', { name: '3D' }));
+  await waitFor(() => {
+    const scene = depthViewSpy.mock.lastCall?.[0].scene;
+    expect(scene?.nodes.some((node: { id: string }) => node.id === 'thinkgraph:a')).toBe(true);
+    expect(scene?.nodes.some((node: { id: string; material_code_present?: boolean }) =>
+      node.id.startsWith('codegraph:') || node.material_code_present)).toBe(false);
+  });
+
+  fireEvent.click(screen.getByRole('button', { name: '2D' }));
+  await waitFor(() => expect(nodes().some(node => node.id === 'codegraph:code-only')).toBe(true));
+});
+
 it('highlights on hover without opening or replacing the Inspector and opens on one click', async () => {
   mountGraph();
   render(<JoinedKnowledgeGraphSurface projections={{ thinkgraph, knowgraph }} />);

@@ -530,7 +530,15 @@ export function CodeGraphNodeDetails({
         <small style={{ display: 'block' }}>{String(file.properties?.filePath)}</small>
         {(Array.isArray(file.properties?.contributions) ? file.properties.contributions : [])
           .filter((contribution: any) => contribution.feature === properties.featureName)
-          .map((contribution: any, index: number) => <p key={index}>{String(contribution.relationship)}</p>)}
+          .map((contribution: any, index: number) => <div key={index}>
+            <p>{String(contribution.relationship)}</p>
+            {typeof contribution.qualifiedSymbol === 'string' && <small style={{ overflowWrap: 'anywhere' }}>
+              {contribution.qualifiedSymbol}
+            </small>}
+            {stringValues(contribution.strategyIds).length > 0 && <small style={{ display: 'block' }}>
+              {stringValues(contribution.strategyIds).join(', ')}
+            </small>}
+          </div>)}
         <button type="button" className="codegraph-file-link" aria-label={`View source ${file.label}`}
           onClick={() => onOpenFile?.(String(file.properties?.filePath))}>View source</button>
       </li>)}</ul>

@@ -50,7 +50,7 @@ _FEATURE_RELATIONSHIP = re.compile(
 
 def _provider_scope() -> dict[str, str]:
     # The hosted MCP adapter resolves the actual CBM name on its trusted connection.
-    return {} if repository.managed() else {"project": _CODEGRAPH_PROJECT}
+    return {} if repository.scoped() else {"project": _CODEGRAPH_PROJECT}
 
 
 def read_codegraph_exact(
@@ -71,7 +71,7 @@ def read_codegraph_exact(
         raise GraphReadError("graph_read_result_limit_invalid")
     if not project_id or not deck_id or not card_id:
         raise GraphReadError("codegraph_context_missing")
-    root = repository.installed_checkout(project_id, deck_id)[1] if repository.managed() else _REPO_ROOT
+    root = repository.installed_checkout(project_id, deck_id)[1] if repository.scoped() else _REPO_ROOT
     calls: list[tuple[str, dict[str, Any]]] = [
         ("cbm.get_code_snippet", {
             **_provider_scope(),
@@ -110,7 +110,7 @@ def read_codegraph_exact(
     file_path = _repository_path(str(snippet.get("file_path") or ""), root)
     if not file_path:
         raise GraphReadError("codegraph_result_scope_invalid")
-    project = project_id if repository.managed() else _CODEGRAPH_PROJECT
+    project = project_id if repository.scoped() else _CODEGRAPH_PROJECT
     relationships = results[1] if len(results) > 1 else {}
     evidence = {
         key: _codegraph_trace_records(relationships.get(key))
@@ -135,7 +135,7 @@ def read_codegraph_exact(
         "relationshipEvidence": evidence,
         "provenance": {
             "project": project,
-            **({} if repository.managed() else {"repositoryRoot": root.as_posix()}),
+            **({} if repository.scoped() else {"repositoryRoot": root.as_posix()}),
             "qualifiedSymbol": qualified_name,
         },
         "asOf": utc_now_text(),
@@ -191,7 +191,7 @@ def read_codegraph_view(payload: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("codegraph_read_mode_invalid")
 
     context = {"projectId": project_id, "deckId": deck_id, "cardId": card_id}
-    if repository.managed():
+    if repository.scoped():
         try:
             _, context["checkout"] = repository.installed_checkout(project_id, deck_id)
         except GraphReadError as error:
@@ -262,7 +262,7 @@ def _scope(context: dict[str, Any]) -> dict[str, Any]:
             "projectId", "deckId", "cardId", "cardRevisionId", "cardRevision",
             "deckRevision",
         )
-    } | {"cbmProject": context.get("cbmProject", "") if repository.managed() else _CODEGRAPH_PROJECT}
+    } | {"cbmProject": context.get("cbmProject", "") if repository.scoped() else _CODEGRAPH_PROJECT}
 
 
 def _missing_grants(
@@ -317,7 +317,7 @@ def _provider_failure(
 def _eligible_source_path(value: str) -> bool:
     path = value.replace("\\", "/").strip("/")
     parts = path.split("/")
-    if repository.managed():
+    if repository.scoped():
         if any(not part or part.startswith(".") or part.lower() in _EXCLUDED_SOURCE_PARTS for part in parts):
             return False
         return ":" not in path and Path(path).suffix.lower() in {".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"}
@@ -335,7 +335,7 @@ def _eligible_source_path(value: str) -> bool:
 def _source_root(root: Path | None) -> Path:
     if root is not None:
         return root
-    if repository.managed():
+    if repository.scoped():
         raise GraphReadError("codegraph_checkout_unavailable")
     return _REPO_ROOT.resolve()
 
@@ -343,7 +343,7 @@ def _source_root(root: Path | None) -> Path:
 def _open_source(root: Path, file_path: str):
     if ".." in file_path.replace("\\", "/").split("/") or not _eligible_source_path(file_path):
         raise ValueError("codegraph_source_path_outside_scope")
-    if repository.managed():
+    if repository.scoped():
         return repository.open_source(root, file_path)
     path = (root / file_path).resolve(strict=True)
     if not _eligible_source_path(path.relative_to(root).as_posix()):
@@ -383,6 +383,68 @@ def _feature_id(name: str) -> str:
     return "feature:" + quote(name, safe="")
 
 
+def _strategy_contributions(context: dict[str, Any], paths: list[str]) -> list[dict[str, Any]]:
+    """Project the installed registry's named strategy groups onto exact indexed symbols."""
+    if "cbm.query_graph" not in context["tools"]:
+        return []
+    prefix = "apps/python-models/app/python_models/"
+    references = {
+        (prefix + "quant_pine.py", "workbench_daily"): (
+            "Swing Trading Bots", "Dispatches supported daily Swing configurations through PineWASM.",
+        ),
+        (prefix + "indicator_bot_rules.py", "registered_daily_config"): (
+            "RSI mean reversion", "Resolves the registered RSI mean-reversion entry and exit rules.",
+        ),
+        (prefix + "native_intraday_rules.py", "_scalp_orders"): (
+            "Opening Range Breakout", "Produces the registered ORB VWAP retest assignments.",
+        ),
+        (prefix + "count_condor.py", "strategy_library"): (
+            "Options Strategies", "Builds research candidates from compatible listed options.",
+        ),
+    }
+    targets = {key: value for key, value in references.items() if key[0] in paths}
+    if not targets:
+        return []
+    from app.python_models.indicator_bot_rules import TEMPLATES
+    from app.python_models.trading_backtest import strategy_registry
+
+    registry = strategy_registry()
+    strategy_ids = {
+        "Swing Trading Bots": sorted(key for key in (*TEMPLATES, "channel_20_10", "supertrend_long")
+                                     if registry.get(key, {}).get("cardBacktest")),
+        "RSI mean reversion": ["rsi_mean_reversion"] if registry.get("rsi_mean_reversion", {}).get("cardBacktest") else [],
+        "Opening Range Breakout": ["scalp_orb_vwap_retest"] if "scalp_orb_vwap_retest" in registry else [],
+        "Options Strategies": sorted(key for key, row in registry.items() if row["family"] == "options"
+                                     and row["status"] != "disabled"),
+    }
+    file_names = sorted({path for path, _ in targets})
+    symbols = sorted({symbol for _, symbol in targets})
+    [result] = call_graph_read_tools(
+        project_id=context["projectId"], deck_id=context["deckId"], card_id=context["cardId"],
+        calls=[("cbm.query_graph", {
+            **_provider_scope(),
+            "query": f"MATCH (n:Function) WHERE n.file_path IN {json.dumps(file_names)} "
+                     f"AND n.name IN {json.dumps(symbols)} RETURN n.file_path AS path, "
+                     "n.name AS symbol, n.qualified_name AS qualified",
+            "format": "json", "max_rows": 32,
+        })],
+    )
+    if result.get("columns") != ["path", "symbol", "qualified"] or result.get("truncated") or result.get("has_more"):
+        raise GraphReadError("codegraph_strategy_symbols_unavailable")
+    contributions = []
+    for path, symbol, qualified in sorted(result.get("rows") or []):
+        target = targets.get((path, symbol))
+        if target and isinstance(qualified, str) and qualified.rsplit(".", 1)[-1] == symbol:
+            feature, relationship = target
+            if strategy_ids[feature]:
+                contributions.append({
+                    "feature": feature, "filePath": path, "relationship": relationship,
+                    "category": "Automatic Trading Bots", "qualifiedSymbol": qualified,
+                    "strategyIds": strategy_ids[feature],
+                })
+    return contributions
+
+
 def _category_source_paths(context: dict[str, Any]) -> list[str]:
     """Ask CBM for authored category declarations, never walk the repository."""
     paths: set[str] = set()
@@ -394,7 +456,7 @@ def _category_source_paths(context: dict[str, Any]) -> list[str]:
             project_id=context["projectId"], deck_id=context["deckId"], card_id=context["cardId"],
             calls=[("cbm.search_code", {
                 **_provider_scope(), "pattern": "Entity:",
-                **({} if repository.managed() else {
+                **({} if repository.scoped() else {
                     "path_filter": r"^(apps|client|services)/|^vite\.config\.ts$|^packages/nx-joomla/workspace/build\.cjs$",
                 }),
                 "mode": "files", "format": "json", "result_limit": 200,
@@ -422,15 +484,15 @@ def _checkout_source_paths(root: Path | None = None) -> set[str] | None:
     """List first-party source for the repository served here. Git supplies names only."""
     root = _source_root(root)
     git = root / ".git"
-    if not git.exists() or (repository.managed() and (not git.is_dir() or git.is_symlink())):
+    if not git.exists() or (repository.scoped() and (not git.is_dir() or git.is_symlink())):
         return None
-    paths = [] if repository.managed() else [
+    paths = [] if repository.scoped() else [
         "apps", "client", "services", "packages/nx-joomla/workspace/build.cjs", "vite.config.ts",
     ]
     try:
         listing = subprocess.run(
             ["git", "-c", "core.fsmonitor=false",
-             *(["--git-dir=.git", "--work-tree=."] if repository.managed() else []),
+             *(["--git-dir=.git", "--work-tree=."] if repository.scoped() else []),
              "ls-files", "-z", "--cached", "--others",
              "--exclude-standard", "--", *paths],
             cwd=root, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
@@ -481,7 +543,7 @@ def _codegraph_freshness(
     for batch, result in zip(batches, results):
         if not isinstance(result, dict) or result.get("error"):
             return unavailable("codegraph_freshness_unavailable")
-        if repository.managed() and isinstance(result.get("project"), str) and result["project"]:
+        if repository.scoped() and isinstance(result.get("project"), str) and result["project"]:
             context.setdefault("cbmProject", result["project"])
         if (not result.get("project") or result["project"] != _scope(context)["cbmProject"]
                 or result.get("path_has_more") is not False or not isinstance(result.get("paths"), list)
@@ -597,6 +659,14 @@ def _read_codegraph_projection(context: dict[str, Any]) -> dict[str, Any]:
             additional = sorted(checkout.difference(file_paths))
             file_paths = sorted(checkout)
     contributions, header_errors = _feature_contributions(file_paths, root)
+    try:
+        strategy_contributions = _strategy_contributions(context, file_paths)
+    except Exception:
+        strategy_contributions = []
+        header_errors.append({"purpose": "categories", "operation": "cbm.query_graph",
+                              "code": "codegraph_strategy_symbols_unavailable"})
+    contributions.extend(strategy_contributions)
+    category_by_feature = {item["feature"]: item["category"] for item in strategy_contributions}
     freshness, freshness_error = _codegraph_freshness(context, file_paths)
     coverage = freshness.get("coverage")
     if coverage and file_paths and "cbm.query_graph" in context["tools"]:
@@ -633,15 +703,13 @@ def _read_codegraph_projection(context: dict[str, Any]) -> dict[str, Any]:
                 "featureName": feature,
                 "memberFilePaths": members,
                 "memberCount": len(members),
-                "sourceAuthority": "inline-source-comments",
+                **({"category": category_by_feature[feature], "sourceAuthority": "strategy-registry"}
+                   if feature in category_by_feature else {"sourceAuthority": "inline-source-comments"}),
             },
         })
     edges: list[dict[str, Any]] = []
 
-    revision_material = "\n".join(
-        f"{item['filePath']}\t{item['feature']}\t{item['relationship']}"
-        for item in contributions
-    )
+    revision_material = json.dumps(contributions, sort_keys=True)
     revision = hashlib.sha256(revision_material.encode("utf-8")).hexdigest()
     errors: list[dict[str, str]] = list(header_errors)
     if freshness_error and feature_members:
@@ -687,7 +755,7 @@ def _read_codegraph_projection(context: dict[str, Any]) -> dict[str, Any]:
 def _repository_path(value: str, root: Path | None = None) -> str:
     path = value.replace("\\\\", "/").replace("\\", "/")
     prefix = (root or _REPO_ROOT).as_posix().rstrip("/") + "/"
-    if path.startswith(prefix) or (not repository.managed() and path.lower().startswith(prefix.lower())):
+    if path.startswith(prefix) or (not repository.scoped() and path.lower().startswith(prefix.lower())):
         path = path[len(prefix):]
     if not path or path.startswith("/") or ":" in path or ".." in path.split("/"):
         return ""
@@ -695,7 +763,7 @@ def _repository_path(value: str, root: Path | None = None) -> str:
 
 
 def _valid_selected_file(value: str) -> str:
-    if repository.managed() and (value.startswith(("/", "\\")) or value.endswith(("/", "\\"))):
+    if repository.scoped() and (value.startswith(("/", "\\")) or value.endswith(("/", "\\"))):
         raise ValueError("codegraph_file_path_invalid")
     path = value.replace("\\", "/").strip("/")
     if not _eligible_source_path(path) or ".." in path.split("/") or "'" in path:
@@ -798,6 +866,11 @@ def _read_codegraph_files(context: dict[str, Any], requested_paths: list[str]) -
     paths = selected | {endpoint for source, target, _ in pairs for endpoint in (source, target)}
     contributions, _ = _feature_contributions([path for path in sorted(paths) if _eligible_source_path(path)],
                                              context.get("checkout"))
+    try:
+        contributions.extend(_strategy_contributions(context, sorted(paths & observed_files)))
+    except Exception:
+        errors.append({"purpose": "categories", "operation": "cbm.query_graph",
+                       "code": "codegraph_strategy_symbols_unavailable"})
     by_path: dict[str, list[dict[str, Any]]] = {}
     for contribution in contributions:
         by_path.setdefault(contribution["filePath"], []).append(contribution)
@@ -856,7 +929,7 @@ def _read_codegraph_file_source(context: dict[str, Any], file_path: str) -> dict
     truncated = len(content) > _MAX_FILE_SOURCE_CHARS
     if truncated:
         content = content[:_MAX_FILE_SOURCE_CHARS]
-    project = context["projectId"] if repository.managed() else _CODEGRAPH_PROJECT
+    project = context["projectId"] if repository.scoped() else _CODEGRAPH_PROJECT
     selected = {
         "graphSystem": "repository",
         "sourceReference": "source-file:" + file_path,

@@ -20,7 +20,7 @@ import { requireOwnedProject } from './projectAccess';
 const router = Router();
 const MODES = new Set(['projection', 'file', 'source']);
 const FORBIDDEN_SCOPE_FIELDS = [
-  'cardId', 'cbmProject', 'deckId', 'mcpUrl', 'operation', 'query', 'tool', 'qualifiedName',
+  'cardId', 'cbmProject', 'deckId', 'mcpUrl', 'operation', 'query', 'tool', 'qualifiedName', 'developerSourceAccess',
 ] as const;
 
 function requestText(value: unknown): string {
@@ -57,6 +57,7 @@ router.post('/read', async (req, res) => {
       deckId: DEFAULT_PROJECT_DECK_ID,
       cardId: BUILDER_CARD_ID,
       mode: mode as 'projection' | 'file' | 'source',
+      ...(res.locals.allowCodexAccount === true ? { developerSourceAccess: true } : {}),
       ...(filePath ? { filePath } : {}),
       ...(mode === 'file' ? { filePaths: filePaths as string[] } : {}),
     }));

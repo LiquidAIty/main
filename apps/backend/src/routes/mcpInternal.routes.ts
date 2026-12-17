@@ -17,6 +17,7 @@
 // Entity: Creative Canvas
 // Relationship: Restricts Builder to granted Project canvas edits, referenced media and Wiki pages, and validated layout revisions.
 
+import { createHash } from 'node:crypto';
 import { Router, type Request } from 'express';
 
 import { resolveExternalIdentityProjectGrant } from '../auth/externalIdentityGrantStore';
@@ -27,7 +28,7 @@ import { assertCardProfileOwner, getOwnedProjectByReference } from '../services/
 import { materializeCardEditor } from './builderIdd.routes';
 import { configureCodeCategories, notifyGraphServiceReady, notifyThinkGraphChanged, requestWorldViewAction } from './thinkGraph.routes';
 import { pool } from '../db/pool';
-import { mediaWikiEditPage, mediaWikiReadMedia, mediaWikiReadPage } from '../services/mediaWikiClient';
+import { mediaWikiEditPage, mediaWikiReadMedia, mediaWikiReadPage, mediaWikiUpload } from '../services/mediaWikiClient';
 import { isProjectCanvasMedia, validCreativeLayout } from './creativeCanvas.routes';
 import {
   exactStrings,
@@ -250,6 +251,26 @@ mcpInternalRoutes.post('/creative-canvas', async (req, res) => {
     if(!Number.isSafeInteger(expectedRevision)||expectedRevision<0)return res.status(400).json({ok:false,error:'creative_canvas_revision_required'});
     const stored=await pool.query('SELECT revision,layout FROM ag_catalog.project_creative_canvas WHERE project_id=$1',[projectId]);
     const current=stored.rows[0];if(Number(current?.revision||0)!==expectedRevision)return res.status(409).json({ok:false,error:'creative_canvas_conflict'});
+    if (action === 'upload_image') {
+      const image = objectRecord(args.image);
+      const mime = image?.mimeType;
+      const extension = mime === 'image/png' ? 'png' : mime === 'image/jpeg' ? 'jpg' : mime === 'image/webp' ? 'webp' : null;
+      if (!extension || typeof image?.base64 !== 'string' || image.base64.length > 12_000_000) {
+        return res.status(400).json({ ok: false, error: 'creative_canvas_media_invalid' });
+      }
+      const bytes = Buffer.from(image.base64, 'base64');
+      if (!bytes.length || bytes.length > 8 * 1024 * 1024 || bytes.toString('base64') !== image.base64) {
+        return res.status(400).json({ ok: false, error: 'creative_canvas_media_invalid' });
+      }
+      const prefix = createHash('sha256').update(projectId).digest('hex').slice(0, 12);
+      const digest = createHash('sha256').update(bytes).digest('hex');
+      const filename = `canvas-${prefix}-generated-${digest}.${extension}`;
+      const uploaded = await mediaWikiUpload(filename, String(mime), image.base64);
+      if (!isProjectCanvasMedia(projectId, uploaded.mediaName)) {
+        return res.status(502).json({ ok: false, error: 'creative_canvas_media_invalid' });
+      }
+      return res.json({ ok: true, ...uploaded, revision: expectedRevision });
+    }
     const layout=current?.layout??{frames:[],objects:[],wires:[]};const next={frames:[...(layout.frames||[])],objects:[...(layout.objects||[])],wires:[...(layout.wires||[])]};
     const id=String(args.id||'');
     if(action==='create_frame'){

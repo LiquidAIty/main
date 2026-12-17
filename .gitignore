@@ -111,6 +111,8 @@ Thumbs.db
 # Python rebuildable junk
 .venv/
 **/.venv/
+# Owner-local Project checkouts and development environments.
+/.project-code/
 __pycache__/
 **/__pycache__/
 *.py[cod]

@@ -133,16 +133,16 @@ def observe_turn(payload: dict[str, Any], *, owner_id: str) -> dict[str, Any]:
             from .graph_read_contract import GraphReadError
             call = _ref(payload.get("callId"), _REF, "tool_call")
             try:
-                root = repository.installed_checkout(project, _DECK)[1] if repository.managed() else _REPO_ROOT.resolve()
+                root = repository.installed_checkout(project, _DECK)[1] if repository.scoped() else _REPO_ROOT.resolve()
             except GraphReadError as error:
                 raise CardDomainError("codegraph_checkout_unavailable") from error
             for raw in payload.get("paths", []):
                 if not isinstance(raw, str) or not Path(raw).is_absolute():
                     continue
                 try:
-                    path = Path(raw) if repository.managed() else Path(raw).resolve()
+                    path = Path(raw) if repository.scoped() else Path(raw).resolve()
                     file = _valid_selected_file(path.relative_to(root).as_posix())
-                    if repository.managed():
+                    if repository.scoped():
                         with repository.open_source(root, file):
                             pass
                 except (OSError, ValueError):

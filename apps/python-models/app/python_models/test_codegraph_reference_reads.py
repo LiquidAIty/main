@@ -20,6 +20,12 @@ from app.python_models.codegraph_reference_reads import (
 )
 
 
+@pytest.fixture(autouse=True)
+def without_owner_local_checkout(tmp_path, monkeypatch):
+    """Keep development-source contract fixtures independent of installed Project folders."""
+    monkeypatch.setattr(codegraph_reference_reads.repository, "_LOCAL_PROJECT_CODE_ROOT", tmp_path / "code")
+
+
 def _saved_builder(*, tools: list[str]) -> dict:
     return {
         "projectId": "project-1",

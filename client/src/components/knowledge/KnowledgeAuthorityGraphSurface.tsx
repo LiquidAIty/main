@@ -563,13 +563,24 @@ export function KnowledgeGraphProjectionSurface({
   const [graphSpace, setGraphSpace] = useState(1);
   const cameraRef = useRef<{ x: number; y: number; scale: number } | null>(null);
   const codeOriginId = expandedCodeFeatureId ? navigation.filter(entry => !entry.featureId).at(-1)?.selectedId : null;
-  const activeJoinedPresentation = useMemo(() => expandedCodeFeatureId && joinedPresentation?.codeProviderProjection
-    ? composeVisibleGraphLayers(joinedPresentation.providerProjections.thinkgraph,
-      joinedPresentation.providerProjections.knowgraph, joinedPresentation.codeProviderProjection,
-      joinedPresentation.layerVisibility || DEFAULT_GRAPH_LAYER_VISIBILITY, expandedCodeFeatureId,
+  const activeJoinedPresentation = useMemo(() => {
+    if (!joinedPresentation?.codeProviderProjection) return joinedPresentation;
+    const { providerProjections, codeProviderProjection } = joinedPresentation;
+    const layers = joinedPresentation.layerVisibility || DEFAULT_GRAPH_LAYER_VISIBILITY;
+    if (graphMode === '3d') {
+      return layers.codegraph ? composeVisibleGraphLayers(
+        providerProjections.thinkgraph, providerProjections.knowgraph, codeProviderProjection,
+        { ...layers, codegraph: false },
+      ) : joinedPresentation;
+    }
+    if (!expandedCodeFeatureId) return joinedPresentation;
+    return composeVisibleGraphLayers(
+      providerProjections.thinkgraph, providerProjections.knowgraph, codeProviderProjection,
+      layers, expandedCodeFeatureId,
       selectedId?.startsWith('codegraph:') ? decodeURIComponent(selectedId.slice('codegraph:'.length)) : null,
-      codeOriginId)
-    : joinedPresentation, [joinedPresentation, expandedCodeFeatureId, selectedId, codeOriginId]);
+      codeOriginId,
+    );
+  }, [joinedPresentation, graphMode, expandedCodeFeatureId, selectedId, codeOriginId]);
   const activeProjection = activeJoinedPresentation?.projection || projection;
   const physicsProjection = useMemo(() => activeProjection && graphMode === '3d'
     ? knowledgePhysicsProjection(activeProjection) : activeProjection, [activeProjection, graphMode]);
@@ -1455,6 +1466,18 @@ export function KnowledgeGraphProjectionSurface({
       modeViewports.current[graphMode] = viewport;
       restoreViewport.current = modeViewports.current[next] || viewport;
     }
+    if (next === '3d') {
+      if (expandedCodeFeatureId) {
+        setExpandedCodeFeatureId(null);
+        setNavigation([]);
+      }
+      if (selectedId?.startsWith('codegraph:')) setSelectedId(null);
+      if (selectedAuthority === 'codegraph') {
+        setSelectedAuthority(null);
+        setSelectedMemberKey(null);
+      }
+      if (configurationLayer === 'codegraph') setConfigurationLayer(null);
+    }
     setGraphMode(next);
   }
 
@@ -1924,9 +1947,10 @@ export function KnowledgeGraphProjectionSurface({
                   {([
                     ['thinkgraph', 'Think'], ['knowgraph', 'Know'], ['codegraph', 'Code'],
                   ] as const).map(([layer, label]) => {
+                    const codeIn3d = layer === 'codegraph' && graphMode === '3d';
                     const codeStatus = layer === 'codegraph' && codeLayerStatus !== 'ready'
                       ? codeLayerStatus : undefined;
-                    const shown = !codeStatus && layerVisibility[layer];
+                    const shown = !codeIn3d && !codeStatus && layerVisibility[layer];
                     return (
                     <div key={layer} className="graph-layer-control">
                     <button
@@ -1934,8 +1958,8 @@ export function KnowledgeGraphProjectionSurface({
                       role="switch"
                       aria-label={`${label} layer`}
                       aria-checked={shown}
-                      disabled={codeStatus === 'loading'}
-                      title={codeStatus === 'error' ? 'Retry loading Code' : codeStatus === 'idle' ? 'Load Code'
+                      disabled={codeIn3d || codeStatus === 'loading'}
+                      title={codeIn3d ? 'CodeGraph is available in 2D' : codeStatus === 'error' ? 'Retry loading Code' : codeStatus === 'idle' ? 'Load Code'
                         : codeStatus === 'loading' ? 'Loading Code…' : `Turn ${label} ${shown ? 'off' : 'on'}`}
                       data-layer={layer}
                       onClick={() => onLayerVisibilityChange(layer, !shown)}
@@ -1952,6 +1976,7 @@ export function KnowledgeGraphProjectionSurface({
                       className="graph-layer-settings"
                       data-layer={layer}
                       aria-label={`${label} settings`}
+                      disabled={codeIn3d}
                       aria-expanded={configurationLayer === layer}
                       aria-controls={configurationLayer === layer ? layerSettingsId : undefined}
                       title={`${label} settings`}
@@ -2011,16 +2036,17 @@ export function KnowledgeGraphProjectionSurface({
             <details className="knowledge-authority-controls codegraph-categories" open>
               <summary>Code categories · {selectedCodeFeatureIds?.length || 0} / {codeFeatures?.length} selected</summary>
               {codeConnections ? <p role="status">{codeConnections}</p> : null}
-              <fieldset aria-label="CodeGraph categories">
-                <legend>Load connected files</legend>
-                {codeFeatures?.map(feature => (
+              {[...new Set(codeFeatures?.map(feature => String(feature.properties?.category || 'Code features')))]
+                .map(category => <fieldset key={category} aria-label={category}>
+                <legend>{category}</legend>
+                {codeFeatures?.filter(feature => String(feature.properties?.category || 'Code features') === category).map(feature => (
                   <div key={feature.id} className="codegraph-category-row"><label>
                     <input type="checkbox" disabled={!layerVisibility?.codegraph} checked={selectedCodeFeatureIds?.includes(feature.id) || false}
                       onChange={() => onToggleCodeGraphFeature(feature.id)} />
                     {feature.label}
                   </label></div>
                 ))}
-              </fieldset>
+              </fieldset>)}
               <div className="knowledge-authority-actions">
                 <button type="button" disabled={!layerVisibility?.codegraph} onClick={onClearCodeGraphFeature} aria-label="Clear category selection">None</button>
               </div>
