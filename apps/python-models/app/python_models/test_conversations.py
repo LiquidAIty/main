@@ -7,8 +7,6 @@
 # Relationship: Verifies exact message storage, transactions, deduplication, isolation and persistent readback.
 # Entity: ThinkGraph
 # Relationship: Verifies explicit stored-pair preparation and settlement preserve source chunks, same-pass research indication, exact Think attachment, and historical metadata without agent delivery.
-# Entity: Jev Decisions
-# Relationship: Checks the shared Entity list and yes/no decision before automatic ThinkGraph delivery.
 # Entity: Personal Context
 # Relationship: Verifies direct private-context quotation and ownership constraints remain separate from Entities and the completed-pair Think flow.
 
@@ -182,36 +180,8 @@ def test_thinkgraph_rpc_timeout_reconciles_only_the_original_receipt(tmp_path, m
         wait.assert_not_called()
 
 
-@pytest.mark.parametrize("answer,expected", [("yes","yes"),("no","no"),("unknown","unavailable")])
-def test_jev_uses_the_agent_entity_map_and_only_the_completed_pair(monkeypatch,answer,expected):
-    import httpx
-    from . import project_entity_map, thinkgraph_automatic as automatic
-    entities = [{"name":name,"id":str(i),"providers":[{"authority":"thinkgraph","id":str(i)}]}
-                for i,name in enumerate(["Silver"] + [f"Subject {i}" for i in range(9)])]
-    def shared(project):
-        assert project == "project"
-        return {"entities":entities}
-    def decide(_client,url,*,headers,json):
-        assert json["state"] == {"entities":entities,"user":"Hello","main":"Silver"}
-        assert set(json["questions"]["capture"]["criteria"]) == {"yes","no"}
-        values = {"yes":0.9,"no":0.1} if answer=="yes" else {"yes":0.1,"no":0.9}
-        return httpx.Response(200,request=httpx.Request("POST",url),json={"answers":{"capture":{
-            "type":"choice","choice":answer,"probabilities":values}}})
-    monkeypatch.setattr(project_entity_map,"open_project_entity_map",shared)
-    monkeypatch.setattr(httpx.Client,"post",decide)
-    monkeypatch.setenv("OPENROUTER_API_KEY","fixture")
-    pair = {"userMessage":"Hello","mainResponse":"Silver","conversationId":"private"}
-    assert automatic._project_subject_choice("project",pair) == expected
-    entities.pop()
-    assert automatic._project_subject_choice("project",pair) == "below_entity_minimum"
-    entities.clear()
-    assert automatic._project_subject_choice("project",pair) == "below_entity_minimum"
-
-
-@pytest.mark.parametrize("decision", ["yes", "unavailable", "below_entity_minimum"])
-def test_automatic_delivery_uses_chunks_of_the_exact_completed_pair(archive, monkeypatch, decision):
+def test_automatic_delivery_uses_chunks_of_the_exact_completed_pair(archive, monkeypatch):
     from app.python_models import thinkgraph_automatic as automatic
-    monkeypatch.setattr(automatic, "_project_subject_choice", lambda *_: decision)
 
     monkeypatch.setattr(automatic, "_saved_authority", lambda _project, saved: {
         "users": [saved[0]], "assistant": saved[1], "thinkGraphProfile": "thinkgraph", "projectName": "Silver recovery",
@@ -237,21 +207,6 @@ def test_automatic_delivery_uses_chunks_of_the_exact_completed_pair(archive, mon
     assert "make zero Thinks" in message
     assert "Compare recovered ounces per tonne." in message
     assert "Unrelated" not in message
-
-
-def test_subject_decision_precedes_preparation_and_delivery(archive, monkeypatch):
-    from app.python_models import thinkgraph_automatic as automatic
-    monkeypatch.setattr(automatic, "_saved_authority", lambda project, saved: {
-        "users": [saved[0]], "assistant": saved[1], "thinkGraphProfile": "thinkgraph", "projectName": "Silver"})
-    def choose(project, pair):
-        assert (project,pair["userMessage"],pair["mainResponse"]) == ("project-one","Hello","Hi")
-        return "no"
-    monkeypatch.setattr(automatic, "_project_subject_choice", choose)
-    monkeypatch.setattr(conversations, "register_source_pair", lambda *_: pytest.fail("prepared skipped pair"))
-    monkeypatch.setattr(automatic, "_bridge_request", lambda *_a,**_k: pytest.fail("delivered skipped pair"))
-    result = automatic.process_completed_turn("project-one", "main", "chat", "hello", "Hello", "Hi",
-                                               "2026-11-06T18:01:00.000Z")
-    assert result["ok"] and result["reason"] == "no_project_subject" and not result["changed"]
 
 
 def test_historical_worker_pair_stays_readable_without_another_automatic_write(archive, monkeypatch):

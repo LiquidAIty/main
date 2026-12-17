@@ -1,11 +1,11 @@
 # Entity: TaskGraphs
-# Relationship: Resolves Magnetic's original mission, verified child assignments and retained outputs from a single read-only Hermes snapshot.
+# Relationship: Discovers admitted Magnetic missions and reads their original assignments, dependencies and attributed outcomes from Hermes.
 # Entity: AgentGraph
 # Relationship: Indexes attributed Work references in AGE and projects the existing evidence links without copying reports or creating knowledge.
 """A Magnetic deliverable is a view over native receipts and Project records."""
 
 from contextlib import closing
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from hashlib import sha256
 import json
 import sqlite3
@@ -67,7 +67,7 @@ def _snapshot(db, project, deck, root):
     for row in rows:
         task = row["id"]
         item = dict(taskId=task, title=row["title"], assignee=row["assignee"], status=row["status"],
-                    creatorTaskId=row["creator"], attemptId=row["attempt"])
+                    creatorTaskId=row["creator"], attemptId=row["attempt"], attemptOutcome=row["outcome"])
         tasks[task] = item
         receipt = json.loads(row["receipt"] or "{}")
         request = "kanban:" + json.dumps([native._BOARD, task, row["attempt"]], separators=(",", ":"))
@@ -235,6 +235,112 @@ def mission_graph(project, deck, root, selected, attempt):
             edges.add((ref["artifact"], "about", key))
     return dict(rootTaskId=root, nodes=list(nodes.values()),
                 edges=[dict(source=a, relation=b, target=c) for a,b,c in sorted(edges)])
+
+
+def inspect_missions(project, deck, args, *, outcomes_only=False):
+    """Both MCP readers use the authenticated deck. No mission ID comes from chat."""
+    if ("missions" in args) == ("taskResult" in args) or args.get("runId") or args.get("cardId"):
+        raise ApplicationToolError("Select missions or taskResult separately from Card and Run inspection.")
+    if "missions" in args:
+        return _discover(project, deck, args["missions"], outcomes_only)
+    task = args["taskResult"]
+    if not isinstance(task, dict) or type(task.get("statusOnly", False)) is not bool:
+        raise ApplicationToolError("Invalid Hermes task selection.")
+    if task.get("statusOnly"):
+        if "commentId" in task or "offset" in task:
+            raise ApplicationToolError("Status reads cannot select commentId or offset.")
+        return native.read_task_status(project, deck, task_id=task.get("taskId"))
+    result = read_deliverable(project, deck, task_id=task.get("taskId"),
+                              comment_id=task.get("commentId"), offset=task.get("offset", 0))
+    if outcomes_only:
+        if result.get("status") not in ("completed", "blocked") or result.get("assignee") == "team":
+            raise ApplicationToolError("Only retained Magnetic outcomes are available.")
+        result.pop("assignment", None)
+    return result
+
+
+def _discover(project, deck, filters, outcomes_only):
+    from .agentgraph_inspection import read_card_mission_roots
+    from .saved_cards import load_deck
+
+    fields = {"query", "agent", "status", "date", "rootTaskId", "limit", "offset"}
+    if not isinstance(filters, dict) or set(filters) - fields:
+        raise ApplicationToolError("Invalid mission filters.")
+    limit, offset = filters.get("limit", 5), filters.get("offset", 0)
+    if type(limit) is not int or type(offset) is not int or not 1 <= limit <= 20 or offset < 0:
+        raise ApplicationToolError("Invalid mission page.")
+    try:
+        day = date.fromisoformat(filters["date"]) if "date" in filters else None
+        query, agent, state = (filters.get(k, "").strip().casefold() for k in ("query","agent","status"))
+    except (ValueError, TypeError, AttributeError) as exc:
+        raise ApplicationToolError("Use text filters and a UTC date in YYYY-MM-DD form.") from exc
+    names = {}
+    if agent:
+        for card in load_deck(project, deck)["deck"]["nodes"]:
+            profile = card.get("runtime", {}).get("profile")
+            if profile:
+                names[profile] = {profile.casefold(), card["id"].casefold(), card["title"].casefold()}
+    ids = read_card_mission_roots(project, deck, "card_magentic", history=True)
+    matches, skipped = [], 0
+    with closing(_open()) as db:
+        roots = db.execute("""SELECT id,title,body,created_at FROM tasks
+            WHERE id IN (SELECT value FROM json_each(?)) AND assignee='card_magentic'
+              AND workflow_template_id='liquidaity-magnetic-v1' AND session_id<>''
+            ORDER BY created_at DESC,id DESC""", (json.dumps(ids),)).fetchall()
+        for row in roots:
+            root = row["id"]
+            if filters.get("rootTaskId",root) != root:
+                continue
+            created = datetime.fromtimestamp(row["created_at"], timezone.utc)
+            if day and created.date() != day:
+                continue
+            if query and query not in (row["title"] or "").casefold() and query not in (row["body"] or "").casefold():
+                continue
+            snapshot = _snapshot(db, project, deck, root)
+            if not snapshot:
+                continue
+            tasks, links, _ = snapshot
+            if root not in tasks or tasks[root]["creatorTaskId"]:
+                continue
+            items = []
+            for task_id, item in tasks.items():
+                entry = {k:v for k,v in item.items() if k != "session"}
+                entry["attempts"] = native._attempts(db, task_id, item["assignee"])
+                entry["dependsOn"] = [parent for parent,child in links if child == task_id]
+                if item["status"] == "running":
+                    entry["status"] = native.read_task_status(project,deck,task_id=task_id)["status"]
+                items.append(entry)
+            if agent and not any(agent in names.get(t["assignee"], {str(t["assignee"]).casefold()}) for t in items):
+                continue
+            current = tasks[root]
+            status = current["status"]
+            if status == "running":
+                status = next(t["status"] for t in items if t["taskId"] == root)
+            elif status == "todo" and any(b == root and tasks[a]["status"] not in ("done","archived") for a,b in links):
+                status = "waiting"
+            elif status == "done":
+                status = "completed" if current.get("outcome") == "completed" else "unverified"
+            active = any(t["status"] == "running" for t in items)
+            partial = any(t.get("outcome") == "blocked" and t.get("commentId") for t in items)
+            if state and state not in {status,current["status"]} and not (
+                    (state == "active" and active) or (state == "partial" and partial)
+                    or (state == "failed" and any(a["outcome"] in ("failed","crashed","timed_out","error")
+                                                  for t in items for a in t["attempts"]))):
+                continue
+            if skipped < offset:
+                skipped += 1
+                continue
+            if len(matches) == limit:
+                break
+            result = dict(rootTaskId=root, title=row["title"], createdAt=created.isoformat(), status=status,
+                          nativeStatus=current["status"], active=active, partial=partial,
+                          reportCommentId=current.get("commentId"), tasks=items)
+            if not outcomes_only:
+                result["objective"] = (row["body"] or "")[:600]
+            matches.append(result)
+        else:
+            return dict(projectId=project, deckId=deck, missions=matches, nextOffset=None)
+    return dict(projectId=project, deckId=deck, missions=matches, nextOffset=offset+limit)
 
 
 def read_deliverable(project, deck, *, task_id, comment_id=None, offset=0):

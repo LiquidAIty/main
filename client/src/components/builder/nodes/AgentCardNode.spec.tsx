@@ -48,6 +48,15 @@ const baseCard = {
 };
 
 describe('AgentCardNode shared Card geometry', () => {
+  it('fits the saved job title in two lines while retaining the full title and legacy fallback', () => {
+    const job = 'Performance and Strategy Researcher '.repeat(3).trim();
+    const { rerender } = render(<AgentCardNode data={{ ...baseCard, professionalJob: job }} />);
+    expect(screen.getByTitle(job).textContent).toBe(job);
+    expect(screen.getByTitle(job).style.getPropertyValue('-webkit-line-clamp')).toBe('2');
+    rerender(<AgentCardNode data={{ ...baseCard, professionalJob: ' ' }} />);
+    expect(screen.getByTitle(baseCard.subtitle).textContent).toBe(baseCard.subtitle);
+  });
+
   it('refreshes connection geometry when a Card crosses the bus, but not for a same-side move', () => {
     const { rerender } = render(<AgentCardNode data={{ ...baseCard, busX: 140,
       position: { x: 300, y: 200 } }} />);

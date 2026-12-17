@@ -1,7 +1,7 @@
 # Entity: Hermes Webapp Integration
-# Relationship: Refreshes changed plugins and idle Bot Chat MCP schemas at supervised startup and launches the compiled Webapp.
+# Relationship: Refreshes changed plugins and idle Bot Chat MCP schemas and starts the native host using the selected compiled renderer.
 
-param([switch]$SignInOnly, [switch]$SkipBuild, [switch]$NoOpen)
+param([switch]$SignInOnly, [switch]$SkipBuild, [switch]$NoOpen, [switch]$Joomla)
 
 $ErrorActionPreference = 'Stop'
 
@@ -21,7 +21,11 @@ $hermesRoot = Join-Path $repoRoot 'HermesLatest'
 $hermesHome = Join-Path $hermesRoot '.hermes'
 $hermesPython = Join-Path $hermesRoot '.venv\Scripts\python.exe'
 $railsPython = Join-Path $repoRoot 'apps\python-models\.venv\Scripts\python.exe'
-$webappDist = Join-Path $repoRoot 'client\dist'
+$webappDist = if ($Joomla) {
+  Join-Path $repoRoot 'dist\packages\nx-joomla\workspace\client'
+} else {
+  Join-Path $repoRoot 'client\dist'
+}
 $nativePluginSource = Join-Path $repoRoot 'apps\hermes-liquidaity-plugin'
 $nativePluginFiles = @(
   '__init__.py',
@@ -87,7 +91,7 @@ foreach ($pluginHome in $(if ($SignInOnly) { @() } else { $pluginHomes | Convert
 
 Push-Location $repoRoot
 try {
-  if (-not $SignInOnly -and -not $SkipBuild) {
+  if (-not $Joomla -and -not $SignInOnly -and -not $SkipBuild) {
     # Already-open tabs can still request hashed lazy chunks from the previous build.
     & npm.cmd --workspace client run build -- --no-emptyOutDir
     if ($LASTEXITCODE -ne 0) {

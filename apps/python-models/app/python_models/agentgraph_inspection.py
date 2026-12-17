@@ -1,6 +1,6 @@
 """Read-only saved-deck and AGE AgentGraph inspection."""
 # Entity: AgentGraph
-# Relationship: Reads Project-scoped topology, native mission admissions, Run telemetry and publication provenance from AGE.
+# Relationship: Reads Project-scoped topology, native mission discovery, Run telemetry and publication provenance from AGE.
 # Entity: Card Topology
 # Relationship: This file projects the current saved Card roster and orange or blue relationship records into the AgentGraph inspector response.
 # Entity: Run Ledger
@@ -253,7 +253,7 @@ def _record_references(cursor, *, project_id: str, deck_id: str, card_id: str, l
         'id agtype,kind agtype,author agtype,created agtype,event agtype')
 
 
-def read_card_mission_roots(project: str, deck: str, card: str, *, root_id: str = "") -> list[str]:
+def read_card_mission_roots(project: str, deck: str, card: str, *, root_id: str = "", history: bool = False) -> list[str]:
     """Limit the native ledger view to admissions observed for this saved Project Card."""
     with connect_postgres(autocommit=False) as connection, connection.cursor(row_factory=dict_row) as cursor:
         cursor.execute("SET TRANSACTION READ ONLY")
@@ -263,8 +263,8 @@ def read_card_mission_roots(project: str, deck: str, card: str, *, root_id: str 
             MATCH (t:NativeReference {projectId:$projectId,deckId:$deckId,cardId:$cardId,authority:'hermes'})
             WHERE t.hermesRootId IS NOT NULL AND t.admissionCallId IS NOT NULL
               AND ($rootId='' OR t.hermesRootId=$rootId)
-            RETURN t.hermesRootId ORDER BY t.acceptedAt DESC LIMIT 50
-            """, scope, "id agtype")
+            RETURN t.hermesRootId ORDER BY t.acceptedAt DESC
+            """ + ("" if history else " LIMIT 50"), scope, "id agtype")
         rows += agentgraph_query.execute_fixed_agentgraph_query(cursor, """
             MATCH (run:Run {projectId:$projectId, deckId:$deckId})-[:EXECUTED_BY]->
                 (:Card {projectId:$projectId, deckId:$deckId, cardId:$cardId})
@@ -272,14 +272,18 @@ def read_card_mission_roots(project: str, deck: str, card: str, *, root_id: str 
                 ($rootId='' OR run.hermesRootId=$rootId) AND
                 (run.hermesDeliveryId IS NOT NULL OR run.hermesTaskId=run.hermesRootId)
             RETURN run.hermesRootId AS id
-            ORDER BY coalesce(run.acceptedAt, run.startedAt) DESC LIMIT 100
-            """, scope, "id agtype")
-    return list(dict.fromkeys(str(row["id"]) for row in rows if row.get("id")))[:50]
+            ORDER BY coalesce(run.acceptedAt, run.startedAt) DESC
+            """ + ("" if history else " LIMIT 100"), scope, "id agtype")
+    ids = list(dict.fromkeys(str(row["id"]) for row in rows if row.get("id")))
+    return ids if history else ids[:50]
 
 
 def inspect_agentgraph(payload: dict[str, Any]) -> dict[str, Any]:
     """Read bounded current Card authority and identity-only AGE telemetry."""
     scope = _validated_inspection_scope(payload)
+    if "missions" in payload or "taskResult" in payload:
+        from .magnetic_deliverable import inspect_missions
+        return inspect_missions(scope["projectRef"], scope["deckId"], payload, outcomes_only=True)
     deck_id = scope["deckId"]
     with connect_postgres(autocommit=False) as connection:
         with connection.cursor(row_factory=dict_row) as cursor:

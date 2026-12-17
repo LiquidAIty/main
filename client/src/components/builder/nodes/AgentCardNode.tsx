@@ -1,5 +1,5 @@
 // Entity: Saved Cards
-// Relationship: Renders the saved Card's rail glyph, runtime color, subtitle, selection and active model count.
+// Relationship: Renders the saved Card's rail glyph, runtime color, job title tagline, selection and active model count.
 // Entity: Card Topology
 // Relationship: This file renders separate blue Magnetic handles and an orange connection handle only when the saved Card has orchestration authority.
 
@@ -53,9 +53,7 @@ export default function AgentCardNode({
   const workspace = cardRailWorkspace(data) ?? cardWorkspace(data);
   const icon = workspace === 'hedger' ? workspace : professionalIcon(data) ?? workspace;
   const running = data.isRuntimeActive === true;
-  const subtext = String(data?.subtitle || '').replace(/\s+/g, ' ').trim() || 'Operational agent';
-  const compactSubtext =
-    subtext.length > 88 ? `${subtext.slice(0, 88).trimEnd()}…` : subtext;
+  const subtext = (data.professionalJob?.trim() || data.subtitle?.trim() || 'Operational agent').replace(/\s+/g, ' ');
   const shellBorderColor = shellActive
     ? 'rgba(55,173,170,0.6)'
     : selected
@@ -191,6 +189,7 @@ export default function AgentCardNode({
           ) : null}
         </div>
         <div
+          title={subtext}
           style={{
             fontSize: GRAPH_TEXT.bodyPx,
             lineHeight: 1.24,
@@ -206,7 +205,7 @@ export default function AgentCardNode({
             minWidth: 0,
           }}
         >
-          {compactSubtext}
+          {subtext}
         </div>
       </div>
       {icon && <div

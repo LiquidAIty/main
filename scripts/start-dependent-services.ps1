@@ -1,7 +1,8 @@
 # Entity: Application Startup
-# Relationship: Sequences frontend, Python rails, WorldView, and MCP readiness through the existing service commands; the dormant ShadowBroker product is not a startup dependency.
+# Relationship: Starts missing local services after backend readiness and gates the optional public tunnel on MCP readiness.
 
 param(
+  [switch]$StartMissing,
   [switch]$WaitForMcpReadiness,
   [switch]$StartFrontendAfterApplicationReadiness
 )
@@ -9,10 +10,37 @@ param(
 $ErrorActionPreference = 'Stop'
 
 if (@(
+  [bool]$StartMissing,
   [bool]$WaitForMcpReadiness,
   [bool]$StartFrontendAfterApplicationReadiness
 ).Where({ $_ }).Count -gt 1) {
   throw 'Dependent-service startup modes are mutually exclusive.'
+}
+
+if ($StartMissing) {
+  $ports = [ordered]@{
+    'python-rails' = 8003
+    'knowgraph' = 8001
+    'mcp' = 8765
+    'tunnel' = 4040
+    'worldview' = 4174
+    'hermes-webapp' = 9120
+  }
+  $listeners = [Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners().Port
+  $names = @($ports.Keys | Where-Object { $listeners -notcontains $ports[$_] })
+  if (!$names.Count) {
+    Write-Host 'Application ports already in use. No services restarted.'
+    exit 0
+  }
+  $commands = foreach ($name in $names) {
+    if ($name -eq 'tunnel') {
+      'powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-dependent-services.ps1 -WaitForMcpReadiness'
+    } else {
+      "npm run dev:$name"
+    }
+  }
+  & "$PSScriptRoot\..\node_modules\.bin\concurrently.cmd" --success all --names ($names -join ',') @commands
+  exit $LASTEXITCODE
 }
 
 if ($StartFrontendAfterApplicationReadiness) {

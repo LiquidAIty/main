@@ -1,7 +1,8 @@
 # Entity: Application Startup
-# Relationship: This script starts the canonical local data and application services with process-scoped internal credentials and fails closed on missing required configuration.
+# Relationship: Validates workstation credentials, brings up Docker data services and Joomla, then starts missing application services without stopping live ones.
 
 $ErrorActionPreference = 'Stop'
+Set-Location (Join-Path $PSScriptRoot '..')
 
 function Read-SelectedEnvValue([string]$Path, [string]$Name) {
   if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
@@ -48,11 +49,6 @@ if ([string]::IsNullOrWhiteSpace($env:NEO4J_PASSWORD)) {
   throw 'NEO4J_PASSWORD is required to start Neo4j.'
 }
 
-& docker compose --env-file apps/backend/.env -f docker-compose.yml up -d --wait
-if ($LASTEXITCODE -ne 0) {
-  throw "Database services failed to start with exit code $LASTEXITCODE."
-}
-
 $internalMcpSecret = if (-not [string]::IsNullOrWhiteSpace($env:LIQUIDAITY_INTERNAL_MCP_SECRET)) {
   $env:LIQUIDAITY_INTERNAL_MCP_SECRET
 } else {
@@ -88,5 +84,21 @@ $env:NX_SKIP_VSCODE_EXTENSION_INSTALL = 'true'
 $env:NX_INTERACTIVE = 'false'
 $env:NX_ISOLATE_PLUGINS = 'false'
 
-& npm.cmd run dev:services
+& docker info --format '{{.ServerVersion}}' | Out-Null
+if ($LASTEXITCODE -ne 0) {
+  & docker desktop start
+  if ($LASTEXITCODE -ne 0) { throw 'Docker Desktop could not start.' }
+}
+& docker compose --env-file apps/backend/.env -f docker-compose.yml up -d --wait
+if ($LASTEXITCODE -ne 0) { throw 'Database startup failed.' }
+
+& (Join-Path $PSScriptRoot '..\start-joomla-workspace.ps1')
+
+if ([Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners().Port -contains 4000) {
+  $health = Invoke-RestMethod -Uri 'http://127.0.0.1:4000/api/health'
+  if ($health.status -ne 'ok') { throw 'Port 4000 is occupied and the application backend is unavailable.' }
+  & npm.cmd run dev:after-backend
+} else {
+  & npm.cmd run dev:services
+}
 exit $LASTEXITCODE

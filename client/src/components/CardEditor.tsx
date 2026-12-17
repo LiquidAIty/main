@@ -1418,7 +1418,7 @@ export function CardEditor({
             </div>
           ) : null}
           <label style={{ display: 'grid', gap: 6, color: '#E0DED5', fontSize: 12 }}>
-            Job title
+            Job title (Card tagline)
             <input aria-label="Job title" value={professionalJob} maxLength={120} onChange={event => {
               setProfessionalJob(event.target.value); markDraftDirty();
             }} style={{ width: '100%', padding: 8, background: 'rgba(20,24,28,.52)', color: '#fff', border: '1px solid #3A3A3A', borderRadius: 8 }} />

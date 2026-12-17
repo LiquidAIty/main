@@ -403,6 +403,12 @@ describe('BuilderCanvas runtime-truth helpers', () => {
     expect(shouldPersistEdgeChanges(edgeChanges)).toBe(false);
   });
 
+  it('persists keyboard and finished position changes without requiring another drag', () => {
+    const move = { id: 'worker', type: 'position' as const, position: { x: 1, y: 2 } };
+    expect(shouldPersistNodeChanges([move])).toBe(true);
+    expect(shouldPersistNodeChanges([{ ...move, dragging: false }])).toBe(true);
+  });
+
   it('keeps drag movement local until the drag-stop handler commits the exact position', () => {
     const nodeChanges: NodeChange[] = [{
       id: 'card_magentic',

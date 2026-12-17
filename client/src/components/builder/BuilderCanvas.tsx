@@ -318,7 +318,8 @@ export function toFlowEdges(
 }
 
 export function shouldPersistNodeChanges(changes: NodeChange[]): boolean {
-  return changes.some((change) => PERSISTED_NODE_CHANGE_TYPES.has(change.type));
+  return changes.some((change) => PERSISTED_NODE_CHANGE_TYPES.has(change.type)
+    || (change.type === 'position' && change.position !== undefined && change.dragging !== true));
 }
 
 export function shouldPersistEdgeChanges(changes: EdgeChange[]): boolean {

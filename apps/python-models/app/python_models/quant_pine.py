@@ -1,5 +1,5 @@
 # Entity: Trading
-# Relationship: Runs Quant and Workbench signals in PineWASM and derives the saved performance metrics from its reconciled equity marks.
+# Relationship: Runs Quant and Workbench daily signals through PineWASM and reconciles fills, forecast permissions and account marks with the existing result contracts.
 
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta
@@ -222,25 +222,10 @@ def _ledger(symbol,bars,capital,fee,program,readings,answer,permissions=None):
                 sources=['PineWASM'],metrics={},decisions=decisions,equity=marks,brokerOrdersSubmitted=False)
 
 
-def _daily_metrics(frame):
-    """Preserve the saved daily receipt convention with zero risk-free rate."""
-    returns = frame["return"]
-    curve = (1 + returns).cumprod()
-    years = (frame.index[-1] - frame.index[0]).days / 365.25
-    annual = curve.iloc[-1] ** (1 / years) - 1 if years else 0
-    volatility = returns.std() * (returns.count() / years) ** .5 if years else 0
-    peak = curve.cummax()
-    drawdown = (peak - curve) / peak
-    trough = drawdown.idxmax() if drawdown.notna().any() else frame.index[0]
-    loss = drawdown.max() if drawdown.notna().any() else 0
-    return dict(total_return=curve.iloc[-1]-1, cagr=annual, volatility=volatility,
-                sharpe=annual/volatility if volatility else 0,
-                max_drawdown=dict(drawdown=loss,date=trough), romad=annual/loss if loss else 0)
-
-
 def workbench_daily(symbol,bars,start,config,capital,fee,context_at=None):
     """Reuse the prepared broker. A forecast may veto a buy, never an exit or a stop."""
     import pandas as pd
+    from lumibot.tools.indicators import stats_summary
     if not 0<start<len(bars):
         raise ValueError('Missing the preceding completed candle or requested session.')
     program,readings=_signals(symbol,bars,start,config,workbench=True)
@@ -278,7 +263,7 @@ def workbench_daily(symbol,bars,start,config,capital,fee,context_at=None):
         mark['return']=float(change)
     # The opening cash balance anchors the first return. Report the final close
     # on the actual final session, including its fees and open P&L.
-    metrics=_daily_metrics(frame)
+    metrics=stats_summary(frame,0)
     version=json.loads((PACKAGE/'package.json').read_text())['version']
     result.update(engine='PineWASM',version=version,fundingAdjustments=answer['adjustments'],
                   metrics=json.loads(json.dumps(metrics,default=str),parse_constant=lambda _:None),

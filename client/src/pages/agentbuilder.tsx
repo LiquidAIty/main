@@ -4,7 +4,7 @@
  * Entity: Projects
  * Relationship: Mounts a workspace per owned Project and connects its chat, terminals, editor and activity only to the verified agent installation.
  * Entity: Main Chat
- * Relationship: Binds Main, direct Hermes targets, drafts, current workspace selection and reference navigation to the mounted Project.
+ * Relationship: Binds Main, direct Hermes targets, draft text and reference navigation to the mounted Project.
  * Entity: Creative Canvas
  * Relationship: Retains Home during Book visits and exchanges exact chart selections with the Screener and publication context with Main.
  * Entity: Agent Input
@@ -494,20 +494,11 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
       return next;
     });
   }
-  const homeView = useRef<Record<string,unknown>|null>(null);
-  const graphFocus = useRef<unknown>(null);
-  const onHomeView = useCallback((view:Record<string,unknown>|null)=>{ homeView.current=view; },[]);
-  useEffect(()=>{ if(workspaceView!=='knowledge')graphFocus.current=null; },[workspaceView,canvasProjectId]);
   const mainChat = useHermesMainChat(
     mainChatCard ? canvasProjectId : '',
     mainChatCard?.runtime.kind === 'hermes' ? mainChatCard.runtime.profile : '',
     mainChatCard?.title || 'Main',
     mainChatTargets,
-    () => ({
-      workspace:workspaceView,
-      selection:workspaceView==='home' ? homeView.current : workspaceView==='knowledge' ? graphFocus.current
-        : workspaceView==='canvas' ? {cardId:selectedCardId, wireId:selectedEdgeId} : undefined,
-    }),
   );
   const [worldViewBridge, setWorldViewBridge] = useState<GodsEyeBridge | null>(null);
   const worldViewCard = useMemo(
@@ -539,7 +530,6 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
   const graphMapKeyRef = useRef('');
   const onGraphViewContext = useCallback((view: GraphViewContext) => {
     if (view.map.projectId !== canvasProjectId) return;
-    graphFocus.current=view.openNode?.id ?? null;
     const body = JSON.stringify({ projectId: view.map.projectId, map: view.map, openNode: view.openNode, selectionId: view.selectionId });
     const key = knowledgeGraphs.viewRevision + ':' + body;
     if (graphMapKeyRef.current === key) return;
@@ -1919,7 +1909,6 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
                   deckId:BUILDER_DECK_ID,cardId:hedgerCard.id,open:target=>void showHedgerWorkspace(target)} : undefined}
                 placement={chartPlacement?.projectId===canvasProjectId ? chartPlacement : undefined}
                 onPlaced={()=>setChartPlacement(undefined)}
-                onViewChange={onHomeView}
               /> : null}
           splitterActive={splitterActive}
           onSplitterPointerEnter={onSplitterPointerEnter}

@@ -4,7 +4,7 @@
  * Entity: Saved Cards
  * Relationship: Persists revision-checked Card documents and explicit membership removals, retaining newer edits and freezing uncertain commits until canonical reload.
  * Entity: Card Topology
- * Relationship: Persists Card placement and edges through the same single writer, then publishes only changed saved wire memberships to Hermes.
+ * Relationship: Saves finished React Flow edits through the Project revision writer and publishes changed saved wire memberships to Hermes.
  * Entity: Projects
  * Relationship: Fences writes to the active Project, drains changed boards before Project navigation and rejects superseded responses.
  */
@@ -384,7 +384,10 @@ export default function useAgentBuilderAutosave(args: UseAgentBuilderAutosaveArg
     const request = buildRequest(document, reason);
     if (!request) return;
 
-    if (inFlightRequestRef.current?.fingerprint === request.fingerprint) return;
+    if (inFlightRequestRef.current?.fingerprint === request.fingerprint) {
+      pendingAutosaveRef.current = null;
+      return;
+    }
     if (manualQueueRef.current.some((entry) => entry.fingerprint === request.fingerprint)) return;
     pendingAutosaveRef.current = request;
     drain();
@@ -521,6 +524,15 @@ export default function useAgentBuilderAutosave(args: UseAgentBuilderAutosaveArg
       config.transientCardIds,
     );
     const fingerprint = boardFingerprint(persistableDeck);
+    const reason = config.lastDeckPersistReasonRef.current;
+    if (reason === 'edge-delete' || reason?.startsWith('canvas:')) {
+      // Undo during a PUT must win over both that PUT and any pending intermediate edit.
+      config.lastDeckPersistReasonRef.current = null;
+      if (inFlightRequestRef.current || fingerprint !== config.lastPersistedBoardFingerprintRef.current) {
+        enqueueAutosave(persistableDeck, reason);
+      }
+      return;
+    }
     if (config.lastPersistedBoardFingerprintRef.current === fingerprint) return;
 
     const timer = window.setTimeout(() => {

@@ -1,6 +1,6 @@
 """Isolated native assignment, graph and readback fixtures. No model calls."""
 # Entity: TaskGraphs
-# Relationship: Exercises admission, terminal receipts, partial report readback and exact follow-up context.
+# Relationship: Exercises scoped discovery, terminal receipts, partial report readback and exact follow-up context.
 # Entity: AgentGraph
 # Relationship: Checks provenance, duplicate delivery keys and separate evidence-use and contribution links.
 
@@ -66,7 +66,8 @@ def board(tmp_path, monkeypatch):
     create_board(path)
     monkeypatch.setattr(native, "_DB", path)
     monkeypatch.setattr(agentgraph_inspection, "read_card_mission_roots",
-        lambda p,d,c,root_id: [ROOT] if (p,d,c,root_id)==(PROJECT,DECK,"card_magentic",ROOT) else [])
+        lambda p,d,c,root_id="",history=False: [ROOT] if (p,d,c)==(PROJECT,DECK,"card_magentic")
+        and (root_id==ROOT or history) else [])
     monkeypatch.setattr(delivery, "_references", lambda *args: (
         "t_00000001", {"research":"author","card_magentic":"card_magentic"}, [
             dict(session="worker",card="author",relation="USED",authority="thinkgraph",native="memory",kind=None),
@@ -82,6 +83,31 @@ def board(tmp_path, monkeypatch):
 
 def inspect(task, project=PROJECT, **options):
     return asyncio.run(canvas_inspect(dict(projectId=project, deckId=DECK, taskResult=dict(taskId=task, **options))))
+
+
+def test_discover_without_root_then_read_existing_works(board,monkeypatch):
+    from . import saved_cards
+    monkeypatch.setattr(saved_cards,"load_deck",lambda *_:{"deck":{"nodes":[
+        {"id":"author","title":"Analyst","runtime":{"profile":"research"}}]}})
+    before = board.read_bytes()
+    def discover(project=PROJECT, **filters):
+        return asyncio.run(canvas_inspect(dict(projectId=project,deckId=DECK,missions=filters)))
+    result, = discover(query="original MISSION",agent="analyst",status="partial",date="1970-01-01")["missions"]
+    assert result["rootTaskId"]==ROOT and result["reportCommentId"]==1
+    assert result["status"]=="blocked" and not result["active"]
+    assert next(t for t in result["tasks"] if t["taskId"]==ROOT)["attempts"][0]["reason"]=="Missing evidence"
+    assert {t["taskId"] for t in result["tasks"]}=={ROOT,CHILD}
+    assert next(t for t in result["tasks"] if t["taskId"]==ROOT)["dependsOn"]==[CHILD]
+    assert not discover(project="foreign")["missions"]
+    assert not discover(query="unrelated")["missions"]
+    assert not discover(agent="other")["missions"]
+    assert not discover(status="active")["missions"]
+    assert not discover(date="2026-12-16")["missions"]
+    learner=agentgraph_inspection.inspect_agentgraph(dict(projectId=PROJECT,deckId=DECK,missions={}))
+    assert "objective" not in learner["missions"][0]
+    original=agentgraph_inspection.inspect_agentgraph(dict(projectId=PROJECT,deckId=DECK,taskResult={"taskId":CHILD}))
+    assert "assignment" not in original and original["result"]=="Result with limits"
+    assert before==board.read_bytes()
 
 
 def test_worker_handoff_uses_only_matching_session_and_pages_full_output(board):

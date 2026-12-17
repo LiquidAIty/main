@@ -11,7 +11,7 @@
 # Entity: Card Topology
 # Relationship: This file defines the single-connection update operation for persisted orange or blue topology without executing agents.
 # Entity: TaskGraphs
-# Relationship: Describes status, assigned inputs and attributed reports on the existing Canvas inspection grant.
+# Relationship: Describes scoped mission discovery, task status and retained outcomes on existing inspection tools.
 
 from __future__ import annotations
 
@@ -31,6 +31,15 @@ from app.saved_canvas_tools import saved_canvas_operation_schema
 from app.saved_card_operation_schema import saved_card_operation_schema
 
 
+_MISSION_HELP = (
+    "Use missions={} to discover Magnetic roots without a task ID. Filter by query (title or objective), "
+    "agent (Card title, ID or profile), date (UTC YYYY-MM-DD), status (active, completed, blocked, partial, failed "
+    "or native state), or rootTaskId. Use offset and limit for history. Follow native task IDs with "
+    "taskResult={taskId,statusOnly:true} for progress or taskResult={taskId,commentId,offset} for paged Works, "
+    "report and graph references. Never resend or delegate for a status check. "
+)
+
+
 def agentgraph_operation_definitions(
     external: frozenset[str],
 ) -> list[OperationDefinition]:
@@ -41,7 +50,7 @@ def agentgraph_operation_definitions(
             canonical_id="agentgraph.inspect",
             title="Inspect AgentGraph",
             description=(
-                "Read a bounded, authenticated Project-scoped view of current PostgreSQL/AGE "
+                _MISSION_HELP + "Read a bounded, authenticated Project-scoped view of current PostgreSQL/AGE "
                 "Card relationships plus exact run, lineage, and artifact observations. "
                 "runId selects one exact Run; otherwise the authenticated conversation is "
                 "selected. cardId filters its direct Runs. projectWide reads across the "
@@ -53,6 +62,8 @@ def agentgraph_operation_definitions(
                     "runId": {"type": "string"},
                     "cardId": {"type": "string"},
                     "limit": {"type": "integer", "minimum": 1, "maximum": 50, "default": 20},
+                    **{k: v for k, v in saved_canvas_operation_schema("canvas.inspect")["properties"].items()
+                       if k in ("missions", "taskResult")},
                     "projectWide": {"type": "boolean", "default": False},
                 },
                 "required": [],
@@ -109,7 +120,7 @@ def canvas_card_operation_definitions(
             canonical_id="canvas.inspect",
             title="Inspect the saved Canvas",
             description=(
-                "Read the saved deck; optionally inspect one exact Card with its editable "
+                _MISSION_HELP + "Read the saved deck; optionally inspect one exact Card with its editable "
                 "configuration, revisions and current IDD/catalog choices. Use taskResult with an exact "
                 "taskId to reopen its original assignment and report, optionally selecting commentId and offset. "
                 "A blocked Magnetic report is partial. Follow nextOffset to read the remaining text. "

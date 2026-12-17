@@ -96,6 +96,37 @@ afterEach(() => {
 });
 
 describe('Agent Builder deck persistence coordinator', () => {
+  it('persists a wire immediately and retains an undo across a pending revision', async () => {
+    const initial = deck('Initial', 0);
+    initial.nodes.push({ ...initial.nodes[0], id: 'worker', runtime: {
+      kind: 'hermes', mode: 'delegate', profile: 'worker',
+    } });
+    const props = args(initial);
+    props.lastPersistedBoardFingerprintRef.current = JSON.stringify({nodes: initial.nodes, edges: []});
+    const first = deferred<Response>();
+    const save = vi.fn().mockImplementationOnce(() => first.promise)
+      .mockResolvedValueOnce(response(initial, 'revision-2'));
+    vi.stubGlobal('fetch', save);
+    const { rerender } = renderHook((input: ReturnType<typeof args>) => useAgentBuilderAutosave(input),
+      { initialProps: props });
+    const connected = structuredClone(initial);
+    connected.edges.push({ id: 'wire', source: 'card_main', target: 'worker', edgeType: 'flow' });
+    props.lastDeckPersistReasonRef.current = 'canvas:connect';
+    rerender({ ...props, deck: connected });
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save.mock.calls[0][1].method).toBe('PUT');
+    expect(JSON.parse(save.mock.calls[0][1].body).document.edges).toEqual(connected.edges);
+    props.lastDeckPersistReasonRef.current = 'edge-delete';
+    rerender({ ...props, deck: initial });
+    expect(save).toHaveBeenCalledTimes(1);
+    await act(async () => { first.resolve(response(connected, 'revision-1')); });
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(save.mock.calls[1][1].body)).toMatchObject({
+      expectedRevision: 'revision-1', document: { edges: [] },
+    });
+    expect(props.setDeckRevision).toHaveBeenLastCalledWith('revision-2');
+  });
+
   it('removes an unsaved Card and its wires locally even when its transient marker is missing', async () => {
     const initial = deck('Initial', 0);
     const saved = structuredClone(initial);

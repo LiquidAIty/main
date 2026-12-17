@@ -118,5 +118,53 @@
     "buyingPowerUsd": 200000.0,
     "cumulativeExternalNetTransfersUsd": null,
     "sourceReceiptId": "alpaca-paper-account-snapshot/81c8bf7177818511cc5520a4"
+  },
+  {
+    "role": "main",
+    "paperOnly": true,
+    "accountId": "paper/e8792a6c6f54130081edfd31/9cb1",
+    "currency": "USD",
+    "observedAt": "2026-12-16T21:14:10.441807+00:00",
+    "equityUsd": 100230.33,
+    "cashUsd": 95247.86,
+    "buyingPowerUsd": 394942.34,
+    "cumulativeExternalNetTransfersUsd": null,
+    "sourceReceiptId": "alpaca-paper-account-snapshot/fff384225ee309acc19d2bed"
+  },
+  {
+    "role": "scalp",
+    "paperOnly": true,
+    "accountId": "paper/443f634ecf4678f71415ee9f/7560",
+    "currency": "USD",
+    "observedAt": "2026-12-16T21:14:10.441807+00:00",
+    "equityUsd": 100000.0,
+    "cashUsd": 100000.0,
+    "buyingPowerUsd": 200000.0,
+    "cumulativeExternalNetTransfersUsd": null,
+    "sourceReceiptId": "alpaca-paper-account-snapshot/c48d0f33941008407d9ab057"
+  },
+  {
+    "role": "main",
+    "paperOnly": true,
+    "accountId": "paper/e8792a6c6f54130081edfd31/9cb1",
+    "currency": "USD",
+    "observedAt": "2026-12-16T21:40:50.870936+00:00",
+    "equityUsd": 100237.78,
+    "cashUsd": 95247.86,
+    "buyingPowerUsd": 394963.22,
+    "cumulativeExternalNetTransfersUsd": null,
+    "sourceReceiptId": "alpaca-paper-account-snapshot/d8ad07fe1796d562bd4eaad5"
+  },
+  {
+    "role": "scalp",
+    "paperOnly": true,
+    "accountId": "paper/443f634ecf4678f71415ee9f/7560",
+    "currency": "USD",
+    "observedAt": "2026-12-16T21:40:50.871941+00:00",
+    "equityUsd": 100000.0,
+    "cashUsd": 100000.0,
+    "buyingPowerUsd": 200000.0,
+    "cumulativeExternalNetTransfersUsd": null,
+    "sourceReceiptId": "alpaca-paper-account-snapshot/7c130e9ab6f8362b64fa85cf"
   }
 ]

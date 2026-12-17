@@ -1,5 +1,5 @@
 # Entity: AgentGraph
-# Relationship: Authorizes exact Hermes status and result reads through Project mission admissions, run observations and native session receipts.
+# Relationship: Reads scoped task status, attempt history and results from the configured Hermes board using Project admissions and native receipts.
 # Entity: TaskGraphs
 # Relationship: Reopens scoped reports and the attributed worker's structured Hermes completion on the original attempt.
 
@@ -7,6 +7,7 @@ from contextlib import closing
 from datetime import datetime, timezone
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import re
 import sqlite3
@@ -15,7 +16,23 @@ from app.application_tool_error import ApplicationToolError
 
 
 _BOARD = "default"
-_DB = Path(__file__).resolve().parents[4] / "HermesLatest" / ".hermes" / "kanban.db"
+_HOME = Path(os.getenv("HERMES_KANBAN_HOME") or os.getenv("HERMES_HOME")
+             or Path(__file__).resolve().parents[4] / "HermesLatest" / ".hermes")
+_DB = Path(os.getenv("HERMES_KANBAN_DB") or _HOME / "kanban.db").expanduser()
+
+
+def _attempts(db, task_id, assignee):
+    """Only for a verified family member. Exclude worker credentials and session metadata."""
+    attempts = []
+    for row in db.execute("SELECT * FROM task_runs WHERE task_id=? AND profile=? ORDER BY id",
+                          (task_id, assignee)):
+        run = dict(row)
+        reason = run.get("error") or (run.get("summary") if run["outcome"] in
+                  ("blocked", "failed", "crashed", "timed_out", "reclaimed", "error") else None)
+        attempts.append(dict(attemptId=str(run["id"]), status=run.get("status"), outcome=run["outcome"],
+                             startedAt=run.get("started_at"), endedAt=run.get("ended_at"),
+                             reason=reason[:600] if reason else None))
+    return attempts
 
 
 def _team_completion(db, project_id, deck_id, task_id):
@@ -128,6 +145,7 @@ def read_task_status(project_id, deck_id, *, task_id):
                 WHERE t.id=?
             """, (task_id,)).fetchone()
             # Never reveal a linked task merely because it gates a known mission.
+            attempts = _attempts(db, task_id, row["assignee"])
             dependencies = db.execute("""
                 SELECT DISTINCT p.id,p.assignee,p.status FROM tasks t
                 JOIN task_links l ON t.id=l.child_id JOIN tasks p ON p.id=l.parent_id
@@ -155,7 +173,7 @@ def read_task_status(project_id, deck_id, *, task_id):
     return dict(taskId=task_id, rootTaskId=root, projectId=project_id, deckId=deck_id,
                 status=status, nativeStatus=row["status"], assignee=row["assignee"],
                 attemptId=str(row["id"]) if same_agent and row["id"] is not None else None,
-                attemptOutcome=row["outcome"] if same_agent else None,
+                attemptOutcome=row["outcome"] if same_agent else None, attempts=attempts,
                 waitingOn=[dict(taskId=p["id"], assignee=p["assignee"], nativeStatus=p["status"])
                            for p in dependencies[:32]], truncated=len(dependencies) > 32)
 

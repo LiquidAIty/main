@@ -8,7 +8,7 @@
 # Entity: Builder Card
 # Relationship: This file permits authenticated Builder to change only non-core blue worker membership and protects orange and core Team wiring.
 # Entity: TaskGraphs
-# Relationship: Routes scoped Canvas task reads to status metadata or the original assignment and attributed report.
+# Relationship: Routes scoped mission discovery and task reads to status metadata or the original assignment and attributed report.
 
 from __future__ import annotations
 
@@ -39,6 +39,14 @@ def saved_canvas_operation_schema(name: str) -> dict[str, Any]:
                 "deckId": text,
                 "cardId": text,
                 "includeCatalog": {"type": "boolean"},
+                "missions": {"type":"object","additionalProperties":False,"properties":{
+                    "query":{"type":"string","minLength":1,"maxLength":200},
+                    "agent":{"type":"string","minLength":1,"maxLength":120},
+                    "date":{"type":"string","format":"date"},
+                    "status":{"type":"string","minLength":1,"maxLength":32},
+                    "rootTaskId":{"type":"string","pattern":"^t_[a-f0-9]{8}$"},
+                    "limit":{"type":"integer","minimum":1,"maximum":20},
+                    "offset":{"type":"integer","minimum":0}}},
                 "taskResult": {"type": "object", "properties": {"taskId": {"type": "string", "pattern": "^t_[a-f0-9]{8}$"},
                    "statusOnly": {"type": "boolean"},
                    "commentId": {"type": "integer", "minimum": 1}, "offset": {"type": "integer", "minimum": 0}},
@@ -88,19 +96,9 @@ async def canvas_inspect(args: dict[str, Any]) -> dict[str, Any]:
 
     project_id = str(args["projectId"]).strip()
     deck_id = str(args["deckId"]).strip()
-    if args.get("taskResult") is not None:
-        from app.python_models.native_task_result import read_task_status
-        from app.python_models.magnetic_deliverable import read_deliverable
-        task = args["taskResult"]
-        if not isinstance(task, dict) or type(task.get("statusOnly", False)) is not bool:
-            raise ApplicationToolError("Invalid Hermes task selection.")
-        if task.get("statusOnly"):
-            if "commentId" in task or "offset" in task:
-                raise ApplicationToolError("Status reads cannot select commentId or offset.")
-            return await asyncio.to_thread(read_task_status, project_id, deck_id, task_id=task.get("taskId"))
-        return await asyncio.to_thread(
-            read_deliverable, project_id, deck_id, task_id=task.get("taskId"),
-            comment_id=task.get("commentId"), offset=task.get("offset", 0))
+    if "missions" in args or "taskResult" in args:
+        from app.python_models.magnetic_deliverable import inspect_missions
+        return await asyncio.to_thread(inspect_missions, project_id, deck_id, args)
     deck, revision = await asyncio.to_thread(
         _load_saved_deck, project_id, deck_id
     )

@@ -105,5 +105,7 @@ The canonical full-stack launcher is:
 npm run dev:fresh
 ```
 
-It owns the supported local application tree. Do not start duplicate component processes to work around a
-failed owner. The active task conversation records the current proof boundary and unresolved prerequisites.
+The command builds the workspace extension and installs it into the existing Joomla site when its
+package changes. It starts missing local services and keeps running services in place. Open the
+[Joomla workspace](http://127.0.0.1:4173/) for Preview. Saved canvas edits persist through the
+Project API without a rebuild or service restart.

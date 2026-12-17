@@ -1,6 +1,6 @@
 /**
  * Entity: Creative Canvas
- * Relationship: Edits Home frames with a pointer palette, scopes slide navigation to the chosen report and shares the selection with Main.
+ * Relationship: Edits Home frames with a pointer palette and scopes slide navigation to the chosen report.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type DragEvent, type KeyboardEvent } from 'react';
 import { ReactFlow, type ReactFlowInstance, type Viewport } from '@xyflow/react';
@@ -134,14 +134,13 @@ function safeSvg(source: string): string {
   return new XMLSerializer().serializeToString(doc.documentElement);
 }
 
-export default function HomeCanvas({ projectId, active=true, homeVisit=0, onViewChange, bookReader, placement, onPlaced }: {
+export default function HomeCanvas({ projectId, active=true, homeVisit=0, bookReader, placement, onPlaced }: {
   homeVisit?:number;
   bookReader?:BookReader;
   placement?:{bookId:string;symbol:string;latest:boolean};
   onPlaced?:()=>void;
   projectId: string;
   active?: boolean;
-  onViewChange?: (view:Record<string,unknown>|null)=>void;
 }) {
   const endpoint = `/api/projects/${encodeURIComponent(projectId)}/creative-canvas`;
   const cameraKey=`liquidaity.home-canvas.camera.${projectId}`;
@@ -713,16 +712,6 @@ export default function HomeCanvas({ projectId, active=true, homeVisit=0, onView
     ...slides.filter(frame=>frame.id!==id&&coverFor(frame)?.id===id),
   ];
   const activeCover=articleFrame&&coverFor(articleFrame);
-  useLayoutEffect(()=>{
-    if(!active||!onViewChange)return;
-    onViewChange(articleFrame ? {
-      reportId:activeCover?.id, report:activeCover?.name, frameId:articleFrame.id, slide:articleFrame.name,
-      objectId:selectedObject?.id,
-      excerpt:layout.objects.filter(o=>o.frameId===articleFrame.id&&o.type==='text'&&!pages[o.pageKey]?.dirty)
-        .sort((a,b)=>a.y-b.y).map(o=>pages[o.pageKey]?.text.trim()).filter(Boolean).join('\n').slice(0,1800)
-    } : null);
-    return ()=>onViewChange(null);
-  },[active,onViewChange,activeCover,articleFrame,selectedObject,layout.objects,pages]);
   const covers=slides.filter(frame=>!frame.parentId);
   const selectedTour=presenting && returnView.current?.publication ? framesById.get(returnView.current.publication)
     : activeCover&&publicationSlides(activeCover.id).length ? activeCover : undefined;

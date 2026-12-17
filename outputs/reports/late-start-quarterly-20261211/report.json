@@ -1,7 +1,7 @@
 {
   "studyId": "late-start-quarterly-20261211",
-  "reportedAtUtc": "2026-12-15T21:21:26.038873+00:00",
-  "measurementCutoffUtc": "2026-12-15T21:21:26.038873+00:00",
+  "reportedAtUtc": "2026-12-16T21:40:50.899424+00:00",
+  "measurementCutoffUtc": "2026-12-16T21:40:50.899424+00:00",
   "phase": "in_window",
   "receiptSource": {
     "status": "available",
@@ -42,14 +42,14 @@
       "benchmark": {
         "status": "marked",
         "firstSession": "2026-12-11",
-        "lastMarkedSession": "2026-12-15",
+        "lastMarkedSession": "2026-12-16",
         "entryPriceUsd": 702.88,
-        "markPriceUsd": 688.535,
-        "ordinaryUnderlyingReturn": -0.020408889141816565,
-        "grossDirectionalPnlUsdPerReferenceShare": -14.345000000000027,
-        "profitPerInvestedDollar": -0.020408889141816565,
-        "investedDollarDaysPerReferenceShare": 3001.883333333333,
-        "grossPnlPerInvestedDollarDay": -0.004778666725888757,
+        "markPriceUsd": 696.11,
+        "ordinaryUnderlyingReturn": -0.009631800591850646,
+        "grossDirectionalPnlUsdPerReferenceShare": -6.769999999999982,
+        "profitPerInvestedDollar": -0.009631800591850646,
+        "investedDollarDaysPerReferenceShare": 3704.7633333333333,
+        "grossPnlPerInvestedDollarDay": -0.0018273771873866837,
         "source": {
           "entry": "outputs/reports/late-start-quarterly-20261211/market/SPY/market.json",
           "mark": "outputs/reports/late-start-quarterly-20261211/market/SPY/market.json"
@@ -71,7 +71,7 @@
         },
         {
           "date": "2026-12-16",
-          "status": "future"
+          "status": "observed"
         },
         {
           "date": "2026-12-17",
@@ -116,14 +116,14 @@
       "benchmark": {
         "status": "marked",
         "firstSession": "2026-12-11",
-        "lastMarkedSession": "2026-12-15",
+        "lastMarkedSession": "2026-12-16",
         "entryPriceUsd": 341.4,
-        "markPriceUsd": 339.14,
-        "ordinaryUnderlyingReturn": -0.006619800820152288,
-        "grossDirectionalPnlUsdPerReferenceShare": -2.259999999999991,
-        "profitPerInvestedDollar": -0.006619800820152288,
-        "investedDollarDaysPerReferenceShare": 1458.0624999999998,
-        "grossPnlPerInvestedDollarDay": -0.00155000214325517,
+        "markPriceUsd": 335.09,
+        "ordinaryUnderlyingReturn": -0.01848271821909784,
+        "grossDirectionalPnlUsdPerReferenceShare": -6.310000000000002,
+        "profitPerInvestedDollar": -0.01848271821909784,
+        "investedDollarDaysPerReferenceShare": 1799.4625,
+        "grossPnlPerInvestedDollarDay": -0.003506602666073898,
         "source": {
           "entry": "outputs/reports/late-start-quarterly-20261211/market/GLD/market.json",
           "mark": "outputs/reports/late-start-quarterly-20261211/market/GLD/market.json"
@@ -145,7 +145,7 @@
         },
         {
           "date": "2026-12-16",
-          "status": "future"
+          "status": "observed"
         },
         {
           "date": "2026-12-17",
@@ -190,14 +190,14 @@
       "benchmark": {
         "status": "marked",
         "firstSession": "2026-12-11",
-        "lastMarkedSession": "2026-12-15",
+        "lastMarkedSession": "2026-12-16",
         "entryPriceUsd": 129.39,
-        "markPriceUsd": 127.4,
-        "ordinaryUnderlyingReturn": -0.015379859339979759,
-        "grossDirectionalPnlUsdPerReferenceShare": 1.9899999999999807,
-        "profitPerInvestedDollar": 0.015379859339979759,
-        "investedDollarDaysPerReferenceShare": 552.6031249999999,
-        "grossPnlPerInvestedDollarDay": 0.0036011377966781877,
+        "markPriceUsd": 132.36,
+        "ordinaryUnderlyingReturn": 0.022953860421980273,
+        "grossDirectionalPnlUsdPerReferenceShare": -2.9700000000000273,
+        "profitPerInvestedDollar": -0.022953860421980273,
+        "investedDollarDaysPerReferenceShare": 681.993125,
+        "grossPnlPerInvestedDollarDay": -0.004354882609703767,
         "source": {
           "entry": "outputs/reports/late-start-quarterly-20261211/market/USO/market.json",
           "mark": "outputs/reports/late-start-quarterly-20261211/market/USO/market.json"
@@ -219,7 +219,7 @@
         },
         {
           "date": "2026-12-16",
-          "status": "future"
+          "status": "observed"
         },
         {
           "date": "2026-12-17",
@@ -590,14 +590,14 @@
         "role": "main",
         "paperOnly": true,
         "currency": "USD",
-        "observedAt": "2026-12-15T21:21:26.030953+00:00",
-        "sourceReceiptId": "alpaca-paper-account-snapshot/9faa45646ad97a9ee2874d4c",
-        "equityUsd": 100359.95,
+        "observedAt": "2026-12-16T21:40:50.870936+00:00",
+        "sourceReceiptId": "alpaca-paper-account-snapshot/d8ad07fe1796d562bd4eaad5",
+        "equityUsd": 100237.78,
         "cashUsd": 95247.86,
-        "buyingPowerUsd": 395305.31,
+        "buyingPowerUsd": 394963.22,
         "cumulativeExternalNetTransfersUsd": null
       },
-      "equityChangeUsd": 51.55999999999767,
+      "equityChangeUsd": -70.61000000000058,
       "netPnlUsd": null,
       "returnOnOpeningEquity": null
     },
@@ -609,8 +609,8 @@
         "role": "scalp",
         "paperOnly": true,
         "currency": "USD",
-        "observedAt": "2026-12-15T21:21:26.030953+00:00",
-        "sourceReceiptId": "alpaca-paper-account-snapshot/81c8bf7177818511cc5520a4",
+        "observedAt": "2026-12-16T21:40:50.871941+00:00",
+        "sourceReceiptId": "alpaca-paper-account-snapshot/7c130e9ab6f8362b64fa85cf",
         "equityUsd": 100000.0,
         "cashUsd": 100000.0,
         "buyingPowerUsd": 200000.0,
@@ -623,8 +623,8 @@
   },
   "admissionSnapshot": "admission.json",
   "refresh": {
-    "slot": "2026-12-15",
-    "attemptedAtUtc": "2026-12-15T21:21:18.709230+00:00",
+    "slot": "2026-12-16",
+    "attemptedAtUtc": "2026-12-16T21:40:39.319985+00:00",
     "complete": true,
     "regularSessions": {
       "2026-12-10": {
@@ -680,31 +680,48 @@
       },
       "2026-12-15": {
         "SPY": {
-          "status": "captured",
+          "status": "retained",
           "barCount": 78,
           "inputSha256": "0873857e214eb74a44d3c1385f55365ceafc1bda2f2eca9520c7ddf986deb253"
         },
         "GLD": {
-          "status": "captured",
+          "status": "retained",
           "barCount": 78,
           "inputSha256": "638bc8ab0f0f8bd99f20a5bf337841923e8695bc73ccf217390b6d16af7ebca3"
         },
         "USO": {
-          "status": "captured",
+          "status": "retained",
           "barCount": 78,
           "inputSha256": "807bd56f78fb80e3669a54947cabab04a6aa4db784b291117b108495185af17e"
+        }
+      },
+      "2026-12-16": {
+        "SPY": {
+          "status": "captured",
+          "barCount": 78,
+          "inputSha256": "fb66db231d1fc16d178c289209bc3daf3a90335a8c2c70902fd2f37980c70fa6"
+        },
+        "GLD": {
+          "status": "captured",
+          "barCount": 78,
+          "inputSha256": "936005d807400854460ea3e241989a8040cc8047e976455ee9fd3f49a2cf2b37"
+        },
+        "USO": {
+          "status": "captured",
+          "barCount": 78,
+          "inputSha256": "d64941f15696c41990a1744f587b69b7db71a65d53132b1d3104cdbf19bb8d08"
         }
       }
     },
     "paperAccounts": {
       "main": {
         "status": "observed",
-        "observedAt": "2026-12-15T21:21:26.030953+00:00",
+        "observedAt": "2026-12-16T21:40:50.870936+00:00",
         "accountEnding": "9cb1"
       },
       "scalp": {
         "status": "observed",
-        "observedAt": "2026-12-15T21:21:26.030953+00:00",
+        "observedAt": "2026-12-16T21:40:50.871941+00:00",
         "accountEnding": "7560"
       }
     }
