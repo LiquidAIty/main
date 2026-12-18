@@ -1,3 +1,5 @@
+# Entity: Automated Trading Bots
+# Relationship: Provides the executable daily bot implementations and dispatch, including the channel_20_10/Turtle strategy, while preserving each bot-specific Entity above and below.
 # Entity: Trading
 # Relationship: Composes daily LumiBot entries, protective exits, and Count-based position management.
 # Entity: Turtle

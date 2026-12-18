@@ -1,3 +1,5 @@
+# Entity: Automated Trading Bots
+# Relationship: Defines the executable indicator-bot rule presets (EMA, SMA, RSI, MACD, Bollinger, Donchian and volume trend) used by the registered strategy dispatch.
 # Entity: Trading
 # Relationship: Shares original completed-bar indicator comparisons with charts, trading and the Quant Optimizer.
 # Entity: EMA crossover

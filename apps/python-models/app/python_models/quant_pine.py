@@ -1,3 +1,5 @@
+# Entity: Automated Trading Bots
+# Relationship: Executes Automated Trading Bots daily and Workbench signals through PineWASM and reconciles fills, marks and result contracts.
 # Entity: Trading
 # Relationship: Runs Quant and Workbench daily signals through PineWASM and reconciles fills, forecast permissions and account marks with the existing result contracts.
 
@@ -313,4 +315,3 @@ def run_batch(evaluator,configs,first,last,capital):
             completedTrades=arm['completedTrades'],openTrade=arm['openTrade'],blocked=arm['orderStatuses']))
     for record in results:record['executionPath']['batchSeconds']=monotonic()-begin
     return results
-

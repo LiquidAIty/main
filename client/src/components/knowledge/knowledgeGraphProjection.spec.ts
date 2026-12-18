@@ -20,6 +20,7 @@ import {
   composeThinkKnowPresentation as composeAuthorityThinkKnowPresentation,
   composeVisibleGraphLayers,
   displayedEntityMap,
+  fuzzyEntityNameMatch,
   graphNodeImportance,
   knowledgePhysicsProjection,
   type GraphProjectionV1,
@@ -35,6 +36,22 @@ const empty = (authority: 'thinkgraph' | 'knowgraph'): GraphProjectionV1 => ({
   projectId: 'project-1',
   nodes: [],
   edges: [],
+});
+
+it('resolves normalized Entity names and reports close fuzzy candidates without merging them', () => {
+  const candidates = [
+    { id: 'think:atb', label: 'Automated Trading Bots' },
+    { id: 'think:rsi', label: 'RSI mean reversion' },
+    { id: 'think:turtle-system', label: 'Turtle System 1' },
+    { id: 'think:turtle-trading', label: 'Turtle trading' },
+  ];
+  expect(fuzzyEntityNameMatch('automated_trading-bots', candidates)).toMatchObject({ status: 'matched', entity: { id: 'think:atb' } });
+  expect(fuzzyEntityNameMatch('RSI  Mean   Reversion', candidates)).toMatchObject({ status: 'matched', entity: { id: 'think:rsi' } });
+  expect(fuzzyEntityNameMatch('Completely unrelated', candidates)).toMatchObject({ status: 'unmatched' });
+  const ambiguous = fuzzyEntityNameMatch('Turtle', candidates);
+  expect(ambiguous.status).toBe('ambiguous');
+  expect(ambiguous.entity).toBeUndefined();
+  expect(ambiguous.candidates.map(candidate => candidate.label)).toEqual(expect.arrayContaining(['Turtle System 1', 'Turtle trading']));
 });
 
 it('produces identical Jev weights, node mass and settled XYZ with or without agent connections', () => {

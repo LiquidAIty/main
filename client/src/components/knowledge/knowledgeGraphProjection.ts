@@ -519,6 +519,54 @@ function codeProviderRenderId(providerId: string): string {
   return `codegraph:${encodeURIComponent(providerId)}`;
 }
 
+type EntityNameCandidate = { id: string; label: string };
+type EntityNameMatch = {
+  status: 'matched' | 'ambiguous' | 'unmatched';
+  entity?: EntityNameCandidate;
+  candidates: Array<EntityNameCandidate & { score: number }>;
+};
+
+function normalizedEntityName(value: string): string {
+  return value.normalize('NFKC').toLowerCase().replace(/[_/.,:;+\-]+/g, ' ').replace(/[^\p{L}\p{N}\s]/gu, '').replace(/\s+/g, ' ').trim();
+}
+
+function diceBigrams(a: string, b: string): number {
+  if (a === b) return 1;
+  if (a.length < 2 || b.length < 2) return 0;
+  const pairs = new Map<string, number>();
+  for (let i = 0; i < a.length - 1; i++) { const p = a.slice(i, i + 2); pairs.set(p, (pairs.get(p) || 0) + 1); }
+  let overlap = 0;
+  for (let i = 0; i < b.length - 1; i++) { const p = b.slice(i, i + 2); const n = pairs.get(p) || 0; if (n > 0) { overlap++; pairs.set(p, n - 1); } }
+  return 2 * overlap / Math.max(1, a.length - 1 + b.length - 1);
+}
+
+function entityNameScore(a: string, b: string): number {
+  if (a === b) return 1;
+  const ta = new Set(a.split(' ').filter(Boolean));
+  const tb = new Set(b.split(' ').filter(Boolean));
+  const overlap = [...ta].filter(token => tb.has(token)).length;
+  if (!overlap) return 0;
+  const tokenDice = 2 * overlap / Math.max(1, ta.size + tb.size);
+  const subset = overlap === Math.min(ta.size, tb.size) ? 1 : 0;
+  return 0.5 * tokenDice + 0.35 * diceBigrams(a, b) + 0.15 * subset;
+}
+
+/** Fuzzy Entity identity for CodeGraph Feature labels: unique best normalized match wins; close ties are reported. */
+export function fuzzyEntityNameMatch(featureName: string, candidates: EntityNameCandidate[]): EntityNameMatch {
+  const key = normalizedEntityName(featureName);
+  if (!key) return { status: 'unmatched', candidates: [] };
+  const exact = candidates.filter(candidate => normalizedEntityName(candidate.label) === key);
+  if (exact.length === 1) return { status: 'matched', entity: exact[0], candidates: [{ ...exact[0], score: 1 }] };
+  if (exact.length > 1) return { status: 'ambiguous', candidates: exact.map(candidate => ({ ...candidate, score: 1 })) };
+  const scored = candidates.map(candidate => ({ ...candidate, score: entityNameScore(key, normalizedEntityName(candidate.label)) }))
+    .filter(candidate => candidate.score >= 0.5).sort((a, b) => b.score - a.score);
+  if (!scored.length) return { status: 'unmatched', candidates: [] };
+  if (scored.length === 1 || scored[0].score - scored[1].score >= 0.2) {
+    return { status: 'matched', entity: scored[0], candidates: scored.slice(0, 3) };
+  }
+  return { status: 'ambiguous', candidates: scored.slice(0, 3) };
+}
+
 export function composeVisibleGraphLayers(
   thinkProjection: GraphProjectionV1,
   knowProjection: GraphProjectionV1,
@@ -557,13 +605,20 @@ export function composeVisibleGraphLayers(
   for (const node of joined.projection.nodes) {
     entitiesByName.set(node.label, [...(entitiesByName.get(node.label) || []), node]);
   }
+  const entityCandidates = joined.projection.nodes.map(node => ({ id: node.id, label: node.label }));
+  const fuzzyMatches = new Map<string, EntityNameMatch>();
+  const matchFeature = (featureName: string) => {
+    let match = fuzzyMatches.get(featureName);
+    if (!match) { match = fuzzyEntityNameMatch(featureName, entityCandidates); fuzzyMatches.set(featureName, match); }
+    return match;
+  };
   const associatedKnowledgeIds = new Set<string>();
   const expandedFeature = codeProjection.nodes.find(node => node.id === expandedCodeFeatureId
     && node.properties?.recordKind === 'feature');
-  const originMatches = expandedFeature && layerVisibility.codegraph && originEntityId
-    ? entitiesByName.get(String(expandedFeature.properties?.featureName)) : undefined;
-  const origin = originMatches?.length === 1 && originMatches[0].id === originEntityId
-    ? originMatches[0] : undefined;
+  const originMatch = expandedFeature && layerVisibility.codegraph && originEntityId
+    ? matchFeature(String(expandedFeature.properties?.featureName)) : undefined;
+  const origin = originMatch?.status === 'matched' && originMatch.entity?.id === originEntityId
+    ? joined.projection.nodes.find(node => node.id === originEntityId) : undefined;
   if (origin && expandedFeature) {
     associatedKnowledgeIds.add(origin.id);
     codeNodeVariants.set(origin.id, expandedFeature);
@@ -583,8 +638,9 @@ export function composeVisibleGraphLayers(
     : codeProjection.nodes.filter(node => node.properties?.recordKind === 'feature');
   const codeNodes = layerVisibility.codegraph
     ? codeRecords.flatMap(node => {
-      const matches = !expandedFeature ? entitiesByName.get(String(node.properties?.featureName)) : undefined;
-      const joinedEntity = matches?.length === 1 ? matches[0] : undefined;
+      const match = !expandedFeature ? matchFeature(String(node.properties?.featureName)) : undefined;
+      const joinedEntity = match?.status === 'matched' && match.entity
+        ? joined.projection.nodes.find(entity => entity.id === match.entity?.id) : undefined;
       const visualId = joinedEntity?.id || codeProviderRenderId(node.id);
       codeNodeVariants.set(visualId, node);
       visualNodeIdByCodeProviderMember.set(node.id, visualId);
@@ -592,7 +648,11 @@ export function composeVisibleGraphLayers(
         associatedKnowledgeIds.add(joinedEntity.id);
         return [];
       }
-      return [{ ...node, id: visualId, authority: 'codegraph' as const }];
+      return [{
+        ...node, id: visualId, authority: 'codegraph' as const,
+        ...(match?.status === 'ambiguous' ? { properties: { ...node.properties,
+          entityMatch: { status: 'ambiguous', candidates: match.candidates.map(({ id, label, score }) => ({ id, label, score: Number(score.toFixed(3)) })) } } } : {}),
+      }];
     }) : [];
   const visibleCodeNodeIds = new Set([...joined.projection.nodes, ...codeNodes].map(node => node.id));
   const codeEdges = layerVisibility.codegraph && expandedFeature

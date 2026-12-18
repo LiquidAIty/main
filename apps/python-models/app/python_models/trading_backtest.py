@@ -1,4 +1,6 @@
 """Bounded use of the installed trading strategies, with simulation only."""
+# Entity: Automated Trading Bots
+# Relationship: Registers supported bot strategy identifiers and dispatches them to their actual executable daily or PineWASM implementations.
 # Entity: Trading
 # Relationship: Binds supported daily Workbench and saved-path strategies to PineWASM and preserves the specialist order callbacks and scoped Quant evidence.
 # Entity: Turtle

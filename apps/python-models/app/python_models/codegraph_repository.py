@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 import stat
@@ -41,6 +42,22 @@ def developer_checkout_allowed(project_id: str, deck_id: str) -> bool:
         return cursor.fetchone() is not None
 
 
+def developer_checkout(project_id: str | None, deck_id: str | None) -> Path | None:
+    """Explicit local-owner binding to the actual repository working tree."""
+    if not project_id or not deck_id:
+        return None
+    try:
+        binding = json.loads((_LOCAL_PROJECT_CODE_ROOT / "development-binding.json").read_text(encoding="utf-8"))
+        if binding.get("projectId") != project_id or binding.get("deckId") != deck_id:
+            return None
+        root = Path(str(binding.get("repository") or "")).resolve(strict=True)
+        if root != _LOCAL_PROJECT_CODE_ROOT.parent.resolve(strict=True) or not root.is_dir():
+            return None
+        return root if developer_checkout_allowed(project_id, deck_id) else None
+    except Exception:
+        return None
+
+
 def installed_checkout(project_id: str | None = None, deck_id: str | None = None) -> tuple[str, Path]:
     """Only the service's own watcher and provider startup may omit a request identity."""
     from app.team_operations import installed_project_scope
@@ -48,6 +65,10 @@ def installed_checkout(project_id: str | None = None, deck_id: str | None = None
     try:
         scope = installed_project_scope()
         project, deck = scope["projectId"], scope["deckId"]
+        if project_id and deck_id and project_id == project and deck_id == deck:
+            developer = developer_checkout(project_id, deck_id)
+            if developer is not None:
+                return project, developer
         if (project_id, deck_id) not in ((None, None), (project, deck)):
             raise ValueError
         if not project or saved_cards._validated_project_code_folder(project) != project:

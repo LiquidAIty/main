@@ -1,3 +1,5 @@
+# Entity: Automated Trading Bots
+# Relationship: Defines source-attributed executable daily signal rules consumed by the shared indicator bot evaluator.
 # Entity: Trading
 # Relationship: Defines source-attributed single-instrument daily signal rules for the shared indicator bot evaluator.
 

@@ -48,7 +48,10 @@ _FEATURE_RELATIONSHIP = re.compile(
 )
 
 
-def _provider_scope() -> dict[str, str]:
+def _provider_scope(context: dict[str, Any] | None = None) -> dict[str, str]:
+    # An explicitly bound local developer checkout uses the canonical CBM project.
+    if context and repository.developer_checkout(context.get("projectId"), context.get("deckId")):
+        return {"project": _CODEGRAPH_PROJECT}
     # The hosted MCP adapter resolves the actual CBM name on its trusted connection.
     return {} if repository.scoped() else {"project": _CODEGRAPH_PROJECT}
 
@@ -72,9 +75,10 @@ def read_codegraph_exact(
     if not project_id or not deck_id or not card_id:
         raise GraphReadError("codegraph_context_missing")
     root = repository.installed_checkout(project_id, deck_id)[1] if repository.scoped() else _REPO_ROOT
+    context = {"projectId": project_id, "deckId": deck_id}
     calls: list[tuple[str, dict[str, Any]]] = [
         ("cbm.get_code_snippet", {
-            **_provider_scope(),
+            **_provider_scope(context),
             "qualified_name": requested_qualified_name,
             "include_neighbors": False,
             "format": "json",
@@ -82,7 +86,7 @@ def read_codegraph_exact(
     ]
     if bounded_expansion:
         calls.append(("cbm.trace_path", {
-            **_provider_scope(),
+            **_provider_scope(context),
             "function_name": requested_qualified_name,
             "direction": "both",
             "depth": bounded_expansion,
@@ -422,7 +426,7 @@ def _strategy_contributions(context: dict[str, Any], paths: list[str]) -> list[d
     [result] = call_graph_read_tools(
         project_id=context["projectId"], deck_id=context["deckId"], card_id=context["cardId"],
         calls=[("cbm.query_graph", {
-            **_provider_scope(),
+            **_provider_scope(context),
             "query": f"MATCH (n:Function) WHERE n.file_path IN {json.dumps(file_names)} "
                      f"AND n.name IN {json.dumps(symbols)} RETURN n.file_path AS path, "
                      "n.name AS symbol, n.qualified_name AS qualified",
@@ -455,9 +459,9 @@ def _category_source_paths(context: dict[str, Any]) -> list[str]:
         results = call_graph_read_tools(
             project_id=context["projectId"], deck_id=context["deckId"], card_id=context["cardId"],
             calls=[("cbm.search_code", {
-                **_provider_scope(), "pattern": "Entity:",
+                **_provider_scope(context), "pattern": "Entity:",
                 **({} if repository.scoped() else {
-                    "path_filter": r"^(apps|client|services)/|^vite\.config\.ts$|^packages/nx-joomla/workspace/build\.cjs$",
+                    "path_filter": r"^(apps|client|services|agent-products|scripts|integrations|deploy|skills|\.agents/skills|packages)/|^vite\.config\.ts$",
                 }),
                 "mode": "files", "format": "json", "result_limit": 200,
                 **offsets, "raw_limit": 200, "max_output_tokens": 16000,
@@ -487,7 +491,8 @@ def _checkout_source_paths(root: Path | None = None) -> set[str] | None:
     if not git.exists() or (repository.scoped() and (not git.is_dir() or git.is_symlink())):
         return None
     paths = [] if repository.scoped() else [
-        "apps", "client", "services", "packages/nx-joomla/workspace/build.cjs", "vite.config.ts",
+        "apps", "client", "services", "agent-products", "scripts", "integrations", "deploy",
+        "skills", ".agents/skills", "packages", "vite.config.ts",
     ]
     try:
         listing = subprocess.run(
@@ -527,7 +532,7 @@ def _codegraph_freshness(
         results = call_graph_read_tools(
             project_id=context["projectId"], deck_id=context["deckId"], card_id=context["cardId"],
             calls=[(operation, {
-                **_provider_scope(), "paths": batch, "path_limit": len(batch),
+                **_provider_scope(context), "paths": batch, "path_limit": len(batch),
                 "path_offset": 0, "diagnostics": "none", "format": "json",
             }) for batch in batches],
             deadline_seconds=min(20, 3 + len(batches)),
@@ -608,7 +613,7 @@ def _indexed_paths(context: dict[str, Any], paths: list[str]) -> set[str]:
     results = call_graph_read_tools(
         project_id=context["projectId"], deck_id=context["deckId"], card_id=context["cardId"],
         calls=[("cbm.query_graph", {
-            **_provider_scope(),
+            **_provider_scope(context),
             "query": (f"MATCH (a:File) WHERE a.file_path IN {json.dumps(batch)} "
                       "RETURN DISTINCT a.file_path AS selected"),
             "format": "json", "max_rows": len(batch), "max_output_tokens": 24_000,
@@ -785,7 +790,7 @@ def _read_codegraph_files(context: dict[str, Any], requested_paths: list[str]) -
         ("incoming", "(a)<-[r:CALLS|IMPORTS]-(b)"),
     ):
         pending.append((direction, {
-            **_provider_scope(),
+            **_provider_scope(context),
             "query": (
                 f"MATCH {pattern} WHERE a.file_path IN {literals} "
                 "RETURN DISTINCT a.file_path AS selected, b.file_path AS neighbor, type(r) AS predicate"
