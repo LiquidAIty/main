@@ -1,0 +1,17 @@
+{
+  "$schema": "https://developer.joomla.org/schemas/json-schema/web_assets.json",
+  "name": "atum_liquidaity",
+  "version": "1.0.0",
+  "description": "LiquidAIty Creator color overrides for Atum's user.css slot.",
+  "license": "GPL-2.0-or-later",
+  "assets": [
+    {
+      "name": "template.user",
+      "description": "LiquidAIty Creator color-only override.",
+      "type": "style",
+      "uri": "media/templates/administrator/atum_liquidaity/css/user.css",
+      "weight": 500,
+      "dependencies": ["template.active", "template.active.language"]
+    }
+  ]
+}

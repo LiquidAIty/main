@@ -1,0 +1,48 @@
+{
+  "name": "liquidaity-creator",
+  "version": "1.0.0",
+  "purpose": "Shared color and CalmTech state values for the Joomla administrator and DSH Creator theme. Solid surfaces only; Liquidmorphism film treatment remains exclusive to the LiquidAIty front end.",
+  "provenance": {
+    "palette": "client/src/components/graph/graphVisualTokens.ts",
+    "frontEndFilm": "client/src/components/graph/liquidFilm.css",
+    "joomlaLightBase": "installed Atum 6.2.0 template.css"
+  },
+  "modes": {
+    "dark": {
+      "surfaceBase": "#0B0E12",
+      "surfaceLayer1": "#11161D",
+      "surfaceLayer2": "#161E25",
+      "surfaceOverlay": "#11161D",
+      "sidebar": "#11161D",
+      "textPrimary": "#F5F7FA",
+      "textSecondary": "#A7B0BA",
+      "borderSubtle": "rgba(167, 176, 186, 0.24)",
+      "borderStrong": "rgba(167, 176, 186, 0.28)",
+      "brand": "#4FA2AD",
+      "executionBlue": "#22B8C7",
+      "selectionOrange": "#F2A64A",
+      "inactiveGray": "#D0D0D0"
+    },
+    "light": {
+      "surfaceBase": "#F0F4FB",
+      "surfaceLayer1": "#FFFFFF",
+      "surfaceLayer2": "#F8F9FA",
+      "surfaceOverlay": "#FFFFFF",
+      "sidebar": "#FFFFFF",
+      "textPrimary": "#212529",
+      "textSecondary": "#495057",
+      "borderSubtle": "#DEE2E6",
+      "borderStrong": "#CDCDCD",
+      "brand": "#2A69B8",
+      "executionBlue": "#2A69B8",
+      "selectionOrange": "#C97C2A",
+      "inactiveGray": "#666E76"
+    }
+  },
+  "calmTech": {
+    "inactive": "gray",
+    "selected": "orange",
+    "running": "blue",
+    "preserveSystemStates": ["success", "warning", "error"]
+  }
+}

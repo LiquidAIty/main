@@ -1,0 +1,241 @@
+/*
+ * LiquidAIty Creator — Atum child color overrides.
+ * Solid, opaque surfaces only. No layout, shape, spacing, type or motion changes.
+ * Warning, error, success, info and publishing-state colors remain Atum's.
+ * Values mirror integrations/liquidaity-creator/design-tokens.json.
+ */
+
+/* Light base (Atum's own light values) with LiquidAIty’s blue/orange for actions. */
+html:root {
+  --liq-surface-base: #F0F4FB;
+  --liq-surface-1: #FFFFFF;
+  --liq-surface-2: #F8F9FA;
+  --liq-overlay: #FFFFFF;
+  --liq-sidebar: #FFFFFF;
+  --liq-text: #212529;
+  --liq-text-muted: #495057;
+  --liq-border: #DEE2E6;
+  --liq-border-strong: #CDCDCD;
+  --liq-brand: #2A69B8;
+  --liq-blue: #2A69B8;
+  --liq-orange: #C97C2A;
+  --liq-inactive: #666E76;
+  --liq-blue-contrast: #FFFFFF;
+  --liq-orange-contrast: #1A1206;
+
+  --body-bg: var(--liq-surface-base);
+  --body-color: var(--liq-text);
+  --body-color-rgb: 33, 37, 41;
+  --template-bg-light: var(--liq-surface-2);
+  --template-bg-dark: #343A40;
+  --template-bg-dark-60: #343A40;
+  --template-text-light: #FFFFFF;
+  --template-text-dark: var(--liq-text-muted);
+  --link-color: var(--liq-brand);
+  --template-special-color: var(--liq-brand);
+  --action: var(--liq-brand);
+  --primary: var(--liq-brand);
+  --focus: var(--liq-orange);
+  --border-color: var(--liq-border);
+  --border-color-translucent: var(--liq-border);
+  --bs-body-bg: var(--liq-surface-base);
+  --bs-body-color: var(--liq-text);
+  --bs-secondary-bg: var(--liq-surface-2);
+  --bs-tertiary-bg: var(--liq-surface-2);
+  --bs-border-color: var(--liq-border);
+  --bs-emphasis-color: var(--liq-text);
+}
+
+/* Dark base: the LiquidAIty palette. */
+html:root[data-bs-theme="dark"],
+html:root[data-color-scheme="dark"] {
+  --liq-surface-base: #0B0E12;
+  --liq-surface-1: #11161D;
+  --liq-surface-2: #161E25;
+  --liq-overlay: #11161D;
+  --liq-sidebar: #11161D;
+  --liq-text: #F5F7FA;
+  --liq-text-muted: #A7B0BA;
+  --liq-border: rgba(167, 176, 186, 0.24);
+  --liq-border-strong: rgba(167, 176, 186, 0.32);
+  --liq-brand: #4FA2AD;
+  --liq-blue: #22B8C7;
+  --liq-orange: #F2A64A;
+  --liq-inactive: #D0D0D0;
+  --liq-blue-contrast: #071014;
+  --liq-orange-contrast: #1A1206;
+
+  --body-bg: var(--liq-surface-base);
+  --body-color: var(--liq-text);
+  --body-color-rgb: 245, 247, 250;
+  --template-bg-light: var(--liq-surface-1);
+  --template-bg-dark: var(--liq-surface-base);
+  --template-bg-dark-60: var(--liq-surface-2);
+  --template-text-light: var(--liq-text);
+  --template-text-dark: var(--liq-text-muted);
+  --link-color: #7EC8D2;
+  --template-special-color: var(--liq-blue);
+  --action: var(--liq-blue);
+  --primary: var(--liq-blue);
+  --focus: var(--liq-orange);
+  --border-color: var(--liq-border);
+  --border-color-translucent: var(--liq-border);
+  --bs-body-bg: var(--liq-surface-base);
+  --bs-body-color: var(--liq-text);
+  --bs-secondary-bg: var(--liq-surface-2);
+  --bs-tertiary-bg: var(--liq-surface-1);
+  --bs-border-color: var(--liq-border);
+  --bs-emphasis-color: var(--liq-text);
+}
+
+@media (prefers-color-scheme: dark) {
+  html:root[data-color-scheme="os"] {
+    --liq-surface-base: #0B0E12;
+    --liq-surface-1: #11161D;
+    --liq-surface-2: #161E25;
+    --liq-overlay: #11161D;
+    --liq-sidebar: #11161D;
+    --liq-text: #F5F7FA;
+    --liq-text-muted: #A7B0BA;
+    --liq-border: rgba(167, 176, 186, 0.24);
+    --liq-border-strong: rgba(167, 176, 186, 0.32);
+    --liq-brand: #4FA2AD;
+    --liq-blue: #22B8C7;
+    --liq-orange: #F2A64A;
+    --liq-inactive: #D0D0D0;
+    --liq-blue-contrast: #071014;
+    --liq-orange-contrast: #1A1206;
+    --body-bg: var(--liq-surface-base);
+    --body-color: var(--liq-text);
+    --body-color-rgb: 245, 247, 250;
+    --template-bg-light: var(--liq-surface-1);
+    --template-bg-dark: var(--liq-surface-base);
+    --template-bg-dark-60: var(--liq-surface-2);
+    --template-text-light: var(--liq-text);
+    --template-text-dark: var(--liq-text-muted);
+    --link-color: #7EC8D2;
+    --template-special-color: var(--liq-blue);
+    --action: var(--liq-blue);
+    --primary: var(--liq-blue);
+    --focus: var(--liq-orange);
+    --border-color: var(--liq-border);
+    --border-color-translucent: var(--liq-border);
+    --bs-body-bg: var(--liq-surface-base);
+    --bs-body-color: var(--liq-text);
+    --bs-secondary-bg: var(--liq-surface-2);
+    --bs-tertiary-bg: var(--liq-surface-1);
+    --bs-border-color: var(--liq-border);
+    --bs-emphasis-color: var(--liq-text);
+  }
+}
+
+/* Color-only surface targeting for the Atum frames that use hard-coded grays. */
+html:root body,
+html:root .container-main,
+html:root .content,
+html:root .subhead,
+html:root #wrapper {
+  background-color: var(--liq-surface-base);
+  color: var(--liq-text);
+}
+html:root .sidebar-wrapper,
+html:root .sidebar-nav,
+html:root .main-nav,
+html:root #header {
+  background-color: var(--liq-sidebar);
+  color: var(--liq-text);
+}
+html:root .card,
+html:root .modal-content,
+html:root .dropdown-menu,
+html:root .popover,
+html:root .list-group-item {
+  background-color: var(--liq-surface-1);
+  border-color: var(--liq-border);
+  color: var(--liq-text);
+}
+html:root .form-control,
+html:root .form-select,
+html:root .input-group-text {
+  background-color: var(--liq-surface-2);
+  border-color: var(--liq-border);
+  color: var(--liq-text);
+}
+html:root .form-control::placeholder {
+  color: var(--liq-text-muted);
+}
+html:root .table {
+  --table-bg: var(--liq-surface-1);
+  --table-color: var(--liq-text);
+  --table-border-color: var(--liq-border);
+  color: var(--liq-text);
+}
+html:root .table > :not(caption) > * > * {
+  border-color: var(--liq-border);
+}
+html:root .btn-primary,
+html:root .button-primary {
+  background-color: var(--liq-blue);
+  border-color: var(--liq-blue);
+  color: #071014;
+}
+html:root .btn-primary:hover,
+html:root .btn-primary:focus,
+html:root .btn-primary:active {
+  background-color: var(--liq-orange);
+  border-color: var(--liq-orange);
+  color: #1A1206;
+}
+html:root .btn:focus-visible,
+html:root a:focus-visible,
+html:root .form-control:focus,
+html:root .form-select:focus {
+  outline-color: var(--liq-orange);
+  box-shadow: 0 0 0 0.16rem var(--liq-orange);
+}
+html:root .nav-tabs .nav-link.active,
+html:root .nav-pills .nav-link.active {
+  border-color: var(--liq-orange);
+  color: var(--liq-text);
+  background-color: transparent;
+}
+html:root .pagination .page-item.active .page-link {
+  background-color: var(--liq-blue);
+  border-color: var(--liq-blue);
+  color: #071014;
+}
+html:root .text-body-secondary,
+html:root .text-muted {
+  color: var(--liq-text-muted) !important;
+}
+html:root .header-item-content:not(.joomlaversion) {
+  background-color: var(--liq-blue) !important;
+}
+html:root .header-item-content:not(.joomlaversion) .header-item-text,
+html:root .header-item-content:not(.joomlaversion) .header-item-icon {
+  color: var(--liq-blue-contrast) !important;
+}
+html:root .sidebar-wrapper a[aria-current="page"],
+html:root .sidebar-wrapper .mm-active > a {
+  background-color: var(--liq-orange) !important;
+  color: var(--liq-orange-contrast) !important;
+}
+html:root .sidebar-wrapper a[aria-current="page"] .sidebar-item-title,
+html:root .sidebar-wrapper .mm-active > a .sidebar-item-title {
+  color: inherit !important;
+}
+
+/* Remove the top-left Joomla wordmark; keep the native header actions. */
+html:root #header .header-title .logo {
+  display: none !important;
+}
+
+/* Login: quiet the vendor wordmark once; keep the Joomla logo and all controls. */
+html:root .login .main-brand .h1,
+html:root .login .main-brand .h2 {
+  color: var(--liq-text-muted);
+}
+html:root .login .sidebar-wrapper {
+  background-color: var(--liq-surface-1);
+  color: var(--liq-text);
+}

@@ -1,0 +1,28 @@
+{
+  "name": "@local/liquidaity-creator-theme",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "LiquidAIty Creator colors for DeepSeek Harness via the official theme service.",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-theme"
+      ]
+    }
+  }
+}

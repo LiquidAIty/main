@@ -1,0 +1,3 @@
+- insert:
+    - id: liquidaity-creator-theme
+      name: '@local/liquidaity-creator-theme'

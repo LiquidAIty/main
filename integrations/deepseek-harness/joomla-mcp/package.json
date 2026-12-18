@@ -1,0 +1,19 @@
+{
+  "name": "@local/joomla-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Native DeepSeek Harness MCP connection to the existing Joomla MCP server.",
+  "exports": {
+    ".": "./index.js"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

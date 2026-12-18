@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<extension type="template" client="administrator" method="upgrade">
+  <name>atum_liquidaity</name>
+  <version>1.0.0</version>
+  <creationDate>December 2026</creationDate>
+  <author>LiquidAIty</author>
+  <authorEmail>noreply@localhost</authorEmail>
+  <copyright>(C) 2026 LiquidAIty</copyright>
+  <license>GNU General Public License version 2 or later; see LICENSE.txt</license>
+  <description>LiquidAIty Creator color skin for Atum. Changes colors only; inherits Atum layout, controls and behavior.</description>
+  <inheritable>0</inheritable>
+  <parent>atum</parent>
+  <files>
+    <filename>templateDetails.xml</filename>
+    <filename>joomla.asset.json</filename>
+    <filename>login.php</filename>
+    <folder>html</folder>
+  </files>
+  <media folder="media" destination="templates/administrator/atum_liquidaity">
+    <folder>css</folder>
+    <folder>js</folder>
+    <folder>images</folder>
+    <folder>scss</folder>
+  </media>
+</extension>

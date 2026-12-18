@@ -1,0 +1,3 @@
+- insert:
+    - id: joomla-mcp-connector
+      name: '@local/joomla-mcp'
