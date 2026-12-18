@@ -10,30 +10,35 @@ import type {
   DeckDocument,
 } from '../../../types/agentgraph';
 
-function isTradingAgentCard(card: AgentCardInstance | null | undefined): boolean {
+export type CardIdentity = Pick<AgentCardInstance, 'runtime'> & {
+  id?: string;
+  runtimeOptions?: AgentCardInstance['runtimeOptions'] | null;
+};
+
+function isTradingAgentCard(card: CardIdentity | null | undefined): boolean {
   return card?.id === 'card_trading_workbench';
 }
 
 export function isWorldViewCard(
-  card: AgentCardInstance | null | undefined,
+  card: CardIdentity | null | undefined,
 ): boolean {
   return card?.runtime.kind === 'hermes' && card.runtime.profile === 'worldview';
 }
 
-export function isQuantCard(card: AgentCardInstance | null | undefined): boolean {
+export function isQuantCard(card: CardIdentity | null | undefined): boolean {
   return card?.runtime.kind === 'hermes' && card.runtime.profile === 'quant-analyst';
 }
 
-export function isAnalystCard(card: AgentCardInstance): boolean {
+export function isAnalystCard(card: CardIdentity): boolean {
   return card.runtime.kind === 'hermes' && card.runtime.profile === 'signal-analyst';
 }
 
-export function isHedgerScreenerCard(card: AgentCardInstance): boolean {
+export function isHedgerScreenerCard(card: CardIdentity): boolean {
   return card.runtime.kind === 'hermes' && card.runtime.profile === 'bear'
     && card.runtimeOptions?.tools?.includes('trading.pick_stocks') === true;
 }
 
-export function cardWorkspace(card: AgentCardInstance): 'worldview' | 'trading' | 'knowledge' | 'quant' | 'analyst' | null {
+export function cardWorkspace(card: CardIdentity): 'worldview' | 'trading' | 'knowledge' | 'quant' | 'analyst' | null {
   if (isWorldViewCard(card)) return 'worldview';
   if (isTradingAgentCard(card)) return 'trading';
   if (isQuantCard(card)) return 'quant';
@@ -42,7 +47,7 @@ export function cardWorkspace(card: AgentCardInstance): 'worldview' | 'trading' 
   return null;
 }
 
-export function cardRailWorkspace(card: AgentCardInstance) {
+export function cardRailWorkspace(card: CardIdentity) {
   if (isHedgerScreenerCard(card)) return 'hedger';
   if (card.runtime.kind === 'hermes' && card.runtime.profile === 'agent-gjt2ed') return 'designer';
   const workspace = cardWorkspace(card);
@@ -52,10 +57,15 @@ export function cardRailWorkspace(card: AgentCardInstance) {
 export const PROFESSIONAL_ICONS = {
   analyst: 'Research', trading: 'Execution', quant: 'Sigma', draft: 'Drafting',
   shield: 'Risk', book: 'Learning', building: 'Building', code: 'Code', home: 'Property', presenter: 'Presenter',
-  person: 'Agent', worldview: 'Earth/Moon Worldcycler',
+  person: 'Agent', worldview: 'Earth/Moon Worldcycler', knowledge: 'Graphs',
   hedger: 'Counterbalance', designer: 'Sun',
 } as const;
 export type ProfessionalIcon = keyof typeof PROFESSIONAL_ICONS;
+
+const ICON_ALIASES: Readonly<Record<string, ProfessionalIcon>> = {
+  thinkgraph: 'knowledge',
+  knowgraph: 'knowledge',
+};
 
 export const PROFESSIONAL_JOBS = [
   { title: 'Investment Research Analyst', icon: 'analyst', skills: 'signal-analyst',
@@ -80,10 +90,25 @@ export const PROFESSIONAL_JOBS = [
     brief: 'Research properties and compare documented transaction factors. Deliver sourced comparisons and next steps. Respect client confidentiality and refer decisions requiring licensed authority to the appropriate person.' },
 ] as const satisfies readonly { title: string; icon: ProfessionalIcon; skills: string; brief: string }[];
 
-export function professionalIcon(card: AgentCardInstance): ProfessionalIcon | undefined {
-  if (card.professionalIconEnabled !== false && card.professionalIcon && Object.hasOwn(PROFESSIONAL_ICONS, card.professionalIcon))
-    return card.professionalIcon as ProfessionalIcon;
-  return undefined;
+export function resolveProfessionalIconSelection(
+  card: CardIdentity & Pick<AgentCardInstance, 'professionalIcon' | 'professionalIconEnabled'>,
+): ProfessionalIcon | null {
+  // The explicit disabled state is the authoritative No Icon choice. Legacy
+  // configurations without either field keep their existing workspace glyph.
+  if (card.professionalIconEnabled === false) return null;
+  const alias = card.professionalIcon && Object.hasOwn(ICON_ALIASES, card.professionalIcon)
+    ? ICON_ALIASES[card.professionalIcon]
+    : undefined;
+  const saved = alias ?? card.professionalIcon;
+  if (saved && Object.hasOwn(PROFESSIONAL_ICONS, saved)) return saved as ProfessionalIcon;
+  const workspace = cardRailWorkspace(card) ?? cardWorkspace(card);
+  return workspace && Object.hasOwn(PROFESSIONAL_ICONS, workspace)
+    ? workspace as ProfessionalIcon
+    : null;
+}
+
+export function professionalIcon(card: CardIdentity & Pick<AgentCardInstance, 'professionalIcon' | 'professionalIconEnabled'>): ProfessionalIcon | undefined {
+  return resolveProfessionalIconSelection(card) ?? undefined;
 }
 
 type ProgressiveRailVisibility = {

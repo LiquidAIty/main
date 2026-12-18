@@ -6,7 +6,14 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { AgentCardInstance, DeckDocument } from '../../../types/agentgraph';
-import { cardRailWorkspace, deriveVisibleRailItems, isWorldViewCard } from './railVisibility';
+import {
+  cardRailWorkspace,
+  deriveVisibleRailItems,
+  isWorldViewCard,
+  PROFESSIONAL_ICONS,
+  professionalIcon,
+  resolveProfessionalIconSelection,
+} from './railVisibility';
 
 const card = (id: string, profile: string): AgentCardInstance => ({
   id, title: profile, role: '', prompt: '', templateId: 'template_assist',
@@ -84,5 +91,30 @@ describe('product rail visibility', () => {
       { ...wire(worldView.id), enabled: false },
       { id: 'reverse', source: worldView.id, target: main.id, edgeType: 'flow' },
     ] } }).showWorldview).toBe(true);
+  });
+
+  it('resolves one selector-representable glyph for workspaces, legacy fields, aliases and No Icon', () => {
+    const designer = card('designer-id', 'agent-gjt2ed');
+    const hedger = card('hedger-id', 'bear');
+    hedger.runtimeOptions = { tools: ['trading.pick_stocks'] };
+    for (const [entry, expected] of [
+      [think, 'knowledge'], [know, 'knowledge'], [designer, 'designer'],
+      [hedger, 'hedger'], [worldView, 'worldview'], [analyst, 'analyst'],
+      [quant, 'quant'], [trading, 'trading'], [main, null],
+    ] as const) {
+      const resolved = resolveProfessionalIconSelection(entry);
+      expect(resolved).toBe(expected);
+      if (resolved) expect(Object.hasOwn(PROFESSIONAL_ICONS, resolved)).toBe(true);
+    }
+    expect(resolveProfessionalIconSelection({ ...think, professionalIcon: 'book' })).toBe('book');
+    expect(resolveProfessionalIconSelection({ ...know, professionalIcon: 'thinkgraph' })).toBe('knowledge');
+    expect(professionalIcon({ ...designer, professionalIcon: 'presenter', professionalIconEnabled: true })).toBe('presenter');
+    expect(professionalIcon({ ...designer, professionalIcon: 'presenter' })).toBe('presenter');
+    expect(resolveProfessionalIconSelection({
+      ...designer, professionalIcon: 'quant', professionalIconEnabled: false,
+    })).toBeNull();
+    expect(resolveProfessionalIconSelection({
+      ...designer, professionalIconEnabled: false,
+    })).toBeNull();
   });
 });

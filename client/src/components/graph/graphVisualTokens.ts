@@ -15,6 +15,15 @@ export const SOLARPUNK_PALETTE = Object.freeze({
   sun: '#F2A64A',
 } as const);
 
+// Shared CalmTech state language: grayscale is inactive, sun/orange is
+// selection or readiness, and the existing execution blue is active work.
+export const CALM_STATE_COLORS = Object.freeze({
+  inactive: '#D0D0D0',
+  selected: SOLARPUNK_PALETTE.sun,
+  running: '#22B8C7',
+} as const);
+export type CalmState = keyof typeof CALM_STATE_COLORS;
+
 // Main and Inspector handles, the range and the compass use the same compact control material.
 export const WALL_GRIP = Object.freeze({
   glass: 'var(--paper-tools, rgba(34,36,38,.8))', edge: 'var(--paper-edge, 1px solid rgba(225,232,235,.18))',

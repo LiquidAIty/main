@@ -142,7 +142,9 @@ describe('MainProjectChat', () => {
     expect(send.className).toContain('rounded-full');
     expect((send as HTMLButtonElement).style.width).toBe('40px');
     expect((send as HTMLButtonElement).style.height).toBe('40px');
-    expect(send.querySelector('svg')).not.toBeNull();
+    expect((send as HTMLButtonElement).disabled).toBe(true);
+    expect(send.dataset.state).toBe('inactive');
+    expect(send.querySelector('svg')?.getAttribute('stroke')).toBe('#D0D0D0');
     expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
 
     unmount();
@@ -164,6 +166,8 @@ describe('MainProjectChat', () => {
     const stop = screen.getByRole('button', { name: 'Stop' });
     expect(stop).toBe(screen.getByTestId('main-chat-stop'));
     expect((stop as HTMLButtonElement).disabled).toBe(false);
+    expect(stop.dataset.state).toBe('running');
+    expect((stop as HTMLButtonElement).style.background).toBe('rgb(34, 184, 199)');
     expect(stop.className).toContain('rounded-full');
     expect((stop as HTMLButtonElement).style.width).toBe('40px');
     expect((stop as HTMLButtonElement).style.height).toBe('40px');
@@ -175,6 +179,69 @@ describe('MainProjectChat', () => {
     fireEvent.click(stop);
     expect(onStop).toHaveBeenCalledOnce();
     expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it('uses gray, orange and blue composer states with running precedence and draft restoration', () => {
+    const onSend = vi.fn();
+    const onStop = vi.fn();
+    const view = render(
+      <MainProjectChat
+        messages={[]}
+        onSend={onSend}
+        onStop={onStop}
+        knowledgeProjectId="project-1"
+        colors={colors}
+      />,
+    );
+    const input = screen.getByTestId('main-chat-input') as HTMLTextAreaElement;
+    let button = screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    expect(button.dataset.state).toBe('inactive');
+    expect(button.querySelector('svg')?.getAttribute('stroke')).toBe('#D0D0D0');
+
+    fireEvent.change(input, { target: { value: 'Ready draft' } });
+    button = screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement;
+    expect(button.disabled).toBe(false);
+    expect(button.dataset.state).toBe('selected');
+    expect(button.querySelector('svg')?.getAttribute('stroke')).toBe('#F2A64A');
+
+    view.rerender(
+      <MainProjectChat
+        busy
+        messages={[]}
+        onSend={onSend}
+        onStop={onStop}
+        knowledgeProjectId="project-1"
+        colors={colors}
+      />,
+    );
+    const stop = screen.getByRole('button', { name: 'Stop' }) as HTMLButtonElement;
+    expect(stop.dataset.state).toBe('running');
+    expect(stop.style.background).toBe('rgb(34, 184, 199)');
+    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
+    fireEvent.click(stop);
+    expect(onStop).toHaveBeenCalledOnce();
+    expect(onSend).not.toHaveBeenCalled();
+
+    view.rerender(
+      <MainProjectChat
+        messages={[]}
+        onSend={onSend}
+        onStop={onStop}
+        knowledgeProjectId="project-1"
+        colors={colors}
+      />,
+    );
+    button = screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement;
+    expect(button.dataset.state).toBe('selected');
+    expect(button.disabled).toBe(false);
+    expect(button.querySelector('svg')?.getAttribute('stroke')).toBe('#F2A64A');
+
+    fireEvent.change(input, { target: { value: '' } });
+    button = screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement;
+    expect(button.dataset.state).toBe('inactive');
+    expect(button.disabled).toBe(true);
+    expect(button.querySelector('svg')?.getAttribute('stroke')).toBe('#D0D0D0');
   });
 
   it('renders Markdown around canonical Entity links without exposing markers', async () => {
@@ -414,7 +481,8 @@ describe('MainProjectChat', () => {
     expect(screen.queryByText('Working…')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
     const send = screen.getByRole('button', { name: 'Send' });
-    expect((send as HTMLButtonElement).disabled).toBe(false);
+    expect((send as HTMLButtonElement).disabled).toBe(true);
+    expect(send.dataset.state).toBe('inactive');
     expect(onStop).not.toHaveBeenCalled();
   });
 

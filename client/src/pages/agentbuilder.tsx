@@ -1701,7 +1701,11 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
       identities={Object.fromEntries(deck.nodes.flatMap(card => {
         const workspace = cardRailWorkspace(card);
         return workspace && card.enabled !== false && card.workspaceEnabled !== false
-          ? [[workspace, { icon: professionalIcon(card), color: card.stellarColorOverride }]] : [];
+          ? [[workspace, {
+              icon: professionalIcon(card),
+              color: card.stellarColorOverride,
+              running: canvasActivity.cards.includes(card.id),
+            }]] : [];
       }))}
       moonOrb={<WorldcyclerOrb />}
       onShowWorldviewWorkspace={showWorldviewWorkspace}

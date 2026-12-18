@@ -1,0 +1,4 @@
+interface:
+  display_name: "Calm Technology Design"
+  short_description: "Attention-aware interaction design discipline"
+  default_prompt: "Use $calm-technology-design to evaluate and improve the attention hierarchy, escalation, locatedness, agency, and failure behavior of this interface."

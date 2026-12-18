@@ -6,11 +6,16 @@
 import { useLayoutEffect } from 'react';
 import { Handle, Position, useUpdateNodeInternals } from '@xyflow/react';
 import type { AgentCardInstance } from '../../../types/agentgraph';
-import { GRAPH_THEME, graphGlassCardStyle } from '../../graph/graphVisualTokens';
+import {
+  CALM_STATE_COLORS,
+  GRAPH_THEME,
+  graphGlassCardStyle,
+  type CalmState,
+} from '../../graph/graphVisualTokens';
 import { GRAPH_TEXT } from '../../graph/graphWorkspaceContract';
 import { hasAgentOrchestratorAuthority } from '../../../features/agentbuilder/deck/deckPrimitives';
-import { cardRailWorkspace, cardWorkspace, professionalIcon } from '../../../features/agentbuilder/rail/railVisibility';
-import { KnowledgeTriadIcon, ProfessionalGlyph } from '../../../features/agentbuilder/core/AgentBuilderRail';
+import { resolveProfessionalIconSelection } from '../../../features/agentbuilder/rail/railVisibility';
+import { ProfessionalGlyph, agentGlyphFilter } from '../../../features/agentbuilder/core/AgentBuilderRail';
 
 type AgentCardNodeData = AgentCardInstance & {
   busX?: number;
@@ -50,9 +55,13 @@ export default function AgentCardNode({
     ? Number(data.activeAgentCount)
     : 0;
   const name = String(data?.title || '').trim() || 'Agent';
-  const workspace = cardRailWorkspace(data) ?? cardWorkspace(data);
-  const icon = workspace === 'hedger' ? workspace : professionalIcon(data) ?? workspace;
+  const icon = resolveProfessionalIconSelection(data);
   const running = data.isRuntimeActive === true;
+  const iconState: CalmState = running
+    ? 'running'
+    : selected || data.isInspecting
+      ? 'selected'
+      : 'inactive';
   const subtext = (data.professionalJob?.trim() || data.subtitle?.trim() || 'Operational agent').replace(/\s+/g, ' ');
   const shellBorderColor = shellActive
     ? 'rgba(55,173,170,0.6)'
@@ -210,18 +219,16 @@ export default function AgentCardNode({
       </div>
       {icon && <div
         aria-hidden="true"
-        data-card-ui-icon={workspace ?? icon}
+        data-card-ui-icon={icon}
+        data-icon-state={iconState}
         data-running={running}
         style={{ position: 'absolute', right: 8, bottom: 5, width: 20, height: 20,
-          opacity: running ? 1 : 0.52, pointerEvents: 'none',
-          color: running ? '#22B8C7' : '#d0d0d0',
-          filter: !running ? 'grayscale(1)' : icon === 'worldview'
-            ? 'grayscale(1) sepia(1) saturate(5) hue-rotate(145deg) brightness(1.4) drop-shadow(0 0 3px #22B8C788)'
-            : 'drop-shadow(0 0 3px #22B8C788)',
+          opacity: iconState === 'inactive' ? 0.52 : 1, pointerEvents: 'none',
+          color: CALM_STATE_COLORS[iconState],
+          filter: icon === 'worldview' ? agentGlyphFilter(icon, iconState) : undefined,
           transition: 'color 180ms, opacity 180ms, filter 180ms' }}
       >
-        {icon === 'knowledge' ? <KnowledgeTriadIcon active={false} size={20} ink="currentColor"/>
-          : <ProfessionalGlyph icon={icon} size={20} inheritColor/>}
+        <ProfessionalGlyph icon={icon} size={20} state={iconState} inheritColor/>
       </div>}
     </div>
   );

@@ -93,33 +93,73 @@ describe('AgentCardNode shared Card geometry', () => {
     ['card_trading_workbench', 'trading', 'trading'],
     ['think-card', 'thinkgraph', 'knowledge'],
     ['know-card', 'knowgraph', 'knowledge'],
-  ])('adds only a decorative workspace mark to %s', (id, profile, workspace) => {
+  ])('renders the same resolved idle workspace glyph on %s', (id, profile, workspace) => {
     const { container } = render(<AgentCardNode data={{ ...baseCard, id,
       title: 'Renamed Card', runtime: { kind: 'hermes', mode: 'delegate', profile } }} />);
     const mark = container.querySelector('[data-card-ui-icon]') as HTMLElement;
     expect(mark.dataset.cardUiIcon).toBe(workspace);
+    expect(mark.dataset.iconState).toBe('inactive');
     expect(mark.getAttribute('aria-hidden')).toBe('true');
     expect(mark.style.pointerEvents).toBe('none');
     expect(mark.style.opacity).toBe('0.52');
     expect(mark.style.width).toBe('20px');
-    expect(mark.style.filter).toBe('grayscale(1)');
+    expect(mark.style.color).toBe('rgb(208, 208, 208)');
+    if (workspace === 'worldview') expect(mark.style.filter).toContain('grayscale(1)');
+    expect(mark.querySelector('[data-professional-icon]')).not.toBeNull();
     expect(mark.querySelector(workspace==='worldview'?'canvas':'svg')).not.toBeNull();
     expect(screen.getByText('Renamed Card')).toBeTruthy();
     expect((container.firstElementChild as HTMLElement).style.width).toBe('124px');
   });
 
-  it('lights the actual Hedger glyph on execution only, independently of selection', () => {
+  it('uses gray, orange selection/focus, blue running and restores state after completion', () => {
     const data = {...baseCard, runtime:{...baseCard.runtime,profile:'bear'},
       runtimeOptions:{tools:['trading.pick_stocks']}};
     const {container, rerender} = render(<AgentCardNode data={data} selected/>);
     const mark = container.querySelector('[data-card-ui-icon="hedger"]') as HTMLElement;
     expect(mark.querySelector('[data-professional-icon="hedger"]')).not.toBeNull();
     expect(mark.dataset.running).toBe('false');
-    rerender(<AgentCardNode data={{...data,isRuntimeActive:true}}/>);
+    expect(mark.dataset.iconState).toBe('selected');
+    expect(mark.style.color).toBe('rgb(242, 166, 74)');
+    expect(mark.style.opacity).toBe('1');
+    rerender(<AgentCardNode data={{...data,isRuntimeActive:true}} selected/>);
     expect(mark.dataset.running).toBe('true');
+    expect(mark.dataset.iconState).toBe('running');
     expect(mark.style.color).toBe('rgb(34, 184, 199)');
+    rerender(<AgentCardNode data={{...data,isRuntimeActive:true}}/>);
+    expect(mark.dataset.iconState).toBe('running');
+    rerender(<AgentCardNode data={{...data,isRuntimeActive:false}} selected/>);
+    expect(mark.dataset.iconState).toBe('selected');
+    expect(mark.style.color).toBe('rgb(242, 166, 74)');
+    rerender(<AgentCardNode data={{...data,isRuntimeActive:false}}/>);
+    expect(mark.dataset.iconState).toBe('inactive');
+    expect(mark.style.color).toBe('rgb(208, 208, 208)');
+    expect(mark.style.opacity).toBe('0.52');
     rerender(<AgentCardNode data={{...data,isInspecting:true}}/>);
-    expect(mark.style.filter).toBe('grayscale(1)');
+    expect(mark.dataset.iconState).toBe('selected');
+    expect(mark.style.color).toBe('rgb(242, 166, 74)');
+  });
+
+  it('removes the glyph for No Icon and keeps custom artwork selections on ThinkGraph, KnowGraph and Designer', () => {
+    for (const profile of ['thinkgraph', 'knowgraph', 'agent-gjt2ed']) {
+      const { container, unmount } = render(<AgentCardNode data={{
+        ...baseCard,
+        id: `${profile}-no-icon`,
+        runtime: { kind: 'hermes', mode: 'delegate', profile },
+        professionalIcon: 'quant',
+        professionalIconEnabled: false,
+      }} />);
+      expect(container.querySelector('[data-card-ui-icon]')).toBeNull();
+      unmount();
+    }
+    const { container } = render(<AgentCardNode data={{
+      ...baseCard,
+      id: 'designer-presenter',
+      runtime: { kind: 'hermes', mode: 'delegate', profile: 'agent-gjt2ed' },
+      professionalIcon: 'presenter',
+      professionalIconEnabled: true,
+    }} />);
+    expect(container.querySelector('[data-card-ui-icon]')?.getAttribute('data-card-ui-icon')).toBe('presenter');
+    expect(container.querySelector('svg[data-professional-icon="presenter"]')).not.toBeNull();
   });
 
   it('does not infer an agent UI from a title or add interaction to its mark', () => {

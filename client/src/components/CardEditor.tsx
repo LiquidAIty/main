@@ -23,7 +23,12 @@ import type {
 } from '../types/agentgraph';
 import { CardScriptEditor } from '../features/agentbuilder/CardScriptEditor';
 import { HermesMediaModel } from './HermesMediaModel';
-import { PROFESSIONAL_ICONS, PROFESSIONAL_JOBS } from '../features/agentbuilder/rail/railVisibility';
+import {
+  PROFESSIONAL_JOBS,
+  resolveProfessionalIconSelection,
+  type ProfessionalIcon,
+} from '../features/agentbuilder/rail/railVisibility';
+import ProfessionalIconSelector from './ProfessionalIconSelector';
 import personalityTemplates from '../../../apps/python-models/app/personality_templates.json';
 import { applicationFetch } from '../lib/applicationApi';
 import { buildBasicHermesCardSkill } from '../features/hermes/hermesCardSkill';
@@ -608,8 +613,7 @@ export function CardEditor({
   const selectedPersona = Object.hasOwn(personalityTemplates, selectedType)
     ? personalityTemplates[selectedType as keyof typeof personalityTemplates] : undefined;
   const [professionalJob, setProfessionalJob] = useState('');
-  const [professionalIconId, setProfessionalIconId] = useState('');
-  const [professionalIconEnabled, setProfessionalIconEnabled] = useState(false);
+  const [professionalIconSelection, setProfessionalIconSelection] = useState<ProfessionalIcon | null>(null);
   const [stellarColorOverride, setStellarColorOverride] = useState('');
   const [promptParts, setPromptParts] = useState<PromptFields & Record<string, string>>({
     role: '',
@@ -770,8 +774,13 @@ export function CardEditor({
         ? savedPersona : 'default');
     setPersonaText(localConfig.personaText ?? '');
     setProfessionalJob(localConfig.professionalJob ?? '');
-    setProfessionalIconId(localConfig.professionalIcon ?? '');
-    setProfessionalIconEnabled(localConfig.professionalIconEnabled ?? Boolean(localConfig.professionalIcon));
+    setProfessionalIconSelection(resolveProfessionalIconSelection({
+      id: cardId,
+      runtime: localConfig.runtime,
+      runtimeOptions: localConfig.runtime_options,
+      professionalIcon: localConfig.professionalIcon,
+      professionalIconEnabled: localConfig.professionalIconEnabled,
+    }));
     setStellarColorOverride(localConfig.stellarColorOverride ?? '');
     setPromptParts(parsePromptTemplate(localConfig.prompt_template || ''));
     setPromptPartsTouched({});
@@ -933,8 +942,8 @@ export function CardEditor({
       personaTemplate: Object.hasOwn(personalityTemplates, personaSelection) ? personaSelection : undefined,
       personaText,
       professionalJob: professionalJob.trim(),
-      professionalIcon: professionalIconId || undefined,
-      professionalIconEnabled,
+      professionalIcon: professionalIconSelection ?? undefined,
+      professionalIconEnabled: professionalIconSelection !== null,
       stellarColorOverride: stellarColorOverride || undefined,
       tools: parseListText(toolsText),
       skills: parseListText(skillsText),
@@ -998,8 +1007,7 @@ export function CardEditor({
     personaSelection,
     personaText,
     professionalJob,
-    professionalIconId,
-    professionalIconEnabled,
+    professionalIconSelection,
     stellarColorOverride,
     toolsText,
     skillsText,
@@ -1572,19 +1580,16 @@ export function CardEditor({
               {PROFESSIONAL_JOBS.map(job => <option key={job.title}>{job.title}</option>)}
             </select>
           </label>
-          <label><input type="checkbox" checked={professionalIconEnabled} onChange={event => {
-            setProfessionalIconEnabled(event.target.checked); markDraftDirty();
-          }} /> Use custom icon</label>
-          {professionalIconEnabled && <label>Custom icon
-            <select aria-label="Custom icon" value={professionalIconId} onChange={event => {
-              setProfessionalIconId(event.target.value); markDraftDirty();
-            }}>
-              <option value="">Choose an icon</option>
-              {Object.entries(PROFESSIONAL_ICONS).map(([id, label]) => <option key={id} value={id}>
-                {label}{PROFESSIONAL_JOBS.some(job => job.title === professionalJob && job.icon === id) ? ' (recommended)' : ''}
-              </option>)}
-            </select>
-          </label>}
+          <div role="group" aria-label="Agent icon" style={{ display: 'grid', gap: 6, color: '#E0DED5', fontSize: 12 }}>
+            <span>Agent icon</span>
+            <ProfessionalIconSelector
+              value={professionalIconSelection}
+              onChange={(next) => {
+                setProfessionalIconSelection(next);
+                markDraftDirty();
+              }}
+            />
+          </div>
           <div>
             <label style={{ display: 'block', marginBottom: 6, color: '#E0DED5', fontSize: 12 }}>
               Job

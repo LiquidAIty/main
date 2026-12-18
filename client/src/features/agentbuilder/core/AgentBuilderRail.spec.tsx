@@ -182,8 +182,10 @@ describe('AgentBuilderRail product destinations', () => {
     expect(wrapper.style.filter).toBe('grayscale(1) brightness(1.20) contrast(1.16)');
     expect(wrapper.style.animation).toBe('');
 
+    expect(worldview.dataset.iconState).toBe('inactive');
     act(() => mountedRoot?.render(railAt('worldview')));
-    expect(wrapper.style.filter).toBe('');
+    expect(worldview.dataset.iconState).toBe('selected');
+    expect(wrapper.style.filter).toContain('hue-rotate(-25deg)');
     expect(wrapper.querySelector('canvas')).toBe(orb);
 
     expect(wrapper.style.boxShadow).toContain(`${SOLARPUNK_PALETTE.sea}24`);
@@ -309,7 +311,7 @@ describe('AgentBuilderRail product destinations', () => {
     expect(worldcyclerFrameAt(later, worldcyclerEclipses(later, reference), false).phase01).toBe(frame.phase01);
   });
 
-  it('shows the Knowledge Triad in the existing combined graph launcher', () => {
+  it('shows the Knowledge Triad in the existing combined graph launcher with CalmTech state color', () => {
     const onOpen = vi.fn();
     const host = render(
       <AgentBuilderRail {...baseProps} workspaceView="knowledge" visibleRailItems={baseVisibility}
@@ -319,21 +321,90 @@ describe('AgentBuilderRail product destinations', () => {
     expect(button).not.toBeNull();
     expect(button.getAttribute('aria-label')).toBe('Graphs');
     expect(button.getAttribute('title')).toBe('Graphs');
+    expect(button.dataset.iconState).toBe('selected');
+    const glyph = button.querySelector('[data-professional-icon="knowledge"]') as HTMLElement;
+    expect(glyph.dataset.iconState).toBe('selected');
+    expect(glyph.style.color).toBe('rgb(242, 166, 74)');
     const triad = button.querySelector('svg');
     expect(triad?.getAttribute('width')).toBe('22');
     expect(triad?.getAttribute('height')).toBe('22');
     expect(triad?.querySelector('path')?.getAttribute('stroke')).toBe('currentColor');
-    expect(Array.from(triad?.querySelectorAll('stop[offset=".42"]') ?? [], (stop) =>
-      stop.getAttribute('stop-color'))).toEqual(['#57C2CD', '#F1B44D', '#99D6B3']);
     act(() => button.click());
     expect(onOpen).toHaveBeenCalledOnce();
 
     act(() => mountedRoot?.render(<AgentBuilderRail {...baseProps} workspaceView="canvas"
       visibleRailItems={baseVisibility} />));
+    expect(button.dataset.iconState).toBe('inactive');
     const inactiveTriad = host.querySelector('[data-testid="rail-graphs-button"] svg');
-    expect(inactiveTriad?.querySelector('path')?.getAttribute('stroke')).toBe('#FFF');
+    expect(button.querySelector('[data-professional-icon="knowledge"]')?.getAttribute('data-icon-state')).toBe('inactive');
+    expect((button.querySelector('[data-professional-icon="knowledge"]') as HTMLElement).style.color)
+      .toBe('rgb(208, 208, 208)');
+    expect(inactiveTriad?.querySelector('path')?.getAttribute('stroke')).toBe('currentColor');
     expect(Array.from(inactiveTriad?.querySelectorAll('circle') ?? [], (circle) =>
-      circle.getAttribute('fill'))).toEqual(['#FFF', '#FFF', '#FFF']);
+      circle.getAttribute('fill'))).toEqual(['currentColor', 'currentColor', 'currentColor']);
+  });
+
+  it('uses gray, orange selection/focus, blue running and restores state on rail glyphs', () => {
+    const rail = (workspaceView: string, running = false, identities: any = {}) => (
+      <AgentBuilderRail
+        {...baseProps}
+        workspaceView={workspaceView}
+        visibleRailItems={{ ...baseVisibility, showTrading: true }}
+        identities={{ trading: { icon: 'trading', running }, ...identities }}
+        onShowTradingWorkspace={() => undefined}
+      />
+    );
+    const host = render(rail('canvas'));
+    const button = host.querySelector('[data-testid="rail-trading-button"]') as HTMLButtonElement;
+    expect(button.dataset.iconState).toBe('inactive');
+    expect((button.querySelector('[data-professional-icon="trading"]') as HTMLElement).style.color)
+      .toBe('rgb(208, 208, 208)');
+
+    act(() => button.dispatchEvent(new FocusEvent('focusin', { bubbles: true })));
+    expect(button.dataset.iconState).toBe('selected');
+    expect((button.querySelector('[data-professional-icon="trading"]') as HTMLElement).style.color)
+      .toBe('rgb(242, 166, 74)');
+    act(() => button.dispatchEvent(new FocusEvent('focusout', { bubbles: true })));
+    expect(button.dataset.iconState).toBe('inactive');
+
+    act(() => mountedRoot?.render(rail('trading')));
+    expect(button.dataset.iconState).toBe('selected');
+    act(() => mountedRoot?.render(rail('trading', true)));
+    expect(button.dataset.iconState).toBe('running');
+    expect((button.querySelector('[data-professional-icon="trading"]') as HTMLElement).style.color)
+      .toBe('rgb(34, 184, 199)');
+    act(() => mountedRoot?.render(rail('canvas', true)));
+    expect(button.dataset.iconState).toBe('running');
+    act(() => mountedRoot?.render(rail('trading', false)));
+    expect(button.dataset.iconState).toBe('selected');
+    expect((button.querySelector('[data-professional-icon="trading"]') as HTMLElement).style.color)
+      .toBe('rgb(242, 166, 74)');
+    act(() => mountedRoot?.render(rail('canvas', false)));
+    expect(button.dataset.iconState).toBe('inactive');
+  });
+
+  it('renders the configured glyph on the rail and keeps No Icon navigable', () => {
+    const onDesigner = vi.fn();
+    const host = render(
+      <AgentBuilderRail
+        {...baseProps}
+        visibleRailItems={{ ...baseVisibility, showDesigner: true, showKnowledge: true }}
+        identities={{
+          designer: { icon: 'presenter' },
+          knowledge: { icon: undefined },
+        }}
+        onShowDesignerWorkspace={onDesigner}
+      />,
+    );
+    const designer = host.querySelector('[data-testid="rail-designer-button"]') as HTMLButtonElement;
+    expect(designer.querySelector('[data-professional-icon="presenter"]')).not.toBeNull();
+    expect(designer.dataset.iconState).toBe('inactive');
+    const graphs = host.querySelector('[data-testid="rail-graphs-button"]') as HTMLButtonElement;
+    expect(graphs.querySelector('[data-professional-icon="none"]')).not.toBeNull();
+    expect(graphs.querySelector('[data-professional-icon="knowledge"]')).toBeNull();
+    expect(graphs.dataset.iconState).toBe('inactive');
+    act(() => designer.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    expect(onDesigner).toHaveBeenCalledOnce();
   });
 
   it('shows the connected Trading Agent app icon', () => {

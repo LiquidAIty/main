@@ -2,7 +2,7 @@
 // Entity: Card Profiles
 // Relationship: Checks Card UI bindings to the settings API; simulated responses do not prove live Hermes settings.
 import React from 'react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const hermes = vi.hoisted(() => ({
   configureProfile: vi.fn(),
@@ -483,18 +483,66 @@ describe('restored Card settings surfaces', () => {
       .toContain('# Saved deliverable requirements\nReturn exact evidence.');
   });
 
-  it('keeps a disabled icon choice and hides workspace controls for a headless Card', async () => {
+  it('replaces the custom icon checkbox with one visual selector and persists icon and No Icon consistently', async () => {
     const save = vi.fn();
     render(<CardEditor cardId="research" projectId="project" deckId="deck" activeTab="Prompt"
       localConfig={{ ...config, professionalIcon: 'quant', professionalIconEnabled: false }}
       onSaveLocalConfig={save} onWorkspaceEnabledChange={vi.fn()} />);
     expect(screen.queryByText('Show workspace')).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: /use custom icon/i })).toBeNull();
     expect(screen.queryByRole('combobox', { name: 'Custom icon' })).toBeNull();
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Use custom icon' }));
-    expect((screen.getByRole('combobox', { name: 'Custom icon' }) as HTMLSelectElement).value).toBe('quant');
+    const trigger = screen.getByRole('button', { name: /Agent icon: No Icon/ });
+    expect(trigger.getAttribute('data-selected-icon')).toBe('none');
+
+    fireEvent.click(trigger);
+    const listbox = screen.getByRole('listbox', { name: 'Agent icons' });
+    const options = within(listbox).getAllByRole('option');
+    expect(options.length).toBeGreaterThan(10);
+    expect(options.every(option => option.textContent === '')).toBe(true);
+    expect(within(listbox).getByRole('option', { name: 'No Icon' }).getAttribute('aria-selected')).toBe('true');
+    expect(within(listbox).getByRole('option', { name: 'Graphs' }).querySelector('svg')).not.toBeNull();
+
+    fireEvent.click(within(listbox).getByRole('option', { name: 'Sigma' }));
+    expect(screen.queryByRole('listbox')).toBeNull();
     await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({
       professionalIcon: 'quant', professionalIconEnabled: true,
     })));
+    const selectedTrigger = screen.getByRole('button', { name: /Agent icon: Sigma/ });
+    expect(selectedTrigger.getAttribute('data-selected-icon')).toBe('quant');
+
+    fireEvent.click(selectedTrigger);
+    fireEvent.click(screen.getByRole('option', { name: 'No Icon' }));
+    await waitFor(() => expect(save).toHaveBeenLastCalledWith(expect.objectContaining({
+      professionalIcon: undefined, professionalIconEnabled: false,
+    })));
+    expect(screen.getByRole('button', { name: /Agent icon: No Icon/ }).getAttribute('data-selected-icon'))
+      .toBe('none');
+  });
+
+  it('loads workspace defaults and legacy explicit icons into the visual selector and supports keyboard navigation', async () => {
+    const save = vi.fn();
+    const { unmount } = render(<CardEditor cardId="designer-card" projectId="project" deckId="deck" activeTab="Prompt"
+      localConfig={{ ...config, runtime: { kind: 'hermes', mode: 'delegate', profile: 'agent-gjt2ed' } }}
+      onSaveLocalConfig={save} />);
+    expect(screen.getByRole('button', { name: /Agent icon: Sun/ })).toBeTruthy();
+    unmount();
+
+    render(<CardEditor cardId="research" projectId="project" deckId="deck" activeTab="Prompt"
+      localConfig={{ ...config, professionalIcon: 'presenter' }}
+      onSaveLocalConfig={save} />);
+    const trigger = screen.getByRole('button', { name: /Agent icon: Presenter/ });
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+    const listbox = screen.getByRole('listbox', { name: 'Agent icons' });
+    const presenter = within(listbox).getByRole('option', { name: 'Presenter' });
+    expect(presenter.getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(presenter);
+    fireEvent.keyDown(presenter, { key: 'ArrowRight' });
+    const person = within(listbox).getByRole('option', { name: 'Agent' });
+    expect(document.activeElement).toBe(person);
+    fireEvent.keyDown(person, { key: 'Escape' });
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
   });
 
   it('turns a custom Persona off without overwriting its saved text or Specialist Prompt', async () => {

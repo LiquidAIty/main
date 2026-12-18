@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { GRAPH_THEME, SOLARPUNK_PALETTE } from './graphVisualTokens';
+import { CALM_STATE_COLORS, GRAPH_THEME, SOLARPUNK_PALETTE } from './graphVisualTokens';
 
 describe('Solarpunk graph palette contract', () => {
   it('provides the exact shared sea and sun aliases without changing their semantic roles', () => {
@@ -20,5 +20,11 @@ describe('Solarpunk graph palette contract', () => {
     expect(GRAPH_THEME.edge.selected).toBe(SOLARPUNK_PALETTE.sea);
     expect(GRAPH_THEME.accent.solar).toBe(SOLARPUNK_PALETTE.sun);
     expect(GRAPH_THEME.accent.workflow).toBe(SOLARPUNK_PALETTE.sun);
+    expect(Object.isFrozen(CALM_STATE_COLORS)).toBe(true);
+    expect(CALM_STATE_COLORS).toEqual({
+      inactive: '#D0D0D0',
+      selected: SOLARPUNK_PALETTE.sun,
+      running: '#22B8C7',
+    });
   });
 });

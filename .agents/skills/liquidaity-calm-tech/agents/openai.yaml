@@ -1,0 +1,4 @@
+interface:
+  display_name: "LiquidAIty Calm Tech"
+  short_description: "Calm interaction for LiquidAIty surfaces and agents"
+  default_prompt: "Use $liquidaity-calm-tech to apply Calm Technology, pass-through design, and human-agency principles to this LiquidAIty behavior."

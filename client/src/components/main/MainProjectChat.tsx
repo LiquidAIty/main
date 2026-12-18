@@ -29,6 +29,7 @@ import { inlineReferences, typedReference } from '../builder/ProjectReferences';
 import type { HermesChatMessage } from '../../features/hermes/useHermesMainChat';
 
 import UploadAttachment from "../knowledge/UploadAttachment";
+import { CALM_STATE_COLORS, type CalmState } from "../graph/graphVisualTokens";
 import {
   prepareChatBubbleText,
   tightChatBubbleTextWidth,
@@ -635,7 +636,10 @@ export default function MainProjectChat({
     }
   };
   const value = draft === undefined ? localDraft : draft;
-  const stopActive = busy && !value.trim() && images.length === 0 && Boolean(onStop);
+  const stopActive = busy && Boolean(onStop);
+  const sendEnabled = Boolean(value.trim()) && !interactionDisabled && !readingImages;
+  const submitState: CalmState = stopActive ? 'running' : sendEnabled ? 'selected' : 'inactive';
+  const submitColor = CALM_STATE_COLORS[submitState];
   const composerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const resizeComposer = useCallback(() => {
@@ -1152,6 +1156,7 @@ export default function MainProjectChat({
           <button
             type="button"
             data-testid={stopActive ? "main-chat-stop" : "main-chat-submit"}
+            data-state={submitState}
             onPointerDown={(event) => event.stopPropagation()}
             onClick={(event) => {
               event.stopPropagation();
@@ -1161,24 +1166,19 @@ export default function MainProjectChat({
               }
               void send();
             }}
-            disabled={stopActive ? false : interactionDisabled || readingImages}
+            disabled={stopActive ? false : !sendEnabled}
             aria-label={stopActive ? "Stop" : "Send"}
             className="rounded-full flex items-center justify-center"
             style={{
               width: 40,
               height: 40,
-              background: stopActive
-                ? colors.primary
-                : interactionDisabled
-                  ? colors.neutral
-                  : colors.primary,
-              border: "1px solid rgba(79,162,173,0.36)",
-              boxShadow: "0 8px 18px rgba(79,162,173,0.10), inset 0 1px 0 rgba(255,255,255,0.14)",
-              cursor: stopActive
-                ? "pointer"
-                : interactionDisabled
-                  ? "not-allowed"
-                  : "pointer",
+              background: stopActive ? submitColor : "rgba(20,24,28,.52)",
+              border: `1px solid ${submitColor}`,
+              boxShadow: stopActive
+                ? "0 8px 18px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.14)"
+                : "inset 0 1px 0 rgba(255,255,255,0.10)",
+              cursor: stopActive ? "pointer" : sendEnabled ? "pointer" : "not-allowed",
+              opacity: submitState === "inactive" ? 0.72 : 1,
             }}
           >
             {stopActive ? (
@@ -1197,7 +1197,7 @@ export default function MainProjectChat({
                 height="19"
                 viewBox="0 0 24 24"
                 fill="none"
-                stroke="#FFFFFF"
+                stroke={submitColor}
                 strokeWidth="2.5"
                 strokeLinecap="round"
                 strokeLinejoin="round"

@@ -8,8 +8,9 @@ import type { ProfessionalIcon } from '../rail/railVisibility';
 import { useId, useState, type ReactNode } from 'react';
 
 import {
-  GRAPH_THEME,
+  CALM_STATE_COLORS,
   SOLARPUNK_PALETTE,
+  type CalmState,
 } from '../../../components/graph/graphVisualTokens';
 
 type RailColors = {
@@ -34,7 +35,7 @@ type AgentBuilderRailProps = {
   workspaceView: string;
   visibleRailItems: RailVisibility;
   moonOrb: ReactNode;
-  identities?: Readonly<Record<string, { icon?: ProfessionalIcon; color?: string }>>;
+  identities?: Readonly<Record<string, { icon?: ProfessionalIcon; color?: string; running?: boolean }>>;
   onShowWorldviewWorkspace: () => void;
   onShowCanvasWorkspace: () => void;
   onShowHomeWorkspace?: () => void;
@@ -84,26 +85,72 @@ const professionalPaths = {
   person: 'M20 21a8 8 0 0 0-16 0m12-13a4 4 0 1 1-8 0 4 4 0 0 1 8 0z',
 };
 
-export function ProfessionalGlyph({ icon, size = 22, active = false, inheritColor = false }: { icon: ProfessionalIcon; size?: number; active?: boolean; inheritColor?: boolean }) {
-  if (icon === 'presenter') return <PresentationMark size={size} />;
-  if (icon === 'hedger' || icon === 'designer') {
-    const selectedColor = icon === 'hedger' ? '#58BDC7' : '#E8AD58';
-    return <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none"
-      aria-hidden="true" data-professional-icon={icon} color={inheritColor ? 'inherit' : active ? selectedColor : '#EEEEEE'}>
-      {icon === 'hedger'
-        ? <path d="M3 6 H11 L21 18 H13 M3 18 H11 L21 6 H13" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-        : <g stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="12" cy="12" r="5" />
-          <path d="M12 1 V4 M12 20 V23 M1 12 H4 M20 12 H23 M4 4 L6 6 M18 18 L20 20 M4 20 L6 18 M18 6 L20 4" />
-        </g>}
-    </svg>;
-  }
-  return <span aria-hidden="true" data-professional-icon={icon} style={{ display: 'inline-flex' }}>
-    {icon === 'worldview' ? <WorldcyclerOrb size={size} />
-      : icon === 'analyst' || icon === 'trading' || icon === 'quant'
-      ? <WorkspaceIcon workspace={icon} size={size} />
-      : <Icon d={professionalPaths[icon]} size={size} />}
-  </span>;
+export function agentGlyphFilter(icon: ProfessionalIcon | null | undefined, state: CalmState): string | undefined {
+  if (icon !== 'worldview') return state === 'inactive' ? 'grayscale(1)' : undefined;
+  if (state === 'inactive') return 'grayscale(1) brightness(1.20) contrast(1.16)';
+  if (state === 'selected') return 'grayscale(1) sepia(1) saturate(5) hue-rotate(-25deg) brightness(1.12) drop-shadow(0 0 3px #F2A64A)';
+  return 'grayscale(1) sepia(1) saturate(5) hue-rotate(145deg) brightness(1.4) drop-shadow(0 0 3px #22B8C7)';
+}
+
+export function NoIconGlyph({ size = 22, state = 'inactive', inheritColor = false }: {
+  size?: number;
+  state?: CalmState;
+  inheritColor?: boolean;
+}) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      data-professional-icon="none"
+      data-icon-state={state}
+      style={{ color: inheritColor ? 'inherit' : CALM_STATE_COLORS[state], display: 'block' }}
+    >
+      <circle cx="12" cy="12" r="8" />
+      <path d="m6.4 17.6 11.2-11.2" />
+    </svg>
+  );
+}
+
+export function ProfessionalGlyph({ icon, size = 22, state = 'inactive', inheritColor = false }: {
+  icon: ProfessionalIcon;
+  size?: number;
+  state?: CalmState;
+  inheritColor?: boolean;
+}) {
+  const color = inheritColor ? 'inherit' : CALM_STATE_COLORS[state];
+  const filter = icon === 'worldview' && !inheritColor ? agentGlyphFilter(icon, state) : undefined;
+  const body = icon === 'presenter'
+    ? <PresentationMark size={size} />
+    : icon === 'hedger' || icon === 'designer'
+      ? <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none"
+        aria-hidden="true" data-professional-icon={icon} color="currentColor">
+        {icon === 'hedger'
+          ? <path d="M3 6 H11 L21 18 H13 M3 18 H11 L21 6 H13" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+          : <g stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="5" />
+            <path d="M12 1 V4 M12 20 V23 M1 12 H4 M20 12 H23 M4 4 L6 6 M18 18 L20 20 M4 20 L6 18 M18 6 L20 4" />
+          </g>}
+      </svg>
+      : icon === 'worldview'
+        ? <WorldcyclerOrb size={size} />
+        : icon === 'knowledge'
+          ? <KnowledgeTriadIcon active={false} size={size} ink="currentColor" />
+          : icon === 'analyst' || icon === 'trading' || icon === 'quant'
+            ? <WorkspaceIcon workspace={icon} size={size} />
+            : <Icon d={professionalPaths[icon]} size={size} />;
+  return (
+    <span aria-hidden="true" data-professional-icon={icon} data-icon-state={state}
+      style={{ display: 'inline-flex', color, filter }}>
+      {body}
+    </span>
+  );
 }
 
 export function KnowledgeTriadIcon({ active, size=22, ink='#FFF' }: { active: boolean; size?: number; ink?: string }) {
@@ -196,6 +243,33 @@ export default function AgentBuilderRail({
 }: AgentBuilderRailProps) {
   const moduleMark = import.meta.env.MODE === 'joomla'
     ? document.getElementById('project-rail')?.dataset.mark : undefined;
+  const [focusedWorkspace, setFocusedWorkspace] = useState<string | null>(null);
+  const stateFor = (workspace: string, running = false): CalmState => (
+    running
+      ? 'running'
+      : workspaceView === workspace || focusedWorkspace === workspace
+        ? 'selected'
+        : 'inactive'
+  );
+  const focusHandlers = (workspace: string) => ({
+    onFocus: () => setFocusedWorkspace(workspace),
+    onBlur: () => setFocusedWorkspace((current) => (current === workspace ? null : current)),
+  });
+  const railIcon = (workspace: string, fallback: ProfessionalIcon): ProfessionalIcon | undefined => (
+    Object.hasOwn(identities, workspace)
+      ? identities[workspace]?.icon
+      : fallback
+  );
+  const runningFor = (workspace: string) => identities[workspace]?.running === true;
+  const glyphFor = (workspace: string, fallback: ProfessionalIcon, size = 22) => {
+    const icon = railIcon(workspace, fallback);
+    const state = stateFor(workspace, runningFor(workspace));
+    return icon
+      ? <ProfessionalGlyph icon={icon} size={size} state={state} />
+      : <NoIconGlyph size={size} state={state} />;
+  };
+  const worldviewIcon = railIcon('worldview', 'worldview');
+  const worldviewState = stateFor('worldview', runningFor('worldview'));
   return (
     <aside
       className="h-full flex flex-col items-center gap-3 py-3"
@@ -218,18 +292,21 @@ export default function AgentBuilderRail({
           title="Open WorldView"
           aria-label="WorldView"
           data-testid="rail-worldview-button"
+          data-icon-state={worldviewState}
           onClick={onShowWorldviewWorkspace}
           className="p-2 rounded"
-          style={{ color: workspaceView === 'worldview' ? identities.worldview?.color ?? colors.primary : colors.text }}
+          style={{ color: CALM_STATE_COLORS[worldviewState] }}
+          {...focusHandlers('worldview')}
         >
           <div
+            data-icon-state={worldviewState}
             style={{
               position: 'relative',
               width: 28,
               height: 28,
               borderRadius: '50%',
               overflow: 'visible',
-              filter: workspaceView === 'worldview' ? undefined : 'grayscale(1) brightness(1.20) contrast(1.16)',
+              filter: worldviewIcon === 'worldview' ? agentGlyphFilter('worldview', worldviewState) : undefined,
               boxShadow: [
                 'inset 0 1px 1px rgba(255,255,255,0.12)',
                 `0 0 14px ${SOLARPUNK_PALETTE.sea}24`,
@@ -237,7 +314,11 @@ export default function AgentBuilderRail({
               ].join(', '),
             }}
           >
-            {identities.worldview?.icon && identities.worldview.icon !== 'worldview' ? <ProfessionalGlyph icon={identities.worldview.icon} size={28} /> : moonOrb}
+            {worldviewIcon === 'worldview'
+              ? (moonOrb ?? <WorldcyclerOrb size={28} />)
+              : worldviewIcon
+                ? <ProfessionalGlyph icon={worldviewIcon} size={28} state={worldviewState} />
+                : <NoIconGlyph size={28} state={worldviewState} />}
           </div>
         </button>
       ) : null}
@@ -264,32 +345,40 @@ export default function AgentBuilderRail({
           title="Graphs"
           aria-label="Graphs"
           data-testid="rail-graphs-button"
+          data-icon-state={stateFor('knowledge', runningFor('knowledge'))}
           onClick={onShowKnowledgeWorkspace}
           className="p-2 rounded"
-          style={{
-            color: workspaceView === 'knowledge' ? colors.primary : colors.text,
-          }}
+          style={{ color: CALM_STATE_COLORS[stateFor('knowledge', runningFor('knowledge'))] }}
+          {...focusHandlers('knowledge')}
         >
-          <KnowledgeTriadIcon active={workspaceView === 'knowledge'} />
+          {glyphFor('knowledge', 'knowledge')}
         </button>
       ) : null}
       {visibleRailItems.showAnalyst && (
         <button type="button" title="Analyst" aria-label="Analyst" data-testid="rail-analyst-button"
+          data-icon-state={stateFor('analyst', runningFor('analyst'))}
           onClick={onShowAnalystWorkspace} className="p-2 rounded"
-          style={{ color: workspaceView === 'analyst' ? identities.analyst?.color ?? colors.primary : colors.text }}>
-          <ProfessionalGlyph icon={identities.analyst?.icon ?? 'analyst'} />
+          style={{ color: CALM_STATE_COLORS[stateFor('analyst', runningFor('analyst'))] }}
+          {...focusHandlers('analyst')}>
+          {glyphFor('analyst', 'analyst')}
         </button>
       )}
       {visibleRailItems.showHedger && onShowHedgerWorkspace && (
         <button type="button" title="Hedger Screener" aria-label="Hedger Screener" aria-pressed={workspaceView === 'hedger'}
-          data-testid="rail-hedger-button" className="p-2 rounded" onClick={onShowHedgerWorkspace}>
-          <ProfessionalGlyph icon="hedger" active={workspaceView === 'hedger'} />
+          data-testid="rail-hedger-button" data-icon-state={stateFor('hedger', runningFor('hedger'))}
+          className="p-2 rounded" onClick={onShowHedgerWorkspace}
+          style={{ color: CALM_STATE_COLORS[stateFor('hedger', runningFor('hedger'))] }}
+          {...focusHandlers('hedger')}>
+          {glyphFor('hedger', 'hedger')}
         </button>
       )}
       {visibleRailItems.showDesigner && onShowDesignerWorkspace && (
         <button type="button" title="Designer" aria-label="Designer" aria-pressed={workspaceView === 'designer'}
-          className="p-2 rounded" onClick={onShowDesignerWorkspace}>
-          <ProfessionalGlyph icon={identities.designer?.icon ?? 'designer'} active={workspaceView === 'designer'} />
+          data-testid="rail-designer-button" data-icon-state={stateFor('designer', runningFor('designer'))}
+          className="p-2 rounded" onClick={onShowDesignerWorkspace}
+          style={{ color: CALM_STATE_COLORS[stateFor('designer', runningFor('designer'))] }}
+          {...focusHandlers('designer')}>
+          {glyphFor('designer', 'designer')}
         </button>
       )}
       {visibleRailItems.showTrading ? (
@@ -297,23 +386,22 @@ export default function AgentBuilderRail({
           title="Trading"
           aria-label="Trading"
           data-testid="rail-trading-button"
+          data-icon-state={stateFor('trading', runningFor('trading'))}
           onClick={onShowTradingWorkspace}
           className="p-2 rounded"
-          style={{
-            color:
-              workspaceView === 'trading'
-                ? identities.trading?.color ?? GRAPH_THEME.accent.solar
-                : colors.text,
-          }}
+          style={{ color: CALM_STATE_COLORS[stateFor('trading', runningFor('trading'))] }}
+          {...focusHandlers('trading')}
         >
-          <ProfessionalGlyph icon={identities.trading?.icon ?? 'trading'} />
+          {glyphFor('trading', 'trading')}
         </button>
       ) : null}
       {visibleRailItems.showQuant ? (
         <button type="button" title="Quant" aria-label="Quant" data-testid="rail-quant-button"
+          data-icon-state={stateFor('quant', runningFor('quant'))}
           onClick={onShowQuantWorkspace} className="p-2 rounded"
-          style={{ color: workspaceView === 'quant' ? identities.quant?.color ?? colors.primary : colors.text }}>
-          <ProfessionalGlyph icon={identities.quant?.icon ?? 'quant'} />
+          style={{ color: CALM_STATE_COLORS[stateFor('quant', runningFor('quant'))] }}
+          {...focusHandlers('quant')}>
+          {glyphFor('quant', 'quant')}
         </button>
       ) : null}
       <div className="flex-1" />
