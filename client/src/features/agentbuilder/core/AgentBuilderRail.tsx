@@ -36,6 +36,7 @@ type AgentBuilderRailProps = {
   visibleRailItems: RailVisibility;
   moonOrb: ReactNode;
   identities?: Readonly<Record<string, { icon?: ProfessionalIcon; color?: string; running?: boolean }>>;
+  agentsRunning?: boolean;
   onShowWorldviewWorkspace: () => void;
   onShowCanvasWorkspace: () => void;
   onShowHomeWorkspace?: () => void;
@@ -228,6 +229,7 @@ export default function AgentBuilderRail({
   visibleRailItems,
   moonOrb,
   identities = {},
+  agentsRunning = false,
   onShowWorldviewWorkspace,
   onShowCanvasWorkspace,
   onShowHomeWorkspace,
@@ -270,6 +272,7 @@ export default function AgentBuilderRail({
   };
   const worldviewIcon = railIcon('worldview', 'worldview');
   const worldviewState = stateFor('worldview', runningFor('worldview'));
+  const agentsState = stateFor('canvas', agentsRunning);
   return (
     <aside
       className="h-full flex flex-col items-center gap-3 py-3"
@@ -326,6 +329,7 @@ export default function AgentBuilderRail({
         title="Agents"
         aria-label="Agents"
         data-testid="rail-plus-button"
+        data-icon-state={agentsState}
         // One normal Add Agent control owns both saved-Card reuse and new-Card
         // creation. Off-canvas it first switches to the canvas workspace.
         onClick={() => {
@@ -336,7 +340,8 @@ export default function AgentBuilderRail({
           }
         }}
         className="p-2 rounded"
-        style={{ color: workspaceView === 'canvas' ? colors.primary : colors.text }}
+        style={{ color: CALM_STATE_COLORS[agentsState] }}
+        {...focusHandlers('canvas')}
       >
         <HexPlusIcon />
       </button>

@@ -98,11 +98,36 @@ describe('AgentBuilderRail Add Agent control', () => {
     }
   });
 
-  it('shows the hex-plus Agents control', () => {
-    const host = render(<AgentBuilderRail {...baseProps} visibleRailItems={baseVisibility} />);
+  it('shows the hex-plus Agents control with CalmTech gray, orange and blue states', () => {
+    const rail = (workspaceView: string, agentsRunning = false) => (
+      <AgentBuilderRail
+        {...baseProps}
+        workspaceView={workspaceView}
+        agentsRunning={agentsRunning}
+        visibleRailItems={baseVisibility}
+      />
+    );
+    const host = render(rail('home'));
     const button = host.querySelector('[data-testid="rail-plus-button"]') as HTMLButtonElement;
     expect(button).not.toBeNull();
     expect(button.getAttribute('aria-label')).toBe('Agents');
+    expect(button.dataset.iconState).toBe('inactive');
+    expect(button.style.color).toBe('rgb(208, 208, 208)');
+
+    act(() => mountedRoot?.render(rail('canvas')));
+    expect(button.dataset.iconState).toBe('selected');
+    expect(button.style.color).toBe('rgb(242, 166, 74)');
+
+    act(() => mountedRoot?.render(rail('canvas', true)));
+    expect(button.dataset.iconState).toBe('running');
+    expect(button.style.color).toBe('rgb(34, 184, 199)');
+
+    act(() => mountedRoot?.render(rail('home', true)));
+    expect(button.dataset.iconState).toBe('running');
+
+    act(() => mountedRoot?.render(rail('home', false)));
+    expect(button.dataset.iconState).toBe('inactive');
+    expect(button.style.color).toBe('rgb(208, 208, 208)');
   });
 
   it('opens the one Add Agent chooser when clicked on the canvas', () => {

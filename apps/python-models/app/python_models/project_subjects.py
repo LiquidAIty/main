@@ -1,8 +1,42 @@
 # Entity: Project Knowledge Graph
-# Relationship: Guards exact empty-Entity removal against concurrent evidence writes and existing record references.
+# Relationship: Resolves exact provider-owned Entity subjects for deliberate Work submissions and guards empty-Entity removal against concurrent evidence writes.
+# Entity: AgentGraph
+# Relationship: Validates subject references and coordinates shared subject locks during Work publication and Entity removal.
 from contextlib import contextmanager
 
+from app.application_tool_error import ApplicationToolError
 from .postgres import connect_postgres
+
+
+def subject_reference(value):
+    if (not isinstance(value, dict) or set(value) != {"authority", "entityId"}
+            or value.get("authority") not in {"thinkgraph", "knowgraph"}
+            or not isinstance(value.get("entityId"), str) or not 0 < len(value["entityId"]) <= 200
+            or value["entityId"].strip() != value["entityId"]):
+        raise ApplicationToolError("exact_project_subject_required")
+    return value["authority"], value["entityId"]
+
+
+def read_project_subject(project, reference):
+    authority, identifier = subject_reference(reference)
+    if authority == "thinkgraph":
+        from .engraphis import SERVICE_LOCK
+        from .thinkgraph_projection import projection
+        with SERVICE_LOCK:
+            view = projection(project, identifier)
+        edges, start, end, relation = view["edges"], "source", "target", "predicate"
+    else:
+        from .knowgraph_projection_reads import read_knowgraph_neighborhood
+        view = read_knowgraph_neighborhood(project, identifier, 6)
+        edges, start, end, relation = view["relationships"], "from", "to", "type"
+    subject = next((node for node in view["nodes"] if node["id"] == identifier), None)
+    if subject is None:
+        raise ApplicationToolError("subject_not_found_in_project")
+    incident = [edge for edge in edges if identifier in (edge[start], edge[end])]
+    return {"type": "SUBJECT", "id": identifier, "authority": authority, "name": subject["label"],
+            "relationships": [{"id": edge["id"], "from": edge[start], "to": edge[end],
+                               "relation": edge[relation]} for edge in incident[:3]],
+            "relationshipLimit": 3, "coverage": "bounded"}
 
 
 def lock_subjects(connection, project, authority, *, removing=False):

@@ -21,6 +21,7 @@ from app.python_models import codegraph_reference_reads as reader
 
 @pytest.fixture
 def checkout(tmp_path, monkeypatch):
+    provider._invalidate_checkout_index()
     base = tmp_path / "checkouts"
     root = base / "project-a" / "workspace"
     (root / "src").mkdir(parents=True)
@@ -163,7 +164,86 @@ def test_host_provider_binds_real_name_and_rejects_incomplete_or_ambiguous_inven
             asyncio.run(definition.handler(**arguments))
     for rows, more in [([foreign], False), ([current], True), ([current, current], False),
                        ([current, {**foreign, "name": "provider-id"}], False)]:
+        provider._invalidate_checkout_index()
         inventory.update(projects=rows, total=len(rows), has_more=more)
         with pytest.raises(ApplicationToolError):
             asyncio.run(definition.handler(**identity))
     assert len(calls) == 1
+
+
+def test_checkout_index_lookup_budget_tolerates_slow_cbm_inventory(checkout, monkeypatch):
+    root, _, _, _ = checkout
+    calls = []
+
+    async def sdk(name, args, **kwargs):
+        calls.append((name, args, kwargs["request_timeout_seconds"]))
+        return CallToolResult(content=[TextContent(type="text", text=json.dumps({
+            "projects": [{"name": "provider-id", "root_path": str(root)}],
+            "offset": 0, "total": 1, "has_more": False,
+        }))])
+
+    monkeypatch.setattr(provider.mcp_cbm_provider, "call_cbm_tool", sdk)
+    assert asyncio.run(provider._checkout_index("project-a", "deck_builder")) == "provider-id"
+    assert provider.CBM_CHECKOUT_INDEX_TIMEOUT_SECONDS == 5.0
+    assert calls == [("list_projects", {"format": "json", "metadata_only": True},
+                      provider.CBM_CHECKOUT_INDEX_TIMEOUT_SECONDS)]
+
+
+def test_checkout_index_caches_bounded_resolution_and_coalesces_concurrent_reads(checkout, monkeypatch):
+    root, _, _, _ = checkout
+    calls = []
+
+    async def sdk(name, args, **kwargs):
+        calls.append(name)
+        await asyncio.sleep(0.05)
+        return CallToolResult(content=[TextContent(type="text", text=json.dumps({
+            "projects": [{"name": "provider-id", "root_path": str(root)}],
+            "offset": 0, "total": 1, "has_more": False,
+        }))])
+
+    monkeypatch.setattr(provider.mcp_cbm_provider, "call_cbm_tool", sdk)
+
+    async def concurrent():
+        return await asyncio.gather(
+            provider._checkout_index("project-a", "deck_builder"),
+            provider._checkout_index("project-a", "deck_builder"),
+        )
+
+    assert asyncio.run(concurrent()) == ["provider-id", "provider-id"]
+    assert asyncio.run(provider._checkout_index("project-a", "deck_builder")) == "provider-id"
+    assert calls == ["list_projects"]
+    assert provider.CBM_CHECKOUT_INDEX_CACHE_TTL_SECONDS > 0
+
+    key = next(key for key in provider._checkout_index_cache if key[0] == "project-a")
+    provider._checkout_index_cache[key] = ("provider-id", 0.0)
+    assert asyncio.run(provider._checkout_index("project-a", "deck_builder")) == "provider-id"
+    assert calls == ["list_projects", "list_projects"]
+
+    provider._invalidate_checkout_index("project-a", "deck_builder")
+    assert provider._checkout_index_cache == {}
+
+
+def test_checkout_index_failure_clears_stale_resolution(checkout, monkeypatch):
+    root, _, _, _ = checkout
+    calls = []
+
+    async def fail(name, args, **kwargs):
+        calls.append(name)
+        return CallToolResult(is_error=True, content=[TextContent(type="text", text="unavailable")])
+
+    async def ok(name, args, **kwargs):
+        calls.append(name)
+        return CallToolResult(content=[TextContent(type="text", text=json.dumps({
+            "projects": [{"name": "provider-id", "root_path": str(root)}],
+            "offset": 0, "total": 1, "has_more": False,
+        }))])
+
+    monkeypatch.setattr(provider.mcp_cbm_provider, "call_cbm_tool", ok)
+    assert asyncio.run(provider._checkout_index("project-a", "deck_builder")) == "provider-id"
+    key = next(key for key in provider._checkout_index_cache if key[0] == "project-a")
+    provider._checkout_index_cache[key] = ("stale-provider", 0.0)
+    monkeypatch.setattr(provider.mcp_cbm_provider, "call_cbm_tool", fail)
+    with pytest.raises(ApplicationToolError, match="codegraph_checkout_index_unavailable"):
+        asyncio.run(provider._checkout_index("project-a", "deck_builder"))
+    assert provider._checkout_index_cache == {}
+    assert calls == ["list_projects", "list_projects"]

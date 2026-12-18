@@ -29,7 +29,11 @@ export const ReferenceContext = createContext<Scope | null>(null);
 type Card = { cardId: string; title: string };
 const recordPattern = /\b(?:[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}|t_[a-f\d]{8,32}|[a-f\d]{64}|[a-f\d]{40}|mem_[A-Z\d]{20,32})\b/gi;
 const typed = /^(work|task|mission|report|forecast|backtest|study|file|code|entity|think|know|relationship|edge|wiki|publication|revision|function):(.+)$/i;
-const sourcePath = /^(?:[\w.-]+\/)+[\w.-]+\.(?:py|ts|tsx|js|mjs|rs|sql|md|json|css|php)$/i;
+const ASYNC_LOOKUP_KINDS = new Set(['work', 'think', 'know', 'forecast', 'study', 'backtest', 'wiki', 'publication']);
+const KNOWN_REFERENCE_KINDS = new Set([
+  'work', 'task', 'mission', 'report', 'forecast', 'study', 'backtest', 'publication', 'wiki',
+  'entity', 'think', 'know', 'relationship', 'edge', 'code', 'file', 'revision', 'function',
+]);
 
 export function projectRecordReader(projectId: string, cards: readonly Card[], signal: AbortSignal, quantCard?: string,
   workerCardIds: readonly string[] = []) {
@@ -183,89 +187,66 @@ export function ProjectReferences({ projectId, cards, showGraph, children, quant
     open(entry) { setActive(entry); if (entry) showGraph(); } } : null}>{children}</ReferenceContext.Provider>;
 }
 
-function referenceLabel(kind: string, path?: string): string {
-  if (path) return path.split('/').pop() || 'Code file';
-  return ({ entity: 'Entity', think: 'Think', know: 'Know', relationship: 'Relationship', edge: 'Relationship',
-    code: 'Code reference', work: 'Agent Work', task: 'Agent task', mission: 'Magnetic mission', report: 'Magnetic report',
-    study: 'Quant study', backtest: 'Backtest',
-    publication: 'Canvas publication', wiki: 'Wiki page', forecast: 'Forecast', revision: 'Revision' } as Record<string, string>)[kind] || 'Project reference';
-}
-
 function RecordLink({ id, kind, literal, displayLabel }: { id: string; kind: string; literal: string; displayLabel?: string }) {
   const scope = useContext(ReferenceContext);
-  if (!kind.trim()) return <span className="project-reference" role="alert">Unresolved reference: record type missing.</span>;
   const lookup = scope?.lookup;
   const [result, setResult] = useState<Result | null>(null);
-  const [showStatus, setShowStatus] = useState(false);
   const task = scope?.tasks.find(row => row.id === id && (kind === 'task' || kind === 'mission' || kind === 'report'));
-  const file = (kind === 'file' || kind === 'code') && sourcePath.test(id) && !id.split('/').includes('..');
   const focusKind = kind === 'entity' || kind === 'think' || kind === 'know';
   const graphKind = kind === 'edge' ? 'relationship' : kind;
   const canonicalReference = focusKind ? scope?.resolveEntity(id) : null;
+  const fallbackText = displayLabel?.trim() || literal;
   useEffect(() => {
     setResult(null);
-    if (!lookup || !['work', 'think', 'know', 'forecast', 'study', 'backtest', 'wiki', 'publication'].includes(kind)
-      || !id || id.length > 256 || (!kind && !/^[a-f\d-]{36}$/i.test(id))) return;
+    if (!lookup || !ASYNC_LOOKUP_KINDS.has(kind) || !id || id.length > 256) return;
     let stopped = false;
     void lookup(id, kind).then(item => { if (!stopped) setResult(item); });
     return () => { stopped = true; };
   }, [lookup, id, kind]);
-  const baseLabel = displayLabel?.trim() || canonicalReference?.text || referenceLabel(kind, file ? id : undefined);
-  if (!scope) return <span>{baseLabel || literal}</span>;
-  if ((kind === 'task' || kind === 'mission' || kind === 'report') && !task) {
-    if (!scope.hasMagnetic || !/^t_[a-f0-9]{8}$/.test(id)) return <span>{baseLabel}</span>;
-    return <span className="project-reference"><button type="button" aria-label={displayLabel || referenceLabel(kind)}
-      onClick={() => scope.open({ id, title: displayLabel || referenceLabel(kind), kind: kind === 'report' ? 'report' : 'mission' })}>
-      {displayLabel || referenceLabel(kind)}</button></span>;
-  }
-  const graphReference = focusKind || graphKind === 'relationship' || graphKind === 'code';
-  const entry: Entry | undefined = task || (file ? { id, title: id.split('/').pop()!, kind: 'file' }
-    : result && typeof result !== 'string' ? result : undefined);
-  const fallback: Entry | undefined = graphReference ? { id, title: canonicalReference?.text || displayLabel || baseLabel,
-    kind: graphKind as Entry['kind'] } : undefined;
-  const destination = entry || fallback;
-  const unavailable = result === 'Not found' ? `${baseLabel} unavailable in this Project.`
-    : result === 'Access restricted' ? `${baseLabel} is not accessible in this Project.`
-    : result === 'Temporarily unavailable' ? `${baseLabel} is temporarily unavailable.` : `${baseLabel} could not be resolved in this Project.`;
-  const label = entry?.title || canonicalReference?.text || displayLabel || (graphReference ? baseLabel
-    : result ? unavailable : baseLabel);
+  if (!scope || !KNOWN_REFERENCE_KINDS.has(kind)) return <span>{fallbackText}</span>;
+  const entry: Entry | undefined = task || (result && typeof result !== 'string' ? result : undefined);
+  if (!entry && !canonicalReference) return <span>{fallbackText}</span>;
+  const destination = entry || {
+    id,
+    title: canonicalReference!.text || displayLabel || fallbackText,
+    kind: graphKind as Entry['kind'],
+  };
+  const label = entry?.title || canonicalReference?.text || displayLabel || fallbackText;
   if (entry?.href) return <a href={entry.href} target="_blank" rel="noreferrer">{displayLabel || entry.title}</a>;
-  return <span className="project-reference">
-    <button type="button" aria-label={label} style={{ color: file ? '#c7a8ef' : undefined }}
-      aria-expanded={destination ? undefined : showStatus}
-      onClick={() => {
-        if (focusKind && scope.focusEntity(id)) return;
-        if (destination) scope.open(destination);
-        else setShowStatus(!showStatus);
-      }}>{label}</button>
-    {showStatus && !destination ? <span role="status">{unavailable}</span> : null}
-  </span>;
+  return <span className="project-reference"><button type="button" aria-label={label}
+    onClick={() => {
+      if (focusKind && scope.focusEntity(id)) return;
+      scope.open(destination);
+    }}>{label}</button></span>;
 }
 
 export function inlineReferences(text: string, hint = '', code = false): ReactNode {
-  if (code && sourcePath.test(text)) return <RecordLink id={text} kind="file" literal={text} />;
+  if (code) return <code>{text}</code>;
   const parts: ReactNode[] = [];
   let start = 0;
   for (const match of text.matchAll(recordPattern)) {
-    const id = match[0], before = text.slice(start, match.index);
-    if (code && id !== text) continue;
-    if (/(?:https?:\/\/\S*|[\w./-]+[\/=?])$/i.test(before)) continue;
-    const matchedKind = /\bstudies:\s*(?:[a-f\d-]{36},\s*)*$/i.test(text.slice(0, match.index)) ? 'study'
+    const id = match[0], index = match.index ?? 0, before = text.slice(start, index);
+    if (/(?:https?:\/\/\S*|[\w./-]+[\/=?])$/i.test(text.slice(0, index))) continue;
+    const matchedKind = /\bstudies:\s*(?:[a-f\d-]{36},\s*)*$/i.test(text.slice(0, index)) ? 'study'
       : (hint + before).match(/\b(works?|tasks?|missions?|reports?|forecasts?|studies?|backtests?|publications?|wikis?|entities?|thinks?|knows?|relationships?|edges?|codes?|revisions?)(?:\s+id)?[\s:#]*$/i)?.[1].toLowerCase()
       || (id.startsWith('t_') ? 'task' : '');
     const kindLabels: Record<string, string> = { works: 'work', tasks: 'task', missions: 'mission', reports: 'report',
       studies: 'study', backtests: 'backtest', publications: 'publication', wikis: 'wiki', entities: 'entity',
       thinks: 'think', knows: 'know', relationships: 'relationship', edges: 'edge', codes: 'code', revisions: 'revision' };
     const kind = kindLabels[matchedKind] || matchedKind;
-    parts.push(before, <RecordLink key={id + match.index} id={id} kind={kind === 'edge' ? 'relationship' : kind} literal={id} />);
-    start = match.index! + id.length;
+    if (!kind || !KNOWN_REFERENCE_KINDS.has(kind)) continue;
+    parts.push(before, <RecordLink key={id + index} id={id} kind={kind === 'edge' ? 'relationship' : kind} literal={id} />);
+    start = index + id.length;
   }
-  return parts.length ? [...parts, text.slice(start)] : code ? <code>{text}</code> : text;
+  return parts.length ? [...parts, text.slice(start)] : text;
 }
 
 export function typedReference(destination: string, displayLabel = '') {
   const match = typed.exec(destination);
-  return match ? <RecordLink kind={match[1].toLowerCase()} id={match[2]} literal={destination} displayLabel={displayLabel} /> : null;
+  if (!match) return null;
+  const kind = match[1].toLowerCase();
+  if (!KNOWN_REFERENCE_KINDS.has(kind)) return displayLabel || destination;
+  return <RecordLink kind={kind} id={match[2]} literal={destination} displayLabel={displayLabel} />;
 }
 
 export function ForecastReference({ projectId, entry }: { projectId: string; entry: Entry }) {

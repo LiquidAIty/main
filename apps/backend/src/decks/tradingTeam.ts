@@ -25,20 +25,21 @@ const specialists = [
     id: 'card_trading_workbench', profile: 'trading', title: 'Trader', subtitle: 'Portfolio review',
     position: { x: 255, y: 497 }, socket: 'bus-out-6', skills: ['trading', 'hermes-agent'],
     tools: [...prices, ...records, 'trading.get_state', 'trading.read_evidence', 'trading.read_bot_contracts',
-      'trading.list_bots', 'trading.options_candidates', 'trading.ticker_status', 'agentgraph.publish'],
+      'trading.list_bots', 'trading.options_candidates', 'trading.ticker_status', 'agentgraph.publish',
+      'agentgraph.submit_work'],
   },
   {
     id: 'card_713f345e67ce4fbf', profile: 'worldview', title: 'WorldView', subtitle: 'External events',
     position: { x: 453, y: 235 }, socket: 'bus-out-3', skills: ['worldview', 'hermes-agent'],
     tools: [...records, 'worldview.read', 'worldview.action', 'graphiti.get_know',
-      'worker.read', 'worker.write', 'agentgraph.publish'],
+      'worker.read', 'worker.write', 'agentgraph.publish', 'agentgraph.submit_work'],
   },
   {
     id: 'card_13fba035c83b4823', profile: 'signal-analyst', title: 'Analyst', subtitle: 'Investment research',
     position: { x: 472, y: 114 }, socket: 'bus-out-1', skills: ['signal-analyst', 'hermes-agent'],
     tools: [...records, ...sources, ...documents, ...prices, 'engraphis_get_memory', 'worldview.read',
       'trading.list_bots', 'trading.read_evidence', 'trading.event_markets', 'trading.options_candidates',
-      'trading.ticker_status', 'agentgraph.publish'],
+      'trading.ticker_status', 'agentgraph.publish', 'agentgraph.submit_work'],
   },
   {
     id: 'card_da2591b04e8e41e7', profile: 'quant-analyst', title: 'Quant', subtitle: 'Models and backtests',
@@ -48,7 +49,8 @@ const specialists = [
       'portfolio.risk_distribution', 'backtest_market_bars', 'trading.forecast_candles', 'trading.forecast_price_path',
       'trading.forecast_return', 'trading.forecast_direction', 'trading.forecast_volatility',
       'trading.forecast_return_distribution', 'trading.market_quote', 'trading.market_last_price',
-      'trading.market_historical_prices', 'agentgraph.publish', 'trading.read_bot_contracts', 'engraphis_get_memory',
+      'trading.market_historical_prices', 'agentgraph.publish', 'agentgraph.submit_work',
+      'trading.read_bot_contracts', 'engraphis_get_memory',
       'graphiti.get_know', 'trading.jev_market_direction_sequence', 'trading.options_candidates', 'trading.ticker_status'],
   },
   {
@@ -69,7 +71,7 @@ const specialists = [
     id: 'card_assist_xvhztm', profile: 'agent-xvhztm', title: 'Learner', subtitle: 'Outcome review',
     position: { x: -68, y: 357 }, socket: 'bus-in-4',
     tools: ['project.retrieve', 'agentgraph.inspect', 'trading.read_closed_trade', 'trading.read_evidence',
-      'agentgraph.publish', 'worker.read', 'worker.write'],
+      'agentgraph.publish', 'agentgraph.submit_work', 'worker.read', 'worker.write'],
   },
 ];
 

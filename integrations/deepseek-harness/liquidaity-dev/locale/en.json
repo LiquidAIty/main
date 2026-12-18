@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "LiquidAIty dev harness",
+    "description": "Connects this DSH profile to the local LiquidAIty development stack. Adds a native OAuth MCP connection named liquidaity with an authorization account on the LiquidAIty dev harness page, plus read-only status, Project, and owner-API inspection tools. OAuth uses DSH's own Public MCP client authorization; it never reads Hermes-managed credentials, impersonates a Card profile, creates grants, or starts/stops app services."
+  }
+}

@@ -2,7 +2,7 @@
 // Entity: Card Profiles
 // Relationship: Checks Card UI bindings to the settings API; simulated responses do not prove live Hermes settings.
 import React from 'react';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const hermes = vi.hoisted(() => ({
   configureProfile: vi.fn(),
@@ -611,6 +611,27 @@ describe('restored Card settings surfaces', () => {
     expect(save.mock.calls.at(-1)?.[0]).toMatchObject({
       tools: ['engraphis_get_memory', 'canvas.inspect'],
     });
+  });
+
+  it('registers a leave guard that saves pending tool edits immediately and clears it on unmount', async () => {
+    const save = vi.fn();
+    const register = vi.fn();
+    const { unmount } = render(<CardEditor cardId="trader" projectId="project" deckId="deck"
+      activeTab="Tools" localConfig={config} onSaveLocalConfig={save}
+      onRegisterLeaveGuard={register} />);
+    await screen.findByLabelText('Enable Hermes web');
+    fireEvent.click(screen.getByLabelText('Selected only'));
+    fireEvent.click(await screen.findByLabelText('Include canvas.inspect'));
+    const guard = register.mock.calls.at(-1)?.[0] as (() => Promise<boolean>) | null;
+    expect(guard).toBeTypeOf('function');
+    await act(async () => {
+      await expect(guard!()).resolves.toBe(true);
+    });
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({
+      tools: ['engraphis_get_memory', 'canvas.inspect'],
+    }));
+    unmount();
+    expect(register).toHaveBeenLastCalledWith(null);
   });
 
   it('autosaves Magnetic shared readers without replacing its native mission toolset', async () => {

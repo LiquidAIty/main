@@ -1,7 +1,7 @@
 // Entity: Saved Cards
 // Relationship: Edits saved Card settings with one provider selection and distinct models for the primary profile and its delegated subagents.
 // Entity: Agent Builder
-// Relationship: Owns the human-facing Prompt, Runtime, Skills and Tools surfaces, including the embedded Script editor, inside the construction workspace.
+// Relationship: Owns the human-facing Prompt, Runtime, Skills and Tools surfaces, including the embedded Script editor, and registers the pending-draft save guard before Card selection or drawer departure.
 // Entity: IDD
 // Relationship: This file loads the current Card-editor field and choice projection instead of maintaining a second runtime configuration dictionary.
 // Entity: Card Profiles
@@ -295,6 +295,7 @@ interface CardEditorProps {
   onChangeCardName?: (value: string) => void;
   localConfig?: CardEditorConfig | null;
   onSaveLocalConfig?: (config: CardEditorConfig) => void | Promise<void>;
+  onRegisterLeaveGuard?: (guard: (() => Promise<boolean>) | null) => void;
   workspaceEnabled?: boolean;
   onWorkspaceEnabledChange?: (enabled: boolean) => void;
   wiredConnections?: Array<{
@@ -528,6 +529,7 @@ export function CardEditor({
   onChangeCardName,
   localConfig,
   onSaveLocalConfig,
+  onRegisterLeaveGuard,
   workspaceEnabled,
   onWorkspaceEnabledChange,
   wiredConnections = [],
@@ -1274,6 +1276,12 @@ export function CardEditor({
     const timer = window.setTimeout(() => { void saveOnCardLeave(); }, 350);
     return () => window.clearTimeout(timer);
   }, [draftRevision, saveOnCardLeave]);
+
+  useEffect(() => {
+    if (!onRegisterLeaveGuard) return;
+    onRegisterLeaveGuard(saveOnCardLeave);
+    return () => onRegisterLeaveGuard(null);
+  }, [onRegisterLeaveGuard, saveOnCardLeave]);
 
   const gptAccessMode = allowCodexAccount
     && (currentInventory?.status !== 'ready' || currentInventory.connectedProviders['openai-codex'] === true)

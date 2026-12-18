@@ -49,6 +49,16 @@ import useHermesMainChat, { HERMES_MAIN_SESSION_TITLE } from './useHermesMainCha
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
+    resolve = resolvePromise;
+    reject = rejectPromise;
+  });
+  return { promise, resolve, reject };
+}
+
 describe('Hermes Main chat binding', () => {
   beforeEach(() => {
     host.handlers.clear();
@@ -553,34 +563,24 @@ describe('Hermes Main chat binding', () => {
     expect(host.request.mock.calls.filter(([method]) => method === 'prompt.submit')).toHaveLength(1);
   });
 
-  it('resumes Hermes history and retains the author Hermes reports', async () => {
+  it('resumes Hermes history and attributes structured internal notices without prose inference', async () => {
+    const notifiedRow = {
+      role: 'user',
+      text: 'Message from 🤖 KnowGraph (@knowgraph): KnowGraph result',
+      display_kind: 'internal_notification',
+      display_metadata: { turn_author: { is_bot: true, name: 'KnowGraph', id: 'bot:knowgraph' } },
+    };
     host.request.mockImplementation(async (method: string) => {
       if (method === 'session.list') {
         return { sessions: [{ id: 'stored-main', resolved_id: 'resolved-main' }] };
       }
       if (method === 'session.resume') {
-        return {
-          session_id: 'main-session',
-          messages: [{
-            role: 'user',
-            text: 'Message from 🤖 KnowGraph (@knowgraph): KnowGraph result',
-            display_kind: 'internal_notification',
-          }],
-          running: false,
-        };
+        return { session_id: 'main-session', messages: [notifiedRow], running: false };
       }
       if (method === 'session.history') {
         return {
           count: 2,
-          messages: [{
-            role: 'user',
-            text: 'Message from 🤖 KnowGraph (@knowgraph): KnowGraph result',
-            display_kind: 'internal_notification',
-          }, {
-            role: 'user',
-            text: 'Message from 🤖 KnowGraph (@knowgraph): Later reply',
-            display_kind: 'internal_notification',
-          }],
+          messages: [notifiedRow, { role: 'assistant', text: 'Later reply' }],
         };
       }
       throw new Error(`Unexpected method ${method}`);
@@ -594,9 +594,10 @@ describe('Hermes Main chat binding', () => {
       source: 'gui',
     });
     expect(result.current.messages).toEqual([expect.objectContaining({
-      role: 'assistant',
+      role: 'system',
+      notice: 'internal',
       speaker: 'KnowGraph',
-      text: 'KnowGraph result',
+      text: notifiedRow.text,
     })]);
 
     act(() => host.handlers.get('message.complete')?.({
@@ -605,49 +606,84 @@ describe('Hermes Main chat binding', () => {
       payload: { text: 'Later reply', status: 'complete' },
     }));
     await waitFor(() => expect(result.current.messages.at(-1)).toEqual(expect.objectContaining({
-      speaker: 'KnowGraph',
+      role: 'assistant',
+      speaker: 'Main',
       text: 'Later reply',
     })));
+    expect(result.current.messages[0]).toEqual(expect.objectContaining({
+      role: 'system', notice: 'internal', speaker: 'KnowGraph',
+    }));
   });
 
-  it('does not render process telemetry, tool receipts, or delivery hashes as chat', async () => {
+  it('keeps unmatched internal notifications and synthetic process notices out of human attribution', async () => {
+    const rows = [{
+      role: 'user', text: 'Unmatched teammate notice with no native sender metadata',
+      display_kind: 'internal_notification',
+    }, {
+      role: 'user', text: 'Message from 🤖 KnowGraph (@knowgraph): prose-derived sender is not authoritative',
+      display_kind: 'internal_notification',
+    }, {
+      role: 'assistant',
+      text: 'Background Process Finished: python.exe',
+      display_kind: 'process_complete',
+      display_metadata: { display_text: 'Background Process Finished: python.exe' },
+    }, {
+      role: 'user', text: 'async delegation complete', display_kind: 'async_delegation_complete',
+    }];
     host.request.mockImplementation(async (method: string) => {
-      if (method === 'session.list') {
-        return { sessions: [{ id: 'stored-main', resolved_id: 'resolved-main' }] };
-      }
-      if (method === 'session.resume') {
-        return {
-          session_id: 'main-session',
-          messages: [{
-            role: 'assistant',
-            text: 'Background Process Finished: python.exe',
-            display_kind: 'process_complete',
-            display_metadata: { display_text: 'Background Process Finished: python.exe' },
-          }, {
-            role: 'tool',
-            text: '{"status":"queued","delivery_id":"abc123"}',
-          }, {
-            role: 'user',
-            text: 'Do the research.',
-          }, {
-            role: 'assistant',
-            text: 'I will check.',
-          }],
-          running: false,
-        };
-      }
-      if (method === 'session.history') {
-        return { count: 1, messages: [{ role: 'assistant', text: 'I will check.' }] };
-      }
+      if (method === 'session.list') return { sessions: [{ id: 'stored-main' }] };
+      if (method === 'session.resume') return { session_id: 'main-session', messages: rows, running: false };
+      if (method === 'session.history') return { messages: rows };
+      throw new Error(`Unexpected method ${method}`);
+    });
+    const { result } = renderHook(() => useHermesMainChat('trading-project'));
+    await waitFor(() => expect(result.current.historyLoading).toBe(false));
+    expect(result.current.messages).toHaveLength(4);
+    expect(result.current.messages.every(message => message.role === 'system')).toBe(true);
+    expect(result.current.messages.map(message => message.notice)).toEqual([
+      'internal', 'internal', 'system', 'system',
+    ]);
+    expect(result.current.messages.map(message => message.speaker)).toEqual([
+      undefined, undefined, undefined, undefined,
+    ]);
+    expect(result.current.messages.every(message => message.speaker !== 'You')).toBe(true);
+    expect(result.current.messages.map(message => message.text)).toEqual(rows.map(row => row.text));
+  });
+
+  it('preserves native notices while skipping tool receipts', async () => {
+    const rows = [{
+      role: 'assistant',
+      text: 'Background Process Finished: python.exe',
+      display_kind: 'process_complete',
+      display_metadata: { display_text: 'Background Process Finished: python.exe' },
+    }, {
+      role: 'tool',
+      text: '{"status":"queued","delivery_id":"abc123"}',
+    }, {
+      role: 'user',
+      text: 'Do the research.',
+    }, {
+      role: 'assistant',
+      text: 'I will check.',
+    }];
+    host.request.mockImplementation(async (method: string) => {
+      if (method === 'session.list') return { sessions: [{ id: 'stored-main', resolved_id: 'resolved-main' }] };
+      if (method === 'session.resume') return { session_id: 'main-session', messages: rows, running: false };
+      if (method === 'session.history') return { messages: rows };
       throw new Error(`Unexpected method ${method}`);
     });
 
     const { result } = renderHook(() => useHermesMainChat('trading-project'));
     await waitFor(() => expect(result.current.historyLoading).toBe(false));
     expect(result.current.messages.map((message) => message.text)).toEqual([
+      'Background Process Finished: python.exe',
       'Do the research.',
       'I will check.',
     ]);
+    expect(result.current.messages[0]).toEqual(expect.objectContaining({
+      role: 'system', notice: 'system',
+    }));
+    expect(result.current.messages[1]).toEqual(expect.objectContaining({ role: 'user' }));
 
     act(() => {
       host.handlers.get('message.start')?.({
@@ -664,7 +700,11 @@ describe('Hermes Main chat binding', () => {
       });
     });
     await waitFor(() => expect(result.current.messages.map((message) => message.text))
-      .toEqual(['I will check.']));
+      .toEqual([
+        'Background Process Finished: python.exe',
+        'Do the research.',
+        'I will check.',
+      ]));
   });
 
   it('keeps the attributed answer once across completion visibility and reopen, and exposes failures', async () => {
@@ -695,12 +735,13 @@ describe('Hermes Main chat binding', () => {
     await waitFor(() => expect(first.result.current.error).toBe('Delivery failed.'));
     expect(first.result.current.messages).toEqual([
       expect.objectContaining({ text: answer, speaker: 'KnowGraph', role: 'assistant' }),
+      expect.objectContaining({ text: 'Background Process Finished: python.exe', role: 'system', notice: 'system' }),
       expect.objectContaining({ text: 'Source unavailable.', status: 'error' }),
     ]);
     first.unmount();
     const reopened = renderHook(() => useHermesMainChat('trading-project'));
     await waitFor(() => expect(reopened.result.current.historyLoading).toBe(false));
-    expect(reopened.result.current.messages).toHaveLength(2);
+    expect(reopened.result.current.messages).toHaveLength(3);
     expect(reopened.result.current.messages.filter(message => message.text === answer))
       .toEqual([expect.objectContaining({ speaker: 'KnowGraph' })]);
   });
@@ -788,5 +829,216 @@ describe('Hermes Main chat binding', () => {
       });
     });
     expect(result.current.messages.at(-1)?.text).toBe('Hello world');
+  });
+
+  it('prevents stale history responses from overwriting newer messages', async () => {
+    const firstHistory = deferred<{ messages: any[] }>();
+    const secondHistory = deferred<{ messages: any[] }>();
+    let historyCalls = 0;
+    host.request.mockImplementation(async (method: string) => {
+      if (method === 'session.list') return { sessions: [{ id: 'main-session' }] };
+      if (method === 'session.resume') return { session_id: 'main-session', messages: [], running: false };
+      if (method === 'session.history') {
+        historyCalls += 1;
+        return historyCalls === 1 ? firstHistory.promise : secondHistory.promise;
+      }
+      throw new Error('Unexpected method ' + method);
+    });
+    const { result } = renderHook(() => useHermesMainChat('trading-project'));
+    await waitFor(() => expect(result.current.historyLoading).toBe(false));
+    act(() => {
+      host.handlers.get('session.replay_gap')?.({ session_id: 'main-session' });
+      host.handlers.get('session.replay_gap')?.({ session_id: 'main-session' });
+    });
+    await waitFor(() => expect(historyCalls).toBe(2));
+    await act(async () => {
+      secondHistory.resolve({ messages: [{ role: 'assistant', text: 'Newer authoritative state', row_id: 2 }] });
+      await secondHistory.promise;
+    });
+    await waitFor(() => expect(result.current.messages.map(message => message.text))
+      .toEqual(['Newer authoritative state']));
+    await act(async () => {
+      firstHistory.resolve({ messages: [{ role: 'assistant', text: 'Stale earlier state', row_id: 1 }] });
+      await firstHistory.promise;
+    });
+    expect(result.current.messages.map(message => message.text)).toEqual(['Newer authoritative state']);
+  });
+
+  it('never lets streaming chunks mutate a persisted message', async () => {
+    const historyReply = deferred<{ messages: any[] }>();
+    let historyCalls = 0;
+    const initialRows = [{ role: 'assistant', text: 'Persisted answer', row_id: 1 }];
+    host.request.mockImplementation(async (method: string) => {
+      if (method === 'session.list') return { sessions: [{ id: 'main-session' }] };
+      if (method === 'session.resume') return { session_id: 'main-session', messages: initialRows, running: false };
+      if (method === 'session.history') { historyCalls += 1; return historyReply.promise; }
+      throw new Error('Unexpected method ' + method);
+    });
+    const { result } = renderHook(() => useHermesMainChat('trading-project'));
+    await waitFor(() => expect(result.current.historyLoading).toBe(false));
+    act(() => {
+      host.handlers.get('message.start')?.({ session_id: 'main-session', payload: { turn_id: 'turn-2' } });
+      host.handlers.get('message.delta')?.({ session_id: 'main-session',
+        payload: { text: 'Start', turn_id: 'turn-2', segment: 0, offset: 0 } });
+      host.handlers.get('session.replay_gap')?.({ session_id: 'main-session' });
+    });
+    await waitFor(() => expect(historyCalls).toBe(1));
+    await act(async () => {
+      historyReply.resolve({ messages: initialRows });
+      await historyReply.promise;
+    });
+    await waitFor(() => expect(result.current.messages.some(message => message.text === 'Start')).toBe(true));
+    act(() => {
+      host.handlers.get('message.delta')?.({ session_id: 'main-session',
+        payload: { text: 'ing', turn_id: 'turn-2', segment: 0, offset: 5 } });
+    });
+    expect(result.current.messages.find(message => message.rowId === 1)?.text).toBe('Persisted answer');
+    expect(result.current.messages.at(-1)?.text).toBe('Starting');
+  });
+
+  it('reconciles delta gaps from the authoritative transcript without losing or duplicating text', async () => {
+    let historyCalls = 0;
+    const authoritative = [
+      { role: 'user', text: 'Question', row_id: 1 },
+      { role: 'assistant', text: 'Hello world', row_id: 2 },
+    ];
+    host.request.mockImplementation(async (method: string) => {
+      if (method === 'session.list') return { sessions: [{ id: 'main-session' }] };
+      if (method === 'session.resume') return { session_id: 'main-session', messages: [], running: false };
+      if (method === 'session.history') { historyCalls += 1; return { messages: authoritative }; }
+      throw new Error('Unexpected method ' + method);
+    });
+    const { result } = renderHook(() => useHermesMainChat('trading-project'));
+    await waitFor(() => expect(result.current.historyLoading).toBe(false));
+    act(() => {
+      host.handlers.get('message.start')?.({ session_id: 'main-session', payload: { turn_id: 'turn-1' } });
+      host.handlers.get('message.delta')?.({ session_id: 'main-session',
+        payload: { text: 'Hello ', turn_id: 'turn-1', segment: 0, offset: 0 } });
+      host.handlers.get('message.delta')?.({ session_id: 'main-session',
+        payload: { text: 'world', turn_id: 'turn-1', segment: 0, offset: 12 } });
+    });
+    await waitFor(() => expect(historyCalls).toBe(1));
+    await waitFor(() => expect(result.current.messages.filter(message => message.role === 'assistant')
+      .map(message => message.text)).toEqual(['Hello world']));
+    act(() => {
+      host.handlers.get('message.complete')?.({ session_id: 'main-session',
+        payload: { text: 'Hello world', status: 'complete' } });
+    });
+    await waitFor(() => expect(historyCalls).toBe(2));
+    expect(result.current.messages.filter(message => message.role === 'assistant')
+      .map(message => message.text)).toEqual(['Hello world']);
+  });
+
+  it('keeps a newly submitted prompt when an earlier completion history refresh resolves', async () => {
+    const historyReply = deferred<{ messages: any[] }>();
+    let historyCalls = 0;
+    host.request.mockImplementation(async (method: string) => {
+      if (method === 'session.list') return { sessions: [{ id: 'main-session' }] };
+      if (method === 'session.resume') return { session_id: 'main-session', messages: [], running: false };
+      if (method === 'prompt.submit') return { accepted: true };
+      if (method === 'session.history') {
+        historyCalls += 1;
+        return historyCalls === 1 ? historyReply.promise : { messages: [] };
+      }
+      throw new Error('Unexpected method ' + method);
+    });
+    const { result } = renderHook(() => useHermesMainChat('trading-project'));
+    await waitFor(() => expect(result.current.historyLoading).toBe(false));
+    act(() => {
+      host.handlers.get('message.start')?.({ session_id: 'main-session', payload: { turn_id: 'turn-1' } });
+      host.handlers.get('message.complete')?.({ session_id: 'main-session',
+        payload: { text: 'Old answer', status: 'complete' } });
+    });
+    await waitFor(() => expect(historyCalls).toBe(1));
+    await act(async () => {
+      expect(await result.current.send('New prompt while refresh resolves')).toBe(true);
+    });
+    expect(result.current.messages.filter(message => message.text === 'New prompt while refresh resolves'))
+      .toHaveLength(1);
+    await act(async () => {
+      historyReply.resolve({ messages: [
+        { role: 'user', text: 'Earlier question', row_id: 1 },
+        { role: 'assistant', text: 'Old answer', row_id: 2 },
+      ] });
+      await historyReply.promise;
+    });
+    await waitFor(() => expect(result.current.messages.some(message => message.text === 'Earlier question')).toBe(true));
+    expect(result.current.messages.filter(message => message.text === 'New prompt while refresh resolves'))
+      .toHaveLength(1);
+    expect(result.current.messages.some(message => message.text === 'Old answer')).toBe(true);
+  });
+
+  it('restores the authoritative final text across a reconnect resume', async () => {
+    const finalRows = [
+      { role: 'user', text: 'Question', row_id: 1 },
+      { role: 'assistant', text: 'Final persisted answer', row_id: 2 },
+    ];
+    let resumeCalls = 0;
+    host.request.mockImplementation(async (method: string) => {
+      if (method === 'session.list') return { sessions: [{ id: 'main-session' }] };
+      if (method === 'session.resume') {
+        resumeCalls += 1;
+        return {
+          session_id: 'main-session',
+          messages: resumeCalls === 1 ? [] : finalRows,
+          running: false,
+        };
+      }
+      throw new Error('Unexpected method ' + method);
+    });
+    const { result } = renderHook(() => useHermesMainChat('trading-project'));
+    await waitFor(() => expect(result.current.historyLoading).toBe(false));
+    act(() => {
+      for (const handler of host.stateHandlers) handler('closed');
+      for (const handler of host.stateHandlers) handler('open');
+    });
+    await waitFor(() => expect(resumeCalls).toBe(2));
+    await waitFor(() => expect(result.current.messages.map(message => message.text))
+      .toEqual(['Question', 'Final persisted answer']));
+    expect(result.current.messages.filter(message => message.text === 'Final persisted answer'))
+      .toHaveLength(1);
+  });
+
+  it('replaces the optimistic prompt by its stored submission id without duplicating it', async () => {
+    let submissionId = '';
+    host.request.mockImplementation(async (method: string, params: Record<string, unknown>) => {
+      if (method === 'session.list') return { sessions: [{ id: 'main-session' }] };
+      if (method === 'session.resume') return { session_id: 'main-session', messages: [], running: false };
+      if (method === 'prompt.submit') { submissionId = String(params.submission_id); return { accepted: true }; }
+      if (method === 'session.history') {
+        return { messages: [{
+          role: 'user', text: 'Stored prompt', row_id: 1,
+          display_metadata: { submission_id: submissionId },
+        }, { role: 'assistant', text: 'Stored answer', row_id: 2 }] };
+      }
+      throw new Error('Unexpected method ' + method);
+    });
+    const { result } = renderHook(() => useHermesMainChat('trading-project'));
+    await waitFor(() => expect(result.current.historyLoading).toBe(false));
+    await act(async () => { expect(await result.current.send('Stored prompt')).toBe(true); });
+    expect(result.current.messages.map(message => message.text)).toEqual(['Stored prompt']);
+    act(() => {
+      host.handlers.get('message.start')?.({ session_id: 'main-session', payload: { turn_id: 'turn-1' } });
+      host.handlers.get('message.complete')?.({ session_id: 'main-session',
+        payload: { text: 'Stored answer', status: 'complete' } });
+    });
+    await waitFor(() => expect(result.current.messages.map(message => message.text))
+      .toEqual(['Stored prompt', 'Stored answer']));
+    expect(result.current.messages.filter(message => message.role === 'user')).toHaveLength(1);
+    expect(result.current.messages.filter(message => message.role === 'assistant')).toHaveLength(1);
+  });
+
+  it('rolls back the optimistic prompt when prompt.submit is rejected', async () => {
+    host.request.mockImplementation(async (method: string) => {
+      if (method === 'session.list') return { sessions: [{ id: 'main-session' }] };
+      if (method === 'session.resume') return { session_id: 'main-session', messages: [], running: false };
+      if (method === 'prompt.submit') throw new Error('Queue full.');
+      throw new Error('Unexpected method ' + method);
+    });
+    const { result } = renderHook(() => useHermesMainChat('trading-project'));
+    await waitFor(() => expect(result.current.historyLoading).toBe(false));
+    await act(async () => { expect(await result.current.send('Rejected prompt')).toBe(false); });
+    expect(result.current.messages).toEqual([]);
+    expect(result.current.error).toBe('Queue full.');
   });
 });

@@ -33,42 +33,55 @@ it('shares the Quant catalog across a list of exact study IDs and preserves the 
   expect(get).toHaveBeenCalledTimes(1);
   expect(JSON.parse(String(get.mock.calls[0][1]?.body))).toEqual({ projectId: 'p', deckId: 'deck_builder', cardId: 'a', action: 'catalog' });
 });
-it('keeps an unscoped task reference readable without displaying its identifier', () => {
-  render(<ProjectReferences cards={cards} projectId="p" showGraph={vi.fn()}>
-    {renderChatMarkdown('Root `t_12345678`', 'assistant', null, undefined)}
+it('keeps unknown task identifiers as ordinary text and code literals intact', () => {
+  const { container } = render(<ProjectReferences cards={cards} projectId="p" showGraph={vi.fn()}>
+    {renderChatMarkdown('Root `t_12345678` and Report t_12345678', 'assistant', null, undefined)}
   </ProjectReferences>);
-  expect(screen.getByText('Agent task')).toBeTruthy();
-  expect(screen.queryByText('t_12345678')).toBeNull();
+  expect(container.querySelector('code')?.textContent).toBe('t_12345678');
+  expect(container.textContent).toContain('Report t_12345678');
+  expect(screen.queryByRole('button')).toBeNull();
   expect(get).not.toHaveBeenCalled();
 });
-it('opens the original mission from Home through the Project-bound graph reader', () => {
+it('keeps unresolved mission identifiers as ordinary text without inventing a task target', () => {
+  const { container } = render(<ProjectReferences cards={cards} projectId="p" magneticCardId="a" showGraph={vi.fn()}>
+    {renderChatMarkdown('Report t_12345678', 'assistant', null, undefined)}
+  </ProjectReferences>);
+  expect(container.textContent).toBe('Report t_12345678');
+  expect(screen.queryByRole('button')).toBeNull();
+  expect(get).not.toHaveBeenCalled();
+});
+it('opens an existing loaded task reference', () => {
   const showGraph = vi.fn();
+  const open = vi.fn();
   function ActiveReference() { return <output>{useContext(ReferenceContext)?.active?.kind}</output>; }
-  render(<ProjectReferences cards={cards} projectId="p" magneticCardId="a" showGraph={showGraph}>
-    {renderChatMarkdown('Report `t_12345678`', 'assistant', null, undefined)}
+  render(<ReferenceContext.Provider value={{
+    active: null, tasks: [{ id: 't_12345678', title: 'Saved mission', kind: 'mission' }],
+    setTasks: vi.fn(), lookup: vi.fn(), resolveEntity: vi.fn(() => null), focusEntity: vi.fn(() => false), open,
+  }}>
+    {renderChatMarkdown('Report t_12345678', 'assistant', null, undefined)}
     <ActiveReference />
-  </ProjectReferences>);
-  fireEvent.click(screen.getByRole('button', {name:'Magnetic report'}));
-  expect(showGraph).toHaveBeenCalledTimes(1);
-  expect(screen.getByText('report')).toBeTruthy();
-  expect(get).not.toHaveBeenCalled();
+  </ReferenceContext.Provider>);
+  expect(screen.getByRole('button', { name: 'Saved mission' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Saved mission' }));
+  expect(open).toHaveBeenCalledWith(expect.objectContaining({ id: 't_12345678', kind: 'mission' }));
+  expect(showGraph).not.toHaveBeenCalled();
 });
-it('keeps an unresolved chat reference readable without showing its identifier', async () => {
-  render(<ProjectReferences cards={cards} projectId="p" showGraph={vi.fn()}>
+it('keeps unresolved chat references as ordinary text', async () => {
+  const { container } = render(<ProjectReferences cards={cards} projectId="p" showGraph={vi.fn()}>
     {renderChatMarkdown('Revision ' + id, 'assistant', null, undefined)}
   </ProjectReferences>);
-  fireEvent.click(screen.getByRole('button', { name: 'Revision' }));
-  expect(screen.getByText('Revision could not be resolved in this Project.')).toBeTruthy();
-  expect(screen.queryByText(id)).toBeNull();
+  expect(container.textContent).toContain('Revision ' + id);
+  expect(screen.queryByRole('button')).toBeNull();
+  expect(screen.queryByRole('alert')).toBeNull();
   expect(get).not.toHaveBeenCalled();
 });
-it('fails explicitly on an untyped reference without trying another record authority', () => {
-  render(<ProjectReferences cards={cards} projectId="p" showGraph={vi.fn()}>
+it('keeps untyped UUID identifiers as ordinary text without trying another record authority', () => {
+  const { container } = render(<ProjectReferences cards={cards} projectId="p" showGraph={vi.fn()}>
     {renderChatMarkdown('Unlabeled record ' + id, 'assistant', null, undefined)}
   </ProjectReferences>);
-  expect(screen.getByRole('alert').textContent).toBe('Unresolved reference: record type missing.');
-  expect(screen.queryByText(id)).toBeNull();
-  expect(screen.queryByText('Project reference')).toBeNull();
+  expect(container.textContent).toContain('Unlabeled record ' + id);
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.queryByRole('button')).toBeNull();
   expect(get).not.toHaveBeenCalled();
 });
 it('keeps publication and backtest destinations bound to their returned record', async () => {
@@ -135,33 +148,37 @@ it('uses a Markdown table column header to resolve Know IDs through KnowGraph', 
   expect(showGraph).toHaveBeenCalledOnce();
   expect(screen.getByText('know')).toBeTruthy();
 });
-it('opens exact relationship references into the existing graph Inspector', () => {
-  const showGraph = vi.fn();
+it('keeps unknown relationship identifiers as ordinary text', () => {
   const relationship = '854db2d1-d01d-5d89-96b4-23adc6656701';
-  function ActiveReference() {
-    const active = useContext(ReferenceContext)?.active;
-    return <output>{active?.kind}:{active?.id}</output>;
-  }
-  render(<ProjectReferences cards={cards} projectId="p" showGraph={showGraph}>
+  const { container } = render(<ProjectReferences cards={cards} projectId="p" showGraph={vi.fn()}>
     {renderChatMarkdown('Relationship ' + relationship, 'assistant', null, undefined)}
-    <ActiveReference />
   </ProjectReferences>);
-  fireEvent.click(screen.getByRole('button', { name: 'Relationship' }));
-  expect(screen.getByText(`relationship:${relationship}`)).toBeTruthy();
-  expect(showGraph).toHaveBeenCalledOnce();
+  expect(container.textContent).toContain('Relationship ' + relationship);
+  expect(screen.queryByRole('button')).toBeNull();
+  expect(get).not.toHaveBeenCalled();
 });
-it('uses a Markdown table column header to open relationship IDs in the relationship Inspector', () => {
+it('keeps unknown relationship identifiers in tables as ordinary text', () => {
   const relationship = '854db2d1-d01d-5d89-96b4-23adc6656701';
-  const showGraph = vi.fn();
-  function ActiveReference() { return <output>{useContext(ReferenceContext)?.active?.kind}</output>; }
-  render(<ProjectReferences cards={cards} projectId="p" showGraph={showGraph}>
+  const { container } = render(<ProjectReferences cards={cards} projectId="p" showGraph={vi.fn()}>
     {renderChatMarkdown(`| Relationship ID | Evidence |\n| --- | --- |\n| ${relationship} | AI trading workflow supports the screening research. |`, 'assistant', null, undefined)}
-    <ActiveReference />
   </ProjectReferences>);
-  fireEvent.click(screen.getByRole('button', { name: 'Relationship' }));
-  expect(screen.getByText('relationship')).toBeTruthy();
-  expect(screen.queryByText(relationship)).toBeNull();
-  expect(showGraph).toHaveBeenCalledOnce();
+  expect(container.textContent).toContain(relationship);
+  expect(screen.queryByRole('button')).toBeNull();
+  expect(get).not.toHaveBeenCalled();
+});
+it('keeps unknown UUIDs, hashes and identifier-like strings as ordinary text', () => {
+  const hash = 'a'.repeat(64);
+  const commit = 'b'.repeat(40);
+  const mem = 'mem_ABCDEFGHIJKLMNOPQRST';
+  const { container } = render(<ProjectReferences cards={cards} projectId="p" showGraph={vi.fn()}>
+    {renderChatMarkdown(`Record ${id}, hash ${hash}, commit ${commit}, memory ${mem}`, 'assistant', null, undefined)}
+  </ProjectReferences>);
+  expect(container.textContent).toContain(id);
+  expect(container.textContent).toContain(hash);
+  expect(container.textContent).toContain(commit);
+  expect(container.textContent).toContain(mem);
+  expect(screen.queryByRole('button')).toBeNull();
+  expect(screen.queryByRole('alert')).toBeNull();
   expect(get).not.toHaveBeenCalled();
 });
 it('shares authorized reads and opens the original Work from both prose and inline identifiers', async () => {

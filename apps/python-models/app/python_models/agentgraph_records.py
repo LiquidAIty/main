@@ -1,6 +1,6 @@
 """Optional immutable work sharing; Hermes never depends on these publications."""
 # Entity: AgentGraph
-# Relationship: Publishes and reopens attributed Project Works and resolves their native task, author and report references through AGE.
+# Relationship: Publishes and reopens attributed Project Works, including deliberate subject-attributed Works, and resolves their native task, author and report references through AGE.
 
 from __future__ import annotations
 
@@ -24,6 +24,7 @@ RELATIONS = ('SUPPORTS', 'CHALLENGES', 'EVALUATES', 'SUPERSEDES', 'EXECUTED_AS',
 CAPABILITY_REQUEST = 'capability_request'
 KNOWGRAPH_FINDING = 'knowgraph_finding'
 KNOWGRAPH_VALIDATION = 'knowgraph_validation'
+SUBJECT_WORK = 'subject_work'
 
 
 def _text(value, field, maximum):
@@ -430,11 +431,15 @@ def _project(records, link=None):
 
 
 def _validate_worker_handoff(kind, details, sources, execution):
-    if kind not in (CAPABILITY_REQUEST, KNOWGRAPH_FINDING):
+    if kind not in (CAPABILITY_REQUEST, KNOWGRAPH_FINDING, SUBJECT_WORK):
         return
     if (not isinstance(execution, dict) or execution.get('runtime') != 'hermes'
             or not all(execution.get(field) for field in ('profile', 'sessionId', 'turnId', 'toolCallId'))):
         raise ApplicationToolError('agentgraph_worker_handoff_execution_required')
+    if kind == SUBJECT_WORK:
+        from .project_subjects import subject_reference
+        subject_reference(details.get('subjectRef'))
+        return
     if kind == KNOWGRAPH_FINDING:
         if details.get('entity') is not None:
             _text(details['entity'], 'finding_entity', 300)
@@ -468,10 +473,13 @@ def _validate_worker_handoff(kind, details, sources, execution):
         raise ApplicationToolError('agentgraph_capability_request_status_invalid')
 
 
-def publish(*, project, deck, card, kind, content, details, sources, event_at, key, execution=None, _verified_know=False):
+def publish(*, project, deck, card, kind, content, details, sources, event_at, key, execution=None, _verified_know=False,
+            _subject_submission=False):
     kind, content, key = _text(kind, 'kind', 80), _text(content, 'content', 32000), _text(key, 'idempotency_key', 160)
     if kind == KNOWGRAPH_VALIDATION and not _verified_know:
         raise ApplicationToolError('knowgraph_validation_requires_actual_graphiti_write')
+    if (kind == SUBJECT_WORK) != _subject_submission:
+        raise ApplicationToolError('subject_work_requires_explicit_submission')
     if not isinstance(details, dict) or not isinstance(sources, list) or len(sources) > 32:
         raise ApplicationToolError('agentgraph_record_details_invalid')
     if any(not isinstance(ref, str) or not ref.strip() or len(ref) > 4096 for ref in sources):
@@ -494,9 +502,15 @@ def publish(*, project, deck, card, kind, content, details, sources, event_at, k
         raise ApplicationToolError('agentgraph_record_size_exceeded')
     digest = hashlib.sha256(encoded.encode('utf-8')).hexdigest()
     with connect_postgres(autocommit=False) as connection, connection.cursor(row_factory=dict_row) as cursor:
-        authority = _scope(cursor, project, deck, card, 'agentgraph.publish')
+        authority = _scope(cursor, project, deck, card,
+                           'agentgraph.submit_work' if _subject_submission else 'agentgraph.publish')
         if execution is not None and execution.get('profile') != authority['runtime_profile']:
             raise ApplicationToolError('hermes_execution_profile_mismatch')
+        if kind == SUBJECT_WORK:
+            from .project_subjects import lock_subjects, read_project_subject
+            ref = details['subjectRef']
+            lock_subjects(connection, project, ref['authority'])
+            read_project_subject(project, ref)
         cursor.execute('''INSERT INTO ag_catalog.agent_records
             (record_id,project_id,deck_id,card_id,card_revision_id,record_kind,content,details,source_references,
              source_execution,event_at,idempotency_key,payload_sha256)

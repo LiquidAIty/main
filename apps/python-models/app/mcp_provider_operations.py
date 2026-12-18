@@ -2,7 +2,7 @@
 # Entity: MCP Host
 # Relationship: This file discovers and dispatches bounded CBM and Graphiti provider operations through their current authenticated MCP contracts.
 # Entity: CodeGraph
-# Relationship: Resolves hosted CBM reads against the authorized checkout on the existing client and keeps provider identity out of Card arguments.
+# Relationship: Resolves and briefly caches hosted CBM provider-project identities against the authorized checkout on the existing client, keeping provider identity out of Card arguments.
 #
 # Entity: Tool Catalog
 # Relationship: This file publishes canonical provider-operation metadata, availability, eligibility, schemas, and profile ceilings into the authenticated catalog.
@@ -17,6 +17,7 @@ import json
 import os
 import re
 import shutil
+import time
 from pathlib import Path
 from typing import Any
 
@@ -37,6 +38,10 @@ _PACKAGE_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _REPO_ROOT = os.path.dirname(os.path.dirname(_PACKAGE_ROOT))
 _CBM_HOST_REPO_ROOT = os.path.normpath(_REPO_ROOT)
 CBM_REQUEST_TIMEOUT_SECONDS = 300.0
+# Lightweight metadata-only project resolution is normally fast; this ceiling
+# only guards cold or stalled inventory calls. Successful resolution is cached.
+CBM_CHECKOUT_INDEX_TIMEOUT_SECONDS = 5.0
+CBM_CHECKOUT_INDEX_CACHE_TTL_SECONDS = 60.0
 _PROVIDER_TOOL_TIMEOUT_SECONDS = 30.0
 GRAPHITI_KNOW_WRITE_TIMEOUT_SECONDS = 600.0
 PROVIDER_PREFIXES = {
@@ -299,28 +304,66 @@ def namespace_provider_tools(provider: str, tools: list[Tool]) -> list[Tool]:
     return result
 
 
+_checkout_index_cache: dict[tuple[str, str, str], tuple[str, float]] = {}
+_checkout_index_locks: dict[tuple[int, str, str, str], asyncio.Lock] = {}
+
+
+def _invalidate_checkout_index(project: str | None = None, deck: str | None = None) -> None:
+    """Drop cached provider identity after an inventory failure or explicit invalidation."""
+    if project is None and deck is None:
+        _checkout_index_cache.clear()
+        return
+    for key in list(_checkout_index_cache):
+        if (project is None or key[0] == project) and (deck is None or key[1] == deck):
+            _checkout_index_cache.pop(key, None)
+
+
 async def _checkout_index(project: str, deck: str) -> str:
-    """Resolve a single exact root via host metadata. Never publish the inventory."""
+    """Resolve one exact root via host metadata and cache the bounded mapping."""
+    key: tuple[str, str, str] | None = None
     try:
         if not project or not deck:
             raise ValueError
         _, root = await asyncio.to_thread(codegraph_repository.installed_checkout, project, deck)
-        result = await mcp_cbm_provider.call_cbm_tool(
-            "list_projects", {"format": "json"}, request_timeout_seconds=5,
-        )
-        if result.is_error or len(result.content) != 1:
-            raise ValueError
-        data = json.loads(result.content[0].text)
-        rows = data["projects"]
-        if (data.get("has_more") is not False or data.get("offset") != 0
-                or not isinstance(rows, list) or data.get("total") != len(rows)):
-            raise ValueError
-        matches = [row["name"] for row in rows if Path(row["root_path"]) == root]
-        if (len(matches) != 1 or not isinstance(matches[0], str) or not matches[0].strip()
-                or sum(row["name"] == matches[0] for row in rows) != 1):
-            raise ValueError
-        return matches[0]
+        root_key = str(root)
+        key = (project, deck, root_key)
+        now = time.monotonic()
+        cached = _checkout_index_cache.get(key)
+        if cached and cached[1] > now:
+            return cached[0]
+        lock_key = (id(asyncio.get_running_loop()), project, deck, root_key)
+        lock = _checkout_index_locks.get(lock_key)
+        if lock is None:
+            lock = asyncio.Lock()
+            _checkout_index_locks[lock_key] = lock
+        async with lock:
+            now = time.monotonic()
+            cached = _checkout_index_cache.get(key)
+            if cached and cached[1] > now:
+                return cached[0]
+            result = await mcp_cbm_provider.call_cbm_tool(
+                "list_projects", {"format": "json", "metadata_only": True},
+                request_timeout_seconds=CBM_CHECKOUT_INDEX_TIMEOUT_SECONDS,
+            )
+            if result.is_error or len(result.content) != 1:
+                raise ValueError
+            data = json.loads(result.content[0].text)
+            rows = data["projects"]
+            if (data.get("has_more") is not False or data.get("offset") != 0
+                    or not isinstance(rows, list) or data.get("total") != len(rows)):
+                raise ValueError
+            matches = [row["name"] for row in rows if Path(row["root_path"]) == root]
+            if (len(matches) != 1 or not isinstance(matches[0], str) or not matches[0].strip()
+                    or sum(row["name"] == matches[0] for row in rows) != 1):
+                raise ValueError
+            name = matches[0]
+            _checkout_index_cache[key] = (
+                name, time.monotonic() + CBM_CHECKOUT_INDEX_CACHE_TTL_SECONDS,
+            )
+            return name
     except Exception as error:
+        if key is not None:
+            _checkout_index_cache.pop(key, None)
         raise ApplicationToolError("codegraph_checkout_index_unavailable") from error
 
 

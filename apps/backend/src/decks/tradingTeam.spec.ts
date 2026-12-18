@@ -63,7 +63,7 @@ describe('Trading Team', () => {
     expect(nodes.find(c=>c.title==='Hedger')?.runtimeOptions?.tools).toContain('trading.pick_stocks');
     expect(nodes.find(c=>c.title==='Learner')?.runtimeOptions?.tools).toEqual([
       'project.retrieve','agentgraph.inspect','trading.read_closed_trade','trading.read_evidence',
-      'agentgraph.publish','worker.read','worker.write',
+      'agentgraph.publish','agentgraph.submit_work','worker.read','worker.write',
     ]);
   });
 

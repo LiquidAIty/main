@@ -43,12 +43,12 @@ function scrollVirtualViewportToBottom(totalCount: number, itemHeight: number, v
 }
 
 describe('MainProjectChat', () => {
-  it('displays escaped apostrophes as apostrophes without mutating saved message text', async () => {
+  it('preserves literal apostrophe entities and saved message text unchanged', async () => {
     const message = { role: 'user', text: 'KnowGraph&#39;s source; &#039;all&#x27; quotes&apos;.' };
     const original = message.text;
-    expect(safeText(message.text)).toBe("KnowGraph's source; 'all' quotes'.");
+    expect(safeText(message.text)).toBe(original);
     const direct = render(renderChatMarkdown(safeText(message.text), 'user', null, undefined));
-    expect(direct.container.textContent).toBe("KnowGraph's source; 'all' quotes'.");
+    expect(direct.container.textContent).toBe(original);
     direct.unmount();
     render(
       <VirtuosoMockContext.Provider value={{ viewportHeight: 300, itemHeight: 96 }}>
@@ -57,17 +57,45 @@ describe('MainProjectChat', () => {
     );
     scrollVirtualViewportToBottom(1, 96, 300);
     const frame = await screen.findByTestId('main-chat-message-frame');
-    expect(frame.textContent).toContain("KnowGraph's source; 'all' quotes'.");
-    expect(frame.textContent).not.toContain('&#39;');
+    expect(frame.textContent).toContain(original);
     expect(message.text).toBe(original);
   });
 
-  it('decodes only repeated apostrophe escaping and preserves unrelated HTML entities as text', () => {
-    expect(safeText('KnowGraph&amp;amp;#39;s &#38;#x27; &amp;apos;')).toBe("KnowGraph's ' '");
-    expect(safeText('&amp;lt;script&amp;gt; &amp;amp;')).toBe('&amp;lt;script&amp;gt; &amp;amp;');
-    const rendered = render(renderChatMarkdown('KnowGraph&amp;amp;#39;s <img src=x onerror=alert(1)>', 'assistant', null, undefined));
-    expect(rendered.container.textContent).toBe("KnowGraph's <img src=x onerror=alert(1)>");
+  it('renders Marked-escaped prose literally and preserves stored HTML entities and code text while keeping raw HTML inert', () => {
+    const literal = 'KnowGraph&amp;amp;#39;s &amp;apos; &#39; &amp;lt;script&amp;gt; &amp;amp;';
+    expect(safeText(literal)).toBe(literal);
+    const inlineCode = '&#39; &amp;apos; &lt;b&gt; &amp; &#x27;';
+    const rendered = render(renderChatMarkdown(
+      'highest-net-P&L row with a < b & c > d\n\n' + literal
+        + '\n\n`' + inlineCode + '`\n\n```html\n&#39; <b>literal</b>\n```\n\n<img src=x onerror=alert(1)>',
+      'assistant', null, undefined,
+    ));
+    expect(rendered.container.textContent).toContain('highest-net-P&L row with a < b & c > d');
+    expect(rendered.container.textContent).not.toContain('&amp;L');
+    expect(rendered.container.textContent).toContain(literal);
+    expect(rendered.container.querySelector('code')?.textContent).toBe(inlineCode);
+    expect(rendered.container.querySelector('pre code')?.textContent).toContain('&#39; <b>literal</b>');
     expect(rendered.container.querySelector('img,[onerror]')).toBeNull();
+  });
+
+  it('renders synthetic notices with a notice label instead of human attribution', async () => {
+    render(
+      <VirtuosoMockContext.Provider value={{ viewportHeight: 300, itemHeight: 96 }}>
+        <MainProjectChat
+          messages={[
+            { role: 'system', notice: 'internal', text: 'Message from another agent', status: 'complete' },
+            { role: 'system', notice: 'system', speaker: 'KnowGraph', text: 'Background process finished', status: 'complete' },
+          ]}
+          onSend={vi.fn()} knowledgeProjectId="project-1" colors={colors}
+        />
+      </VirtuosoMockContext.Provider>,
+    );
+    scrollVirtualViewportToBottom(2, 96, 300);
+    const labels = await screen.findAllByTestId('main-chat-notice-kind');
+    expect(labels[0].textContent).toBe('Internal notice');
+    expect(labels[1].textContent).toBe('System notice from @KnowGraph');
+    expect(screen.queryByTestId('main-chat-message-speaker')).toBeNull();
+    expect(screen.queryByText('@KnowGraph')).toBeNull();
   });
 
   it('sends apostrophes as literal text to the Hermes callback', () => {

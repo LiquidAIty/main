@@ -1,6 +1,6 @@
 """Optional team-data operations in the existing application catalog."""
 # Entity: AgentGraph
-# Relationship: Exposes independently granted publish/read/search/link tools with authenticated authorship and optional Hermes provenance, never a prerequisite for agent work.
+# Relationship: Exposes independently granted publish/submit-work/read/search/link tools with authenticated authorship and optional Hermes provenance, never a prerequisite for agent work.
 # Entity: Tool Catalog
 # Relationship: Defines the generic shared-record schemas and failure receipts without granting tools to any saved Card automatically.
 
@@ -34,6 +34,19 @@ async def publish_record(kind, content, idempotencyKey, details=None, sourceRefe
         kind=kind, content=content, details={} if details is None else details,
         sources=[] if sourceReferences is None else sourceReferences, event_at=eventAt,
         key=idempotencyKey, execution=_sourceExecution)
+
+
+async def submit_work(subjectRef, content, idempotencyKey, sourceReferences=None,
+                      *, projectId, deckId, _callerCardId, _sourceExecution):
+    result = await _call(records.publish, project=projectId, deck=deckId, card=_callerCardId,
+        kind=records.SUBJECT_WORK, content=content, details={'subjectRef': subjectRef},
+        sources=sourceReferences or [], event_at=None, key=idempotencyKey,
+        execution=_sourceExecution, _subject_submission=True)
+    if result.get('saved'):
+        result['workRef'] = 'work:' + result['record']['record_id']
+        result['reference'] = {'type': 'WORK', 'id': result['record']['record_id']}
+        result['subjectRef'] = subjectRef
+    return result
 
 
 async def read_record(recordId, *, projectId, deckId, _callerCardId):
@@ -86,6 +99,16 @@ def record_operation_definitions():
                       'description': 'Actual source event time if known, not a fabricated completion time.'},
           'idempotencyKey': {'type': 'string', 'minLength': 1, 'maxLength': 160}},
          ['kind', 'content', 'idempotencyKey']),
+        ('submit_work', submit_work, 'Submit Work to an existing subject',
+         'Deliberately publish your own Work to an exact existing Project Entity. Return its workRef to Main for specialist review. '
+         'The receipt reopens the original publication; this action creates neither a Think nor a Know.',
+         {'subjectRef': {'type': 'object', 'additionalProperties': False, 'required': ['authority', 'entityId'],
+                         'properties': {'authority': {'enum': ['thinkgraph', 'knowgraph']},
+                                        'entityId': {'type': 'string', 'minLength': 1, 'maxLength': 200}}},
+          'content': {'type': 'string', 'minLength': 1, 'maxLength': 32000},
+          'idempotencyKey': {'type': 'string', 'minLength': 1, 'maxLength': 160},
+          'sourceReferences': {'type': 'array', 'maxItems': 32, 'items': {'type': 'string', 'minLength': 1, 'maxLength': 4096}}},
+         ['subjectRef', 'content', 'idempotencyKey']),
         ('read', read_record, 'Read a shared team record',
          'Read one exact Project/team publication and its bounded links. Content is an attributed claim, not automatically verified truth. '
          'Read superseding links to inspect corrections; the original remains intact. No transcript or credentials are returned.',
@@ -109,11 +132,11 @@ def record_operation_definitions():
         parameters_schema={'type': 'object', 'properties': properties, 'required': required, 'additionalProperties': False,
                            **({'allOf': finding_contract} if name == 'publish' else {})},
         output_schema={'type': 'object'}, handler=handler, available=True,
-        publishers=frozenset({'internal-plugin'}), access='write' if name in {'publish', 'link'} else 'read',
+        publishers=frozenset({'internal-plugin'}), access='write' if name in {'publish', 'submit_work', 'link'} else 'read',
         namespace='agentgraph', grant_eligible=True, external_source_id='python_runtime',
         annotations={'readOnlyHint': name in {'read', 'search'}, 'destructiveHint': False,
                      'idempotentHint': True, 'openWorldHint': False},
         dispatcher_context_arguments=frozenset({'projectId', 'deckId', '_callerCardId'} |
-                                               ({'_sourceExecution'} if name == 'publish' else set())),
+                                               ({'_sourceExecution'} if name in {'publish', 'submit_work'} else set())),
         requires_execution_reference=name != 'publish',
     ) for name, handler, title, description, properties, required in definitions]

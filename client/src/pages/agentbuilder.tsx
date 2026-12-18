@@ -12,7 +12,7 @@
  * Entity: Builder Card
  * Relationship: Mounts Builder's lower terminal using the connected Project's saved Builder identity.
  * Entity: Saved Cards
- * Relationship: Composes exact deck hydration, persistence, Card attachment/authoring/editing, and explicit first-panel Card removal from the Project.
+ * Relationship: Composes exact deck hydration, persistence, Card attachment/authoring/editing, pending-save departure guards, and explicit first-panel Card removal from the Project.
  * Entity: Card Topology
  * Relationship: This file owns the visible saved Card canvas composition, Card and edge selection, edge deletion, Hermes-sourced activity projection, and camera focus requests.
  * Entity: Card Terminals
@@ -441,6 +441,9 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
     if (!canvasProjectId && projectsError) setOpenDrawer('navigation');
   }, [canvasProjectId, projectsError, setOpenDrawer]);
   const cardLeaveRef = useRef<(() => Promise<boolean>) | null>(null);
+  const registerCardLeaveGuard = useCallback((guard: (() => Promise<boolean>) | null) => {
+    cardLeaveRef.current = guard;
+  }, []);
   const [worldViewInspectorHost, setWorldViewInspectorHost] = useState<HTMLDivElement | null>(null);
   const [worldViewInspectorOpen, setWorldViewInspectorOpen] = useState(false);
   const [modelingInspectorHost, setModelingInspectorHost] = useState<HTMLDivElement | null>(null);
@@ -1273,6 +1276,7 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
                     onChangeCardName={handleRenameSelectedCard}
                     localConfig={selectedCardConfig}
                     onSaveLocalConfig={handleSaveSelectedCardConfig}
+                    onRegisterLeaveGuard={registerCardLeaveGuard}
                     workspaceEnabled={cardRailWorkspace(selectedCard) ? selectedCard.workspaceEnabled !== false : undefined}
                     onWorkspaceEnabledChange={handleWorkspaceEnabledChange}
                     wiredConnections={selectedWiredConnections}
@@ -1367,9 +1371,9 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
     return true;
   }, []);
 
-  const hideInspectorDrawer = useCallback(() => {
+  const hideInspectorDrawer = useCallback(async () => {
+    if (cardLeaveRef.current && !(await cardLeaveRef.current())) return false;
     setInspectorDrawerOpen(false);
-    if (cardLeaveRef.current) void cardLeaveRef.current();
     return true;
   }, []);
 
@@ -1707,6 +1711,7 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
               running: canvasActivity.cards.includes(card.id),
             }]] : [];
       }))}
+      agentsRunning={canvasActivity.cards.length > 0}
       moonOrb={<WorldcyclerOrb />}
       onShowWorldviewWorkspace={showWorldviewWorkspace}
       onShowCanvasWorkspace={showCanvasWorkspace}
