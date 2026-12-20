@@ -1,3 +1,5 @@
+// Entity: Credentials
+// Relationship: Verifies the save route rejects a new API model without an explicit key and restricts account use to the local owner.
 /**
  * Entity: Saved Cards
  * Relationship: This file verifies authorized saved Card deck loads and compare-and-set saves preserve exact Python-owned readback.
@@ -34,6 +36,7 @@ vi.mock('./projectAccess', () => ({
   requireOwnedProject: mocks.requireOwnedProject,
 }));
 
+vi.mock('../config/env',()=>({cardOpenAIMode:()=> 'unavailable'}));
 import router from './decks.routes';
 
 async function request(path: string, init?: RequestInit): Promise<Response> {
@@ -123,6 +126,13 @@ describe('deck route identity contract', () => {
     });
     expect(response.status).toBe(403);
     expect(mocks.saveDeckDocument).not.toHaveBeenCalled();
+  });
+
+  it('rejects a new API selection if an application credential is missing', async () => {
+    const response = await request('/api/projects/alias/decks/deck_builder', {method:'PUT',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({document:{nodes:[{id:'one',runtimeOptions:{provider:'openai',accessMode:'openai-api',modelKey:'m'}}]}})});
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ok:false,error:'openai_credentials_changed'});
   });
 
   it('forwards an explicit deletion only under the authorized Project identity', async () => {

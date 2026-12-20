@@ -3,7 +3,7 @@
  * Relationship: This file loads the backend's one workspace-owned environment file and validates mandatory configuration without depending on the process working directory.
  *
  * Entity: Credentials
- * Relationship: This file resolves supported file-backed secrets while preserving process-injected values and keeping secret contents out of configuration errors.
+ * Relationship: Resolves file-backed secrets and restricts Card API billing to a key explicitly configured in the backend environment file.
  */
 
 import fs from 'node:fs';
@@ -83,6 +83,24 @@ export function loadBackendEnvironment(
       throw new Error(`missing_required_config: ${variable}`);
     }
   }
+}
+
+// Card billing must be intentional. An inherited shell key or *_FILE is not a Card credential.
+export function cardOpenAIEnvironment(envPath = BACKEND_ENV_PATH): NodeJS.ProcessEnv {
+  const input = fs.existsSync(envPath) ? dotenv.parse(fs.readFileSync(envPath)) : {};
+  const source = input.OPENAI_API_KEY_FILE?.trim();
+  const declared: NodeJS.ProcessEnv = {
+    OPENAI_API_KEY: input.OPENAI_API_KEY?.trim() || '',
+    ...(source ? { OPENAI_API_KEY_FILE: path.resolve(path.dirname(envPath), source) } : {}),
+  };
+  resolveFileBackedConfig(declared);
+  const key = declared.OPENAI_API_KEY?.trim();
+  return key ? { OPENAI_API_KEY: key } : {};
+}
+
+export function cardOpenAIMode(localOwner: boolean, envPath = BACKEND_ENV_PATH) {
+  if (cardOpenAIEnvironment(envPath).OPENAI_API_KEY) return 'openai-api' as const;
+  return localOwner ? 'chatgpt-account' as const : 'unavailable' as const;
 }
 
 loadBackendEnvironment();

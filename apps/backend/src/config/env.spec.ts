@@ -3,7 +3,7 @@
  * Relationship: This file executes the backend environment loader in isolated processes and verifies module-relative paths, process precedence, and explicit missing-required configuration failure.
  *
  * Entity: Credentials
- * Relationship: This file verifies file-backed secret resolution and proves configuration failures identify configuration keys without echoing secret values.
+ * Relationship: Verifies file-backed secret resolution, redacted errors and Card billing selection independent of the shell environment.
  */
 
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -37,6 +37,10 @@ function makeWorkspace(): string {
   const probe = [
     `const imported = await import(${JSON.stringify(envModuleUrl)});`,
     'const config = imported.default ?? imported;',
+    'if (process.env.CONFIG_PROBE_VARIABLE === "card-mode") {',
+    '  console.log(config.cardOpenAIMode(true,process.env.CONFIG_TEST_ENV_PATH),config.cardOpenAIMode(false,process.env.CONFIG_TEST_ENV_PATH));',
+    '  process.exit(0);',
+    '}',
     'const pathCases = process.env.CONFIG_TEST_PATH_CASES;',
     'if (pathCases) {',
     '  for (const { cwd, moduleDirectory } of JSON.parse(pathCases)) {',
@@ -194,6 +198,25 @@ describe('backend runtime configuration boundary', () => {
     expect(result.status).not.toBe(0);
     expect(output).toContain('missing_required_config: DATABASE_URL');
     expect(output).not.toContain('backend_env_missing');
+  });
+
+  it('selects the Card billing route only from the application file and does not fall through on removal', () => {
+    const cwd = workspace();
+    const file = path.join(cwd,'card.env');
+    const probe = () => spawnSync(process.execPath,[tsxCli,path.join(cwd,'probe.mts')],{
+      cwd,encoding:'utf8',env:{...inheritedEnv,DATABASE_URL:'postgresql://module-import.invalid/app',
+        OPENAI_API_KEY:'unrelated-shell-value',CONFIG_TEST_ENV_PATH:file,CONFIG_PROBE_VARIABLE:'card-mode'}
+    });
+    for (const [value,expected] of [
+      ['','chatgpt-account unavailable'],['OPENAI_API_KEY="   "','chatgpt-account unavailable'],
+      ['OPENAI_API_KEY=explicit-test-value','openai-api openai-api'],['OPENAI_API_KEY=','chatgpt-account unavailable'],
+    ]) {
+      writeFileSync(file,value,'utf8');
+      const r=probe();
+      expect(r.status).toBe(0);
+      expect(r.stdout.trim()).toBe(expected);
+      expect(r.stderr).not.toContain('explicit-test-value');
+    }
   });
 
   it('resolves conventional file-backed secrets once at startup', () => {

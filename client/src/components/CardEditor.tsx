@@ -1,5 +1,5 @@
 // Entity: Saved Cards
-// Relationship: Edits saved Card settings with one provider selection and distinct models for the primary profile and its delegated subagents.
+// Relationship: Edits the Card and subagent models under one provider and displays the selected authentication method with Hermes model, token and latency data.
 // Entity: Agent Builder
 // Relationship: Owns the human-facing Prompt, Runtime, Skills and Tools surfaces, including the embedded Script editor, and registers the pending-draft save guard before Card selection or drawer departure.
 // Entity: IDD
@@ -12,8 +12,6 @@
 // Relationship: Displays selected application capabilities from IDD, preserves unavailable saved selections, and edits the Card's explicit grants through checkboxes.
 // Entity: Card Scripts
 // Relationship: This file mounts the saved Python Script editor and persists only the visible Script configuration returned by that bounded editor.
-// Entity: Saved Cards
-// Relationship: Displays the selected Card profile's Hermes-reported model, active-model count, token usage, and average latency without another Run metrics route.
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
@@ -113,6 +111,9 @@ function ProviderModelPicker({
           {providers.map(option => <option key={option.accessMode} value={option.accessMode}>{option.label}</option>)}
         </select>
       </label>}
+      {onBrowse && active?.provider==='openai' && <span style={{fontSize:11,color:'#b5c8c7'}}>
+        Authentication · {active.accessMode==='chatgpt-account'?'My Account':'API Key'}
+      </span>}
       <input aria-label={searchLabel} placeholder={searchLabel} value={search}
         disabled={!ready || !active}
         onChange={event => setSearch(event.target.value)}
@@ -581,14 +582,17 @@ export function CardEditor({
   const [modelSelectionDraft, setModelSelectionDraft] = useState<ModelSelectionDraft | null>(null);
   const [codexAccountScope, setCodexAccountScope] = useState<string | null>(null);
   const allowCodexAccount = codexAccountScope === optionsScope;
+  const [openaiMode,setOpenaiMode] = useState<'chatgpt-account'|'openai-api'|'unavailable'>('unavailable');
+  const gptAccessMode = openaiMode === 'chatgpt-account' && allowCodexAccount ? 'chatgpt-account' : 'openai-api';
   const accountProfile = localConfig?.runtime.profile;
-  const inventoryScope = JSON.stringify([optionsScope, accountProfile, allowCodexAccount]);
+  const inventoryScope = JSON.stringify([optionsScope, accountProfile, allowCodexAccount, openaiMode]);
   const [accountInventory, setAccountInventory] = useState<{
     scope: string;
     models: ModelChoice[];
     connectedProviders: Record<string, boolean>;
     capabilities: Record<string, Record<string, { reasoning_efforts?: string[] | null }>>;
     status: 'ready' | 'failed';
+    keyError?: string;
   } | null>(null);
   const currentInventory = accountInventory?.scope === inventoryScope ? accountInventory : null;
   const [catalogStatus, setCatalogStatus] = useState<Record<string, string>>({});
@@ -655,6 +659,7 @@ export function CardEditor({
     setModelsByProvider({});
     setModelSelectionDraft(null);
     setCodexAccountScope(null);
+    setOpenaiMode('unavailable');
     void applicationFetch('/api/cards/options')
       .then(async (response) => {
         const payload = await response.json();
@@ -666,6 +671,8 @@ export function CardEditor({
           setCardEditorFields(parsed.fields);
           setModelsByProvider(parsed.modelsByProvider);
           setCodexAccountScope(payload.allowCodexAccount === true ? optionsScope : null);
+          setOpenaiMode(payload.openaiAccessMode === 'openai-api' ? 'openai-api'
+            : payload.allowCodexAccount === true && payload.openaiAccessMode !== 'unavailable' ? 'chatgpt-account' : 'unavailable');
           setCatalogStatus(payload.catalogStatus && typeof payload.catalogStatus === 'object' ? payload.catalogStatus : {});
           setRuntimeOptionsStatus('ready');
         }
@@ -685,22 +692,35 @@ export function CardEditor({
   useEffect(() => {
     if (activeTab !== 'Runtime' || runtimeOptionsStatus !== 'ready' || !accountProfile) return;
     let active = true;
-    void hermesRequest(accountProfile, 'model.options', { include_unconfigured: true })
-      .then((result) => {
+    // The first non-blocking picker response can omit live account models.
+    void hermesRequest(accountProfile, 'model.options', { include_unconfigured: true, refresh: true })
+      .then(async (result) => {
         if (!active) return;
         if (!Array.isArray(result.providers)) throw new Error('model_options_invalid');
+        let keyError: string|undefined;
+        let apiModels: Set<string>|undefined;
+        if (openaiMode === 'openai-api') {
+          try {
+            const response = await applicationFetch('/api/cards/openai-models');
+            const data = await response.json();
+            if (response.ok && Array.isArray(data.models)) apiModels = new Set(data.models);
+            else keyError = response.status === 401 ? 'OpenAI rejected the configured API key.' : 'OpenAI API model catalog unavailable.';
+          } catch { keyError = 'OpenAI API model catalog unavailable.'; }
+          if (!active) return;
+        }
         const rows = result.providers.filter(row => row.slug !== 'openai-codex' || allowCodexAccount);
         const models = rows.flatMap((row): ModelChoice[] => {
           if (row.authenticated !== true || (row.slug !== 'openai-codex' && row.slug !== 'openai-api')) return [];
           const mode = row.slug === 'openai-codex' ? 'chatgpt-account' : 'openai-api';
-          return (row.models || []).map((id) => ({
+          if (mode !== openaiMode || keyError) return [];
+          return (row.models || []).filter(id => !apiModels || apiModels.has(id)).map((id) => ({
             provider: 'openai', accessMode: mode, key: id,
             label: id, providerModelId: id,
           }));
         });
         setAccountInventory({
           scope: inventoryScope,
-          models,
+          models, keyError,
           connectedProviders: Object.fromEntries(rows.map(row => [row.slug, row.authenticated === true])),
           capabilities: Object.fromEntries(rows.map(row => [row.slug, row.capabilities ?? {}])),
           status: 'ready',
@@ -712,7 +732,7 @@ export function CardEditor({
         });
       });
     return () => { active = false; };
-  }, [activeTab, allowCodexAccount, accountProfile, inventoryScope, runtimeOptionsStatus]);
+  }, [activeTab, allowCodexAccount, accountProfile, inventoryScope, openaiMode, runtimeOptionsStatus]);
 
   useEffect(() => {
     if (!isLocalConfigMode || !localConfig) return;
@@ -1038,6 +1058,12 @@ export function CardEditor({
       || payload.runtime_options?.subagentModel?.accessMode === 'chatgpt-account')) {
       throw new Error('This GPT connection is reserved for the authorized developer.');
     }
+    if (switchingModel && payload.provider === 'openai') {
+      const catalog = currentInventory?.models || [];
+      if (payload.access_mode !== openaiMode || !catalog.some(m=>m.key===payload.model_key&&m.accessMode===openaiMode)) {
+        throw new Error('OpenAI selection unavailable. Check the selected credential and choose a compatible model.');
+      }
+    }
     const childModel = payload.runtime_options?.subagentModel;
     const changesDelegation = payload.runtime_options?.subagentType !== localConfig.runtime_options?.subagentType;
     if ((switchingModel || changesDelegation) && childModel && (
@@ -1147,7 +1173,7 @@ export function CardEditor({
     isLocalConfigMode,
     localConfig,
     onSaveLocalConfig,
-    allowCodexAccount,
+    allowCodexAccount, openaiMode, currentInventory,
     buildCurrentLocalPayload,
     hermesProfile,
     outboundWiredConnections,
@@ -1283,13 +1309,10 @@ export function CardEditor({
     return () => onRegisterLeaveGuard(null);
   }, [onRegisterLeaveGuard, saveOnCardLeave]);
 
-  const gptAccessMode = allowCodexAccount
-    && (currentInventory?.status !== 'ready' || currentInventory.connectedProviders['openai-codex'] === true)
-    ? 'chatgpt-account' : 'openai-api';
   const modelProviders: ModelProvider[] = [
     { label: 'OpenRouter', provider: 'openrouter', accessMode: 'openrouter-api', models: modelsByProvider.openrouter ?? [] },
     { label: 'Nous Research', provider: 'nous', accessMode: 'nous-portal', models: modelsByProvider.nous ?? [] },
-    { label: 'GPT', provider: 'openai', accessMode: gptAccessMode,
+    { label: 'OpenAI', provider: 'openai', accessMode: gptAccessMode,
       models: (currentInventory?.models ?? []).filter(model => model.accessMode === gptAccessMode) },
   ];
   const cardModelSelection = { provider, accessMode, key: modelKey, providerModelId };
@@ -1335,12 +1358,18 @@ export function CardEditor({
   };
   const modelProviderStatus = (option: ModelProvider) => {
     const slug = hermesProfileProvider(option.provider, option.accessMode);
-    if (option.provider === 'openai' && !option.models.length) {
-      if (!accountProfile || currentInventory?.status === 'failed') return 'GPT models unavailable.';
-      if (!currentInventory) return 'Loading GPT models…';
-      return currentInventory.connectedProviders[slug] === true
-        ? 'Hermes returned no GPT models for this connection.'
-        : 'Connect an OpenAI API key in Hermes to use GPT.';
+    if (option.provider === 'openai') {
+      if (openaiMode === 'unavailable') return 'OpenAI requires an application API key on this installation.';
+      if (!accountProfile || currentInventory?.status === 'failed') return 'OpenAI model inventory unavailable.';
+      if (!currentInventory) return 'Loading OpenAI models…';
+      if (currentInventory.keyError) return currentInventory.keyError;
+      if (!currentInventory.connectedProviders[slug]) return openaiMode === 'chatgpt-account'
+        ? 'Sign in with ChatGPT in Hermes to use My Account.' : 'The configured API key is unavailable to Hermes. Restart the local Webapp.';
+      if (!option.models.length) return 'Hermes returned no compatible OpenAI models.';
+      if (cardModelSelection.provider==='openai' && cardModelSelection.accessMode!==openaiMode)
+        return 'Authentication changed. Confirm a compatible model to update this Card.';
+      if (cardModelSelection.provider==='openai' && modelKey && !option.models.some(m=>m.key===modelKey))
+        return 'Saved model unavailable. Choose a compatible OpenAI model.';
     }
     if (currentInventory?.connectedProviders[slug] === false) {
       return `Connect ${option.label} in Hermes before using its models.`;

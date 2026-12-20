@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Entity: Card Profiles
-// Relationship: Checks Card UI bindings to the settings API; simulated responses do not prove live Hermes settings.
+// Relationship: Checks Card autosave, provider-specific catalogs and the distinction between personal and key-based OpenAI access.
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -286,11 +286,12 @@ describe('restored Card settings surfaces', () => {
       onSaveLocalConfig={save} />);
     const model = screen.getByLabelText('Model') as HTMLSelectElement;
     const provider = screen.getByLabelText('Provider') as HTMLSelectElement;
-    await waitFor(() => expect([...provider.options].map(option => option.text)).toEqual(['OpenRouter', 'Nous Research', 'GPT']));
+    await waitFor(() => expect([...provider.options].map(option => option.text)).toEqual(['OpenRouter', 'Nous Research', 'OpenAI']));
     expect([...model.options].map(option => option.text)).toEqual(['First']);
-    fireEvent.change(provider, { target: { value: [...provider.options].find(option => option.text === 'GPT')?.value } });
-    await screen.findByText(/Connect an OpenAI API key in Hermes/);
-    expect(provider.value).toBe('openai-api');
+    fireEvent.change(provider, { target: { value: [...provider.options].find(option => option.text === 'OpenAI')?.value } });
+    await screen.findByText(/Sign in with ChatGPT in Hermes/);
+    expect(provider.value).toBe('chatgpt-account');
+    expect(screen.getByText(/Authentication · My Account/)).toBeTruthy();
     expect([...model.options].map(option => option.text)).toEqual(['Select model']);
     expect(save).not.toHaveBeenCalled();
     fireEvent.change(provider, { target: { value: 'nous-portal' } });
@@ -341,10 +342,10 @@ describe('restored Card settings surfaces', () => {
     const child = screen.getByLabelText('Subagent model') as HTMLSelectElement;
     await waitFor(() => expect([...model.options].map(option => option.text)).toContain('gpt-shared'));
     const provider = screen.getByLabelText('Provider') as HTMLSelectElement;
-    expect([...provider.options].map(option => option.text)).toEqual(['OpenRouter', 'Nous Research', 'GPT']);
+    expect([...provider.options].map(option => option.text)).toEqual(['OpenRouter', 'Nous Research', 'OpenAI']);
     expect(provider.value).toBe('chatgpt-account');
     expect(screen.queryByLabelText('Subagent provider')).toBeNull();
-    expect(hermes.modelOptions).toHaveBeenCalledWith('trading', 'model.options', { include_unconfigured: true });
+    expect(hermes.modelOptions).toHaveBeenCalledWith('trading', 'model.options', { include_unconfigured: true, refresh: true });
     expect(save).not.toHaveBeenCalled();
     fireEvent.change(model, { target: { value: JSON.stringify(['openai', 'chatgpt-account', 'gpt-shared']) } });
     expect(save).not.toHaveBeenCalled();
@@ -374,9 +375,9 @@ describe('restored Card settings surfaces', () => {
     const provider = screen.getByLabelText('Provider') as HTMLSelectElement;
     await waitFor(() => expect(provider.disabled).toBe(false));
     expect(screen.queryByLabelText('Subagent provider')).toBeNull();
-    await screen.findAllByText(/Connect an OpenAI API key in Hermes/);
+    await screen.findAllByText(/OpenAI requires an application API key/);
     expect(provider.value).toBe('openai-api');
-    expect([...provider.options].map(option => option.text)).toEqual(['OpenRouter', 'Nous Research', 'GPT']);
+    expect([...provider.options].map(option => option.text)).toEqual(['OpenRouter', 'Nous Research', 'OpenAI']);
     expect(save).not.toHaveBeenCalled();
     expect(hermes.configureProfile).not.toHaveBeenCalled();
     for (const select of [model, child]) {
@@ -384,13 +385,13 @@ describe('restored Card settings surfaces', () => {
     }
   });
 
-  it.each([false, true])('offers API-key GPT only when there is no eligible connected account (owner %s)', async owner => {
+  it.each([false, true])('uses a configured application API key regardless of a connected account (owner %s)', async owner => {
     hermes.modelOptions.mockResolvedValue({ providers: [
-      { slug: 'openai-codex', authenticated: !owner, models: ['private-gpt'] },
+      { slug: 'openai-codex', authenticated: true, models: ['private-gpt'] },
       { slug: 'openai-api', authenticated: true, models: ['api-gpt'] },
     ] });
     vi.mocked(fetch).mockImplementation(async () => ({ ok: true, json: async () => ({
-      ok: true, allowCodexAccount: owner,
+      ok: true, allowCodexAccount: owner, openaiAccessMode:'openai-api', models:['api-gpt'],
       fields: [
         { name: 'modelKey', label: 'Model', control: 'catalog-select' },
         { name: 'subagentType', label: 'Subagents', control: 'select', options: [] },
@@ -404,6 +405,7 @@ describe('restored Card settings surfaces', () => {
     const provider = screen.getByLabelText('Provider') as HTMLSelectElement;
     await waitFor(() => expect(provider.value).toBe('openai-api'));
     await waitFor(() => expect([...model.options].map(option => option.text)).toEqual(['Select model', 'api-gpt']));
+    expect(screen.getByText(/Authentication · API Key/)).toBeTruthy();
     expect(save).not.toHaveBeenCalled();
     fireEvent.change(model, { target: { value: JSON.stringify(['openai', 'openai-api', 'api-gpt']) } });
     await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({

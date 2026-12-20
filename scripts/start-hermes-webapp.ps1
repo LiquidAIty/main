@@ -1,5 +1,7 @@
 # Entity: Hermes Webapp Integration
-# Relationship: Refreshes changed plugins and idle Bot Chat MCP schemas and starts the native host using the selected compiled renderer.
+# Relationship: Starts the native host with the selected renderer and refreshes changed plugins and idle MCP schemas.
+# Entity: Credentials
+# Relationship: Passes the explicitly configured OpenAI Card credential to the Webapp without inheriting unrelated shell keys.
 
 param([switch]$SignInOnly, [switch]$SkipBuild, [switch]$NoOpen, [switch]$Joomla)
 
@@ -190,7 +192,21 @@ asyncio.run(run())
   # application Gateway management command belongs in this launch path.
   $launchArguments = @('-X', 'utf8', '-m', 'hermes_cli.main', 'webapp', '--skip-build')
   if ($NoOpen) { $launchArguments += '--no-open' }
-  $launchOutput = & $hermesPython @launchArguments
+  # Limit the credential to the child process. Neither the key nor a bearer URL appears in arguments.
+  $launchHost = @'
+const {spawnSync}=require('node:child_process');
+const path=require('node:path');
+const childEnv={...process.env};
+delete childEnv.OPENAI_API_KEY;
+delete childEnv.OPENAI_API_KEY_FILE;
+const home=path.resolve(process.cwd(),'..');
+require(require.resolve('tsx/cjs',{paths:[home]}));
+const {cardOpenAIEnvironment}=require(path.join(home,'apps/backend/src/config/env.ts'));
+Object.assign(childEnv,cardOpenAIEnvironment());
+const result=spawnSync(process.argv[1],process.argv.slice(2),{env:childEnv,windowsHide:true,stdio:'inherit'});
+process.exitCode=result.status??1;
+'@
+  $launchOutput = & node -e $launchHost $hermesPython @launchArguments
   if ($LASTEXITCODE -ne 0) {
     throw ('Hermes Webapp sign-in failed: ' + ($launchOutput -join [Environment]::NewLine))
   }

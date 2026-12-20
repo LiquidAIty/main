@@ -6,8 +6,9 @@
  * Entity: Projects
  * Relationship: This file resolves every deck operation against the canonical owner-scoped Project identity rather than a caller-supplied alias.
  * Entity: Authentication
- * Relationship: Requires authenticated Project ownership for deck operations without issuing agent MCP credentials.
+ * Relationship: Requires Project ownership and checks new OpenAI model choices against the authorized credential method.
  */
+import { cardOpenAIMode } from '../config/env';
 import { Router } from 'express';
 import {
   getDeckDocument,
@@ -52,6 +53,24 @@ router.put('/:projectId/decks/:deckId', async (req, res) => {
         [node?.runtimeOptions, node?.runtimeOptions?.subagentModel].some(
           model => String(model?.accessMode || '').trim().toLowerCase() === 'chatgpt-account'))) {
       return res.status(403).json({ ok: false, error: 'local_owner_account_required' });
+    }
+    // A credential change is never permission to rewrite other Cards on an unrelated save.
+    if (Array.isArray(document.nodes) && document.nodes.some((n: DeckDocument['nodes'][number]) =>
+      [n.runtimeOptions, n.runtimeOptions?.subagentModel].some(m => m?.provider === 'openai'))) {
+      const expected = cardOpenAIMode(res.locals.allowCodexAccount === true);
+      const prior = (await getDeckDocument(access.projectId,req.params.deckId)).deck;
+      for (const node of document.nodes as DeckDocument['nodes']) {
+        const previous = prior?.nodes.find(n => n.id === node.id)?.runtimeOptions;
+        const pairs = [[node.runtimeOptions,previous],[node.runtimeOptions?.subagentModel,previous?.subagentModel]] as const;
+        for (const [next, old] of pairs) {
+          if (next?.provider !== 'openai') continue;
+          const unchanged = old?.provider === next.provider && old.accessMode === next.accessMode
+            && old.modelKey === next.modelKey && old.providerModelId === next.providerModelId;
+          if (!unchanged && next.accessMode !== expected) {
+            return res.status(409).json({ok:false,error:'openai_credentials_changed'});
+          }
+        }
+      }
     }
     const result = await saveDeckDocument(
       access.projectId,
