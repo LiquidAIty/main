@@ -2,6 +2,10 @@
 
 Organizes sourced observations, citations, Entities and relationships in the project research graph.
 
+## Classification and retrieval
+
+[Graphiti fact classification](../../apps/python-models/app/python_models/knowgraph_jev.py) uses the [configured graph provider](jev-decisions.md). [Settlement](../../services/knowgraph/jev_fact_settlement.py) reuses valid Jev and Luna decisions when the fact signature and vocabulary still match. A missing classification leaves the sourced fact available and its settlement incomplete. My Account [Know searches](../../apps/python-models/app/mcp_graphiti_provider.py) keep Graphiti's candidate order and report that external reranking is disabled. New Entity and relationship embeddings still require the configured vector provider.
+
 ## Source
 
 - [`apps/backend/src/decks/defaultProjectDeck.ts`](../../apps/backend/src/decks/defaultProjectDeck.ts)

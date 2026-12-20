@@ -1,6 +1,8 @@
 """Bounded, on-demand retrieval through the existing Project authorities."""
 # Entity: Project Knowledge Graph
-# Relationship: Retrieves scoped Project evidence, owned and published Works, graph neighborhoods, Main's open research, and visual Jev attention over existing Entities.
+# Relationship: Retrieves scoped Project evidence, Works, graph neighborhoods, open research and visual attention over existing Entities.
+# Entity: Jev Decisions
+# Relationship: Uses the selected graph provider to choose among retrieved Entity identities for display without inserting them into Main's prompt.
 
 from __future__ import annotations
 
@@ -110,16 +112,21 @@ async def read_visual_attention(project: str, query: str) -> dict:
     """Run the bounded Jev Choice for display without changing model input or graph data."""
     import os
     import httpx
-    from .knowgraph_jev import JEV_ENDPOINT, JEV_MODEL
+    from .jev_inference import DecisionError, JEV_ENDPOINT, JEV_MODEL, LUNA_MODEL, graph_model, luna_choice
     from .jev_validation import validate_rounded_choice_winner, validate_rounded_probability_distribution
 
-    api_key = os.environ.get("OPENROUTER_API_KEY", "").strip()
-    if not api_key:
-        return {"status": "unavailable", "entities": []}
+    try:
+        model = graph_model()
+    except DecisionError as error:
+        return {"status": "unavailable", "entities": [], "reason": str(error)}
+    if model == JEV_MODEL:
+        api_key = os.environ.get("OPENROUTER_API_KEY", "").strip()
+        if not api_key:
+            return {"status": "unavailable", "entities": []}
 
     async def knows():
-        result = await _know_payload(project, "search_knows", query=query, max_knows=8)
-        return [_know_row(item, length=180) for item in result["knows"]]
+        result = await graphiti.visual_attention_knows(project, query, 8)
+        return [_know_row(item, length=180) for item in result]
 
     outcomes = await asyncio.gather(
         asyncio.wait_for(asyncio.to_thread(_find_thinks, project, query, 8), 12),
@@ -139,20 +146,26 @@ async def read_visual_attention(project: str, query: str) -> dict:
     choices = {f"entity_{index}": option for index, option in enumerate(options.values())}
     criteria = {key: "This existing Entity directly helps explain the current subject." for key in choices}
     criteria["none"] = "No supplied Entity directly helps, or the message has no substantive intellectual subject."
-    body = {"model": JEV_MODEL, "state": {"message": query, "canonical_entity_options": choices},
+    body = {"model": model, "state": {"message": query, "canonical_entity_options": choices},
             "questions": {"attention": {"type": "choice", "criteria": criteria, "instructions": (
                 "Choose the most useful supplied Entity for understanding this message, or none. "
                 "Return a complete probability distribution over the exact supplied choice IDs.")}}}
     try:
-        async with httpx.AsyncClient(timeout=20, follow_redirects=False) as client:
-            result = await client.post(JEV_ENDPOINT, json=body, headers={"Authorization": f"Bearer {api_key}"})
-            result.raise_for_status()
-        answer = result.json()["answers"]["attention"]
+        if model == LUNA_MODEL:
+            response = await asyncio.to_thread(luna_choice, body, timeout=20)
+        else:
+            async with httpx.AsyncClient(timeout=20, follow_redirects=False) as client:
+                result = await client.post(JEV_ENDPOINT, json=body, headers={"Authorization": f"Bearer {api_key}"})
+                result.raise_for_status()
+            response = result.json()
+        answer = response["answers"]["attention"]
         if answer["type"] != "choice":
             raise ValueError("attention answer type")
         winner = answer["choice"]
         probabilities = validate_rounded_probability_distribution(answer["probabilities"], criteria)
         validate_rounded_choice_winner(winner, probabilities)
+    except DecisionError as error:
+        return {"status": "unavailable", "entities": [], "model": model, "reason": str(error)}
     except (httpx.HTTPError, AttributeError, KeyError, TypeError, ValueError):
         return {"status": "unavailable", "entities": []}
 
@@ -165,7 +178,8 @@ async def read_visual_attention(project: str, query: str) -> dict:
             candidate = choices[key]
             entities.append({"authority": candidate["authority"], "nativeId": candidate["nativeId"], "probability": probability})
             mass += probability
-    return {"status": "matched" if entities else "empty", "entities": entities}
+    return {"status": "matched" if entities else "empty", "entities": entities,
+            "model": response.get("model") or model, "provider": response.get("provider") or "openrouter"}
 
 
 def _passage_row(record: dict, *, length: int) -> dict:

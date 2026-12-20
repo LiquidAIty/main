@@ -1,29 +1,22 @@
 /**
  * Entity: Saved Cards
- * Relationship: Reads profile-scoped active sessions, live subagents, and session statistics from Hermes and refreshes that snapshot only when Hermes emits a relevant event.
+ * Relationship: Projects Card activity from profile-scoped live sessions and subagents when Hermes connects or reports activity.
  */
 
-import type { SessionActiveItem } from '../../../../HermesLatest/apps/shared/src/gateway-contract.generated';
 import { hermesGateway, hermesProfileClient, hermesRequest } from './hermesHost';
 
 export type HermesRuntimeSnapshot = {
   available: boolean;
-  sessionId: string | null;
   running: boolean;
   streamingSessionIds?: readonly string[];
   executingSessionIds?: readonly string[];
   activeSubagentCount?: number | null;
   activeModelCount: number;
-  model: string | null;
-  totalTokens: number | null;
-  averageLatencyMs: number | null;
-  lastActiveAt: number | null;
 };
 
 const RUNNING_STATUSES = new Set(['starting', 'working', 'streaming', 'resuming']);
 const RUNTIME_EVENTS = [
   'session.info',
-  'session.usage',
   'message.start',
   'message.complete',
   'subagent.start',
@@ -35,19 +28,10 @@ const RUNTIME_EVENTS = [
 function unavailableSnapshot(): HermesRuntimeSnapshot {
   return {
     available: false,
-    sessionId: null,
     running: false,
     activeModelCount: 0,
     activeSubagentCount: null,
-    model: null,
-    totalTokens: null,
-    averageLatencyMs: null,
-    lastActiveAt: null,
   };
-}
-
-function newestSession(sessions: SessionActiveItem[]): SessionActiveItem | null {
-  return [...sessions].sort((left, right) => right.last_active - left.last_active)[0] || null;
 }
 
 export async function readHermesRuntimeSnapshot(profile: string): Promise<HermesRuntimeSnapshot> {
@@ -60,36 +44,13 @@ export async function readHermesRuntimeSnapshot(profile: string): Promise<Hermes
     ? entries.reduce((count, entry) => count + Number(entry.subagents), 0) : null;
   const liveSubagents = activeSubagentCount ?? 0;
   const runningRoots = sessions.filter((session) => RUNNING_STATUSES.has(session.status)).length;
-  const latest = newestSession(sessions);
-  if (!latest) {
-    return {
-      ...unavailableSnapshot(),
-      available: true,
-      running: liveSubagents > 0,
-      activeModelCount: liveSubagents,
-      activeSubagentCount,
-    };
-  }
-
-  const usage = await hermesRequest(profile, 'session.stats', {
-    session_id: latest.id,
-  })
-    .catch(() => null);
-  const averageLatencySeconds = usage?.avg_latency_s;
   return {
     available: true,
-    sessionId: latest.id,
     running: runningRoots + liveSubagents > 0,
     streamingSessionIds: sessions.filter(session => session.status === 'streaming').map(session => session.id),
     executingSessionIds: sessions.filter(session => session.status === 'working' || session.status === 'streaming').map(session => session.id),
     activeModelCount: runningRoots + liveSubagents,
     activeSubagentCount,
-    model: String(usage?.model || latest.model || '').trim() || null,
-    totalTokens: typeof usage?.total_tokens === 'number' ? usage.total_tokens : null,
-    averageLatencyMs: typeof averageLatencySeconds === 'number'
-      ? averageLatencySeconds * 1_000
-      : null,
-    lastActiveAt: Number.isFinite(latest.last_active) ? latest.last_active : null,
   };
 }
 

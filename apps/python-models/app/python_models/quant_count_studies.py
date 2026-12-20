@@ -1,5 +1,7 @@
 # Entity: Trading
 # Relationship: Binds Quant campaigns to their original roster, dated market evidence and evaluator versions and persists individual receipts in Project workbench runs.
+# Entity: Main Chat
+# Relationship: Resolves scoped study names and evidence to named Project references and exposes the same evidence key in the chat catalog.
 
 import hashlib
 import json
@@ -24,6 +26,7 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.python_models.postgres import connect_postgres
+from app.python_models.chat_references import chat_reference
 from app.python_models.quant_backtests import ANNUAL_STUDY, _attached_study, _read_report
 from app.python_models.quant_optimization import METRICS, equity_curve, frontier, receipt_metrics
 from app.python_models.quant_pine import SESSION_ENGINE
@@ -1122,6 +1125,32 @@ def launch(study_id):
                      stderr=subprocess.DEVNULL,creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
 
 
+def read_study_reference(project, deck, card_id, *, studyId=None, studyName=None, evidenceReference=None):
+    """Resolve metadata only, without materializing any executions or starting a study."""
+    if sum(value is not None for value in (studyId, studyName, evidenceReference)) != 1:
+        raise TradingBoundaryError('Choose one saved study, exact name or evidence reference.')
+    if studyId is not None:
+        try:
+            value = UUID(str(studyId))
+        except ValueError:
+            raise TradingBoundaryError('Invalid Quant study ID.') from None
+        condition = 'lifecycle_run_id=%s'
+    elif studyName is not None:
+        condition, value = "data_provenance->'definition'->>'name'=%s", studyName
+    else:
+        condition, value = "data_provenance->>'reference'=%s", evidenceReference
+    with connect_postgres() as db, db.cursor(row_factory=dict_row) as cur:
+        _require_forecast_card(cur, project, deck, card_id, grant='trading.get_backtest')
+        cur.execute(f"""SELECT lifecycle_run_id AS id, data_provenance->'definition'->>'name' AS name
+            FROM ag_catalog.trading_lifecycle_runs WHERE {PROJECT_READ_SCOPED} AND {condition} LIMIT 2""",
+            (project, deck, value))
+        rows = cur.fetchall()
+    if len(rows) != 1:
+        return {'status': 'ambiguous' if rows else 'not_found'}
+    ref = chat_reference('study', rows[0]['id'], rows[0]['name'])
+    return {'status': 'resolved', 'chatReference': ref} if ref else {'status': 'unnamed'}
+
+
 def read_study_summary(project, deck, card_id, study_id, *, solution=None, offset=0, limit=5):
     try:
         identity = UUID(study_id)
@@ -1152,6 +1181,7 @@ def read_study_summary(project, deck, card_id, study_id, *, solution=None, offse
             metrics={k:v for k,v in (event.get('metrics') or {}).items() if isinstance(v,(int,float))}
             fills=event.get('fills') or []
             return dict(studyId=study_id,campaignId=row['campaign'],solution=solution,status=event['status'],
+                chatReference=chat_reference('study', identity, definition.get('name')),
                 reason=event.get('reason'),ticker=definition['ticker'],timeframe=definition.get('timeframe'),
                 period=[definition['first'],definition['last']],phase=event.get('phase'),coverage=row['coverage'],
                 evaluationClock=event.get('clock'),marketFeed=row.get('feed'),
@@ -1171,6 +1201,7 @@ def read_study_summary(project, deck, card_id, study_id, *, solution=None, offse
             FROM ag_catalog.trading_lifecycle_runs WHERE {PROJECT_READ_SCOPED} AND lifecycle_run_id=%s""",
                     (project,deck,identity))
         row = cur.fetchone()
+    ref = chat_reference('study', identity, row['data_provenance']['definition'].get('name')) if row else None
     if not row:
         attached,_=_attached_study(project)
         archived=archive_study(identity) if attached and attached.parent==DATA.parent else None
@@ -1192,6 +1223,7 @@ def read_study_summary(project, deck, card_id, study_id, *, solution=None, offse
             executionPath=event.get('executionPath'),failure=event.get('reason'),eligibility=reviews[event['id']],
             saved=event['id'] in design.get('savedSolutions',{})))
     return dict(id=study_id,status=design.get('control',row['status']),settled=len(solutions),
+                chatReference=ref,
                 expected=design['definition']['budget'] if design['definition'].get('evolution') else len(design['candidates']),
                 definition=design['definition'],
                 coverage=design.get('coverage'),evidenceReference=design['reference'],modelRoster=design['models'],
@@ -1366,6 +1398,7 @@ def study_action(req, *, source_turn=None, remaining_originals=None, overview=Fa
             return ticker_evidence(req.definition,manifest)
         if req.action=='catalog':
             cur.execute(f"""SELECT lifecycle_run_id AS id,data_provenance->'definition'->>'name' AS name,
+                data_provenance->>'reference' AS "evidenceReference",
                 data_provenance->>'campaignId' AS "campaignId",
                 ARRAY(SELECT member->>'sourceStudy' FROM jsonb_array_elements(
                     coalesce(data_provenance->'portfolio'->'pinned','[]')) AS members(member)) AS "portfolioSources",

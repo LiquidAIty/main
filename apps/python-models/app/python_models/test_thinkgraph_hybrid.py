@@ -1128,6 +1128,7 @@ def test_real_jev_request_is_bounded_and_uses_only_declared_pair_context(
             return Response()
 
     monkeypatch.setattr(relationship_classification.httpx, "Client", Client)
+    monkeypatch.setenv("JEV_LANGUAGE_PROVIDER", "openrouter")
     monkeypatch.setenv("OPENROUTER_API_KEY", "fixture-key")
     result = relationship_classification.classify_relationship(
         "Rocket Lab",

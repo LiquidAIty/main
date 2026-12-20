@@ -305,7 +305,7 @@ export async function hermesGateway(profile: string): Promise<JsonRpcGatewayClie
   return connectClient(profile.trim().toLowerCase(), client);
 }
 
-// Hermes's canonical owner overrides shared verbs and adds session.stats.
+// Hermes's canonical owner overrides shared verbs.
 // Profile/skill administration still uses the shared generated contracts.
 type HostRpcMethods = Omit<RpcMethods, keyof CanonicalRpcMethods> & CanonicalRpcMethods;
 

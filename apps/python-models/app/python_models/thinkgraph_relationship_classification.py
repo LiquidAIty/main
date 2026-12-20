@@ -11,7 +11,7 @@
 # Relationship: This file obtains and validates one full probabilistic Choice over the Project relationship vocabulary before any ThinkGraph relationship write occurs.
 #
 # Entity: Credentials
-# Relationship: This file reads the OpenRouter API key only inside the bounded relationship-classification request and never stores it in ThinkGraph provenance.
+# Relationship: Reads the OpenRouter key only for production decisions and records the selected model without credentials.
 
 from __future__ import annotations
 
@@ -41,6 +41,7 @@ from .jev_validation import (
     validate_rounded_choice_winner,
     validate_rounded_probability_distribution,
 )
+from .jev_inference import DecisionError, JEV_ENDPOINT, JEV_MODEL, LUNA_MODEL, graph_model, luna_choice
 from .thinkgraph_completed_pair_preparation import source_pair, text_hash
 from .thinkgraph_relationship_vocabulary import (
     PROJECT_RELATIONSHIP_VOCABULARY_VERSION,
@@ -50,8 +51,6 @@ from .thinkgraph_relationship_vocabulary import (
 )
 
 
-JEV_MODEL = "typesafe/jev-1.13"
-JEV_ENDPOINT = "https://openrouter.ai/api/alpha/decisions"
 _MAX_JEV_RELATIONSHIP_CONCURRENCY = 4
 
 
@@ -214,10 +213,11 @@ def classify_relationship(
     novel_relationship_candidate: str = "",
     relationship_proposal_status: str = "",
 ) -> dict[str, Any]:
-    """Ask TypeSafe Jev, not the saved Card, for one canonical edge label."""
-    api_key = os.environ.get("OPENROUTER_API_KEY", "").strip()
-    if not api_key:
-        raise JevRelationshipError("jev_openrouter_key_unavailable")
+    """Normalize the saved Card's proposal without changing its endpoints."""
+    try:
+        model = graph_model()
+    except DecisionError as error:
+        raise JevRelationshipError(str(error)) from error
     choice_plan = relationship_choice_plan(
         relationship_proposal,
         relationship_vocabulary,
@@ -269,7 +269,7 @@ def classify_relationship(
             "novel_candidate"
         ]
     body = {
-        "model": JEV_MODEL,
+        "model": model,
         "state": state,
         "questions": {
             "relationship": {
@@ -291,17 +291,22 @@ def classify_relationship(
         },
     }
     try:
-        with httpx.Client(timeout=45.0, follow_redirects=False) as client:
-            result = client.post(
-                JEV_ENDPOINT,
-                headers={
-                    "Authorization": f"Bearer {api_key}",
-                    "Content-Type": "application/json",
-                },
-                json=body,
-            )
-            result.raise_for_status()
-            response = result.json()
+        if model == LUNA_MODEL:
+            response = luna_choice(body, timeout=45.0)
+        else:
+            api_key = os.environ.get("OPENROUTER_API_KEY", "").strip()
+            if not api_key:
+                raise JevRelationshipError("jev_openrouter_key_unavailable")
+            with httpx.Client(timeout=45.0, follow_redirects=False) as client:
+                result = client.post(
+                    JEV_ENDPOINT,
+                    headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+                    json=body,
+                )
+                result.raise_for_status()
+                response = result.json()
+    except DecisionError as error:
+        raise JevRelationshipError(str(error)) from error
     except httpx.TimeoutException as error:
         raise JevRelationshipError("jev_relationship_timeout") from error
     except (httpx.HTTPError, json.JSONDecodeError, ValueError) as error:
@@ -318,7 +323,7 @@ def classify_relationship(
             "distribution": answer["probabilities"],
             "confidence": answer["confidence"],
             "provider": str(response.get("provider") or ""),
-            "requested_model": JEV_MODEL,
+            "requested_model": model,
             "resolved_model": str(response.get("model") or ""),
             "usage": (
                 deepcopy(response.get("usage"))

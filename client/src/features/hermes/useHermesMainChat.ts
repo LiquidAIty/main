@@ -1,6 +1,6 @@
 /**
  * Entity: Main Chat
- * Relationship: Projects Main's native history and the current view's addressed Hermes turns without loading another Bot's transcript.
+ * Relationship: Renders Hermes display history and correlated completions, and cancels addressed turns without loading another Bot's transcript.
  * Entity: Project Knowledge Graph
  * Relationship: Requests visual attention for human Main turns and reads and changes their session-scoped automatic Think capture setting.
  */
@@ -95,7 +95,7 @@ function objectRecord(value: unknown): Record<string, any> {
 }
 
 function text(value: unknown): string {
-  return typeof value === 'string' ? value : value == null ? '' : String(value);
+  return typeof value === 'string' ? value : '';
 }
 
 // Hermes keeps intentional-silence turns in history for model alternation.
@@ -175,6 +175,17 @@ function base64(dataUrl: string): string {
   return marker >= 0 ? dataUrl.slice(marker + 1) : dataUrl;
 }
 
+function resumeChat(gateway: HermesGateway, sessionId: string, profile: string, omitMessages = false) {
+  const resume = gateway.request<SessionResumeResult & Pick<CanonicalSnapshot, 'subscription_id' | 'display_messages'>>('session.resume', {
+    session_id: sessionId, profile, source: 'gui',
+    ...(omitMessages ? { omit_messages: true } : { display_projection: true }),
+  });
+  // session.history already returns display rows. A canonical resume may also
+  // carry raw storage rows, including multipart content and compaction inputs.
+  if (omitMessages) return resume;
+  return resume.then(opened => ({ ...opened, messages: opened.display_messages ?? opened.messages }));
+}
+
 export async function openBotChat(
   gateway: HermesGateway, profile: string, createIfMissing: boolean, omitMessages = false,
   isCurrent: () => boolean = () => true,
@@ -185,10 +196,7 @@ export async function openBotChat(
   if (!isCurrent()) return null;
   const existing = listed.sessions[0];
   if (existing) {
-    return gateway.request<SessionResumeResult & Pick<CanonicalSnapshot, 'subscription_id'>>('session.resume', {
-      session_id: existing.resolved_id || existing.id, profile, source: 'gui',
-      ...(omitMessages ? { omit_messages: true } : {}),
-    });
+    return resumeChat(gateway, existing.resolved_id || existing.id, profile, omitMessages);
   }
   if (!createIfMissing) return null;
   return gateway.request<SessionCreateResult & Pick<CanonicalSnapshot, 'subscription_id'>>('session.create', {
@@ -224,6 +232,7 @@ export default function useHermesMainChat(
   const visibleTurnRef = useRef(true);
   const deltaCursorRef = useRef({ turnId: '', segment: -1, offset: 0 });
   const historyRevisionRef = useRef(0);
+  const completedAdmissionRef = useRef<string | undefined>(undefined);
   const messagesRef = useRef<HermesChatMessage[]>([]);
   const streamBaseAssistantsRef = useRef<Set<string>>(new Set());
   const pendingVoiceRef = useRef<{ draft: string; images: ComposerImage[] } | null>(null);
@@ -505,6 +514,7 @@ export default function useHermesMainChat(
     const generation = generationRef.current;
     boundProfileRef.current = '';
     sessionRef.current = '';
+    completedAdmissionRef.current = undefined;
     streamingIndexRef.current = null;
     visibleTurnRef.current = true;
     deltaCursorRef.current = { turnId: '', segment: -1, offset: 0 };
@@ -557,11 +567,7 @@ export default function useHermesMainChat(
       };
       const resumeAfterReconnect = (sessionId: string): Promise<void> => {
         const revision = ++historyRevisionRef.current;
-        const pending = gateway.request<SessionResumeResult>('session.resume', {
-          session_id: sessionId,
-          profile,
-          source: 'gui',
-        }).then((opened) => {
+        const pending = resumeChat(gateway, sessionId, profile).then((opened) => {
           if (
             disposed
             || generationRef.current !== generation
@@ -647,6 +653,7 @@ export default function useHermesMainChat(
       }));
       unsubscribers.push(gateway.on('message.complete', (event) => {
         if (!belongs(event)) return;
+        completedAdmissionRef.current = event.admission_id;
         const failed = event.payload?.status === 'error' || event.payload?.status === 'interrupted';
         if (!visibleTurnRef.current) {
           visibleTurnRef.current = true;
@@ -763,7 +770,20 @@ export default function useHermesMainChat(
     let gateway: HermesGateway | undefined;
     let admission: AdmissionStatus | undefined;
     let submitting = false;
+    let cancelOnAdmission = false;
+    let cancelOpening!: () => void;
+    const cancelled = new Promise<null>(resolve => { cancelOpening = () => resolve(null); });
     const active: ActiveDirectTurn = {
+      stop: async () => {
+        // Once submission starts, only the authority can cancel it. Until then,
+        // release the composer and discard any late socket or attachment.
+        if (submitting) {
+          cancelOnAdmission = true;
+          return;
+        }
+        active.dispose();
+        cancelOpening();
+      },
       dispose: () => {
         directTurnsRef.current.delete(submissionId);
         for (const unsubscribe of unsubscribers.splice(0)) unsubscribe();
@@ -787,15 +807,20 @@ export default function useHermesMainChat(
       user: { role: 'user', text: body, speaker: 'You', status: 'complete' },
     }]);
     try {
-      gateway = await hermesGateway(target.profile);
-      if (!current()) return false;
-      const recipient = gateway;
-      attachment = await openBotChat(recipient, target.profile, true, true, current);
-      if (!attachment || !current()) {
+      const recipient = await Promise.race([hermesGateway(target.profile), cancelled]);
+      if (!recipient || !current()) return false;
+      gateway = recipient;
+      const opening = openBotChat(recipient, target.profile, true, true, current).then(opened => {
+        attachment = opened;
+        if (!current()) active.dispose();
+        return opened;
+      });
+      const opened = await Promise.race([opening, cancelled]);
+      if (!opened || !current()) {
         active.dispose();
         return false;
       }
-      const sessionId = attachment.session_id;
+      const sessionId = opened.session_id;
       for (const image of input.images || []) {
         if (!current()) return false;
         await recipient.request('image.attach_bytes', {
@@ -904,9 +929,7 @@ export default function useHermesMainChat(
         const reattachGeneration = connectionGeneration;
         void checkReceipt().then(async () => {
           if (!current() || connectionGeneration !== reattachGeneration) return;
-          const opened = await recipient.request<SessionResumeResult & Pick<CanonicalSnapshot, 'subscription_id'>>('session.resume', {
-            session_id: sessionId, profile: target.profile, source: 'gui', omit_messages: true,
-          });
+          const opened = await resumeChat(recipient, sessionId, target.profile, true);
           if (!current() || connectionGeneration !== reattachGeneration) {
             if (opened.subscription_id && recipient.connectionState === 'open') {
               void recipient.request('session.detach', {
@@ -941,7 +964,13 @@ export default function useHermesMainChat(
         await checkReceipt();
       };
       showRequest();
-      void checkReceipt();
+      if (cancelOnAdmission) {
+        void active.stop().catch((cause) => {
+          if (!current()) return;
+          setError(cause instanceof Error ? cause.message : String(cause));
+          void checkReceipt();
+        });
+      } else void checkReceipt();
       return true;
     } catch (cause) {
       if (!current()) return false;
@@ -983,8 +1012,10 @@ export default function useHermesMainChat(
         role: 'user', text: body, speaker: 'You', status: 'complete',
         timestamp: Date.now() / 1000, submissionId, local: true,
       }]);
+      setError(null);
+      let admission: AdmissionStatus;
       try {
-        await gateway.request('prompt.submit', {
+        admission = await gateway.request<AdmissionStatus>('prompt.submit', {
           session_id: sessionId,
           profile,
           submission_id: submissionId,
@@ -1001,8 +1032,14 @@ export default function useHermesMainChat(
         throw cause;
       }
       if (generationRef.current !== generation) return true;
-      setBusy(true);
-      setError(null);
+      // An event for this admission can overtake its JSON-RPC response.
+      // Preserve its terminal state and any failure already shown.
+      if (admission?.admission_id && completedAdmissionRef.current === admission.admission_id) return true;
+      if (admission?.status === 'unknown') {
+        setError('Hermes could not confirm delivery. Check the conversation before resending.');
+      } else if (admission?.status !== 'terminal') {
+        setBusy(true);
+      }
       return true;
     } catch (cause) {
       if (generationRef.current === generation) {

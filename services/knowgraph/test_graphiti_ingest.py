@@ -351,6 +351,13 @@ class GraphitiIngestTests(unittest.TestCase):
         )
         self.assertEqual(vars(graphiti.graphiti_edge), graphiti_before)
 
+    def test_account_decision_persists_and_is_reused_without_a_second_call(self) -> None:
+        graphiti = FakeGraphiti()
+        decision = {**_decision(), "requested_model": "gpt-6-luna", "resolved_model": "gpt-6-luna"}
+        self.assertEqual(_run(graphiti, decisions=[decision])["status"], "success")
+        self.assertEqual(_run(graphiti)["status"], "current")
+        self.assertEqual(len(graphiti.jev_calls), 1)
+
     def test_support_only_update_reuses_semantically_identical_classification(self) -> None:
         signature = jev_fact_settlement.graphiti_fact_signature({
             "sourceEntity": {"uuid": "entity-a"},

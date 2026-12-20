@@ -2,6 +2,12 @@
 
 Connects Card topology with observed runs, mission lineage, published work and evidence of each contribution.
 
+## Historical research Works
+
+[Quant Work reconciliation](../../apps/python-models/app/python_models/quant_works.py) reads a completed study under the saved Quant grants. Each unambiguous single-instrument result has a stable identity scoped to Project, deck, author, study and solution. The Work retains the recorded Card revision and source execution. Its two subject references point to the ticker and bot. The original trading receipt remains the performance authority. Duplicate runs have separate identities. A retry checks existing identities and restores missing subject links.
+
+The [Work reader](../../apps/python-models/app/python_models/quant_work_view.py) resolves the same Work in both directions. An owner can mark the ticker–bot pair as a research preference. This relation is independent of result retention, execution permission and brokerage activity. The [Inspector](../../client/src/components/knowledge/QuantSubjectWorks.tsx) displays the saved state only after a scoped read. See the [association tests](../../apps/python-models/app/python_models/test_quant_works.py).
+
 ## Source
 
 - [`apps/backend/src/routes/thinkGraph.routes.ts`](../../apps/backend/src/routes/thinkGraph.routes.ts)

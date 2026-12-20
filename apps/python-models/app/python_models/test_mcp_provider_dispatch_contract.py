@@ -889,6 +889,7 @@ def test_knowgraph_atomic_know_write_finishes_required_jev_before_return(
 @pytest.mark.parametrize("operation", ["get_know", "search_knows"])
 @pytest.mark.parametrize("profile", ["builder", "knowgraph"])
 def test_saved_cards_use_the_existing_graphiti_tool_contract(monkeypatch, operation, profile):
+    monkeypatch.setenv("JEV_LANGUAGE_PROVIDER", "openrouter")
     import asyncio
     from unittest.mock import AsyncMock
     result = CallToolResult(content=[TextContent(type="text", text="provider result")], isError=False)

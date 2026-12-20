@@ -203,11 +203,14 @@ def catalog_for_request(tools: list[Tool]) -> list[Tool]:
             )
             or bool(
                 (definition := operation_definition(tool.name))
+                and tool.name in mcp_auth.PUBLIC_ENTRY_NAMES
                 and definition.external_entry
                 and context is not None
                 and context.get(mcp_auth.PROJECT_CONTEXT_MAIN_ENTRY_FIELD) is True
             )
         )]
+        from app.mcp_public import describe
+        visible = [describe(tool) for tool in visible]
     names = [tool.name for tool in visible]
     if len(names) != len(set(names)):
         duplicates = sorted({name for name in names if names.count(name) > 1})

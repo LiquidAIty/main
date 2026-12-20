@@ -230,7 +230,7 @@ async def _check_public_clients(endpoint, public):
         return json.loads(response.content[0].text)
 
     prompt = {"target": "@Main", "requestId":"review-01", "text": "Which source documents this result?"}
-    expected = {"main.context", "main.team", "main.message", "main.receipt", "project.retrieve", "canvas.inspect"}
+    expected = {"connection_status", "main.context", "main.team", "main.message", "main.receipt", "project.retrieve", "canvas.inspect"}
     async with client("alice") as first:
         tools = (await first.list_tools(cache_mode="refresh")).tools
         assert len(tools) == len(expected) and {tool.name for tool in tools} == expected
@@ -246,6 +246,7 @@ async def _check_public_clients(endpoint, public):
         team = await result(first, "main.team", {})
         assert [card["address"] for card in team["agents"]] == ["@Main", "@Analyst"]
         assert (await first.call_tool("main.message", {**prompt, "target": "@Other"})).is_error
+        assert (await first.call_tool("main.message", {**prompt, "target": "@Analyst"})).is_error
         assert (await first.call_tool("main.message", {**prompt, "projectId": "other"})).is_error
         assert not delivered
         queued = await result(first, "main.message", prompt)
@@ -658,8 +659,10 @@ def test_public_oauth_verifies_pinned_issuer_resource_client_scope_and_signature
         scope.setattr(team_operations, "load_deck", lambda *a: {"deck": deck, "meta": {"projectName": "Fixture"}})
         scope.setattr(mcp_auth, "_resolve_internal_card_context_sync", lambda p: {**context, "callerCardId": p["profile"]})
         assert [card["address"] for card in team_operations._scope()["agents"]] == ["@Main", "@Worker"]
-        identity, *_ = team_operations._scope("@Worker")
-        assert identity == [config.issuer_url, "existing-owner", "project-1", "deck_builder", "worker", "worker"]
+        with pytest.raises(team_operations.ApplicationToolError, match="public_messages_require_main"):
+            team_operations._scope("@Worker")
+        identity, *_ = team_operations._scope("@Main")
+        assert identity == [config.issuer_url, "existing-owner", "project-1", "deck_builder", "main", "main"]
         with pytest.raises(team_operations.ApplicationToolError, match="unique_connected_agent_required"):
             team_operations._scope("@Other")
         deck["edges"][0]["enabled"] = False

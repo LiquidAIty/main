@@ -35,13 +35,12 @@ not receive Builder's Card/Canvas/graph write grants. Its advertised tools are t
 Use only what the server shows for this connection. The expected research path is:
 
 - `main.context` and `main.team` — confirm the authorized Project and exact enabled roster addresses;
-- `project.retrieve`, `canvas.inspect`, `agentgraph.*` reads, `graphiti.search_knows`/`get_know`,
-  `engraphis_*` reads, and document search/get-passage tools — read bounded evidence and reopen exact
+- `project.retrieve`, topology-only `canvas.inspect`, authorized `agentgraph.*` reads, `graphiti.search_knows`/`get_know` and `engraphis_*` reads — read bounded evidence and reopen exact
   sources when granted;
-- `main.message` then `main.receipt` — ask one exact roster address a bounded question and follow the
+- `main.message` then `main.receipt` — ask only the Main address a bounded question and follow the
   recorded answer.
 
-For `main.message`: use the exact `@` address returned by `main.team`, generate a stable `requestId`,
+For `main.message`: use the exact Main `@` address returned by `main.team`, generate a stable `requestId`,
 and reuse it only for a retry of the same submission. Keep the returned `conversation`, `admission`,
 and `proof` together; do not log the proof in ordinary prose. `main.receipt` takes the same target,
 requestId, conversation, admission and proof. A queued/started result is not a completed answer.

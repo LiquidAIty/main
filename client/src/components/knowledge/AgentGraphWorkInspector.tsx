@@ -1,12 +1,13 @@
 /**
  * Entity: AgentGraph
- * Relationship: Reopens Project-scoped originals and follows verified report links from both Entity and agent Works.
+ * Relationship: Reopens Project-scoped originals, Quant backtest Works and verified reports on the Entity and Card Inspector.
  */
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { applicationFetch } from '../../lib/applicationApi';
 import { graphEvidenceWasAvailable } from './knowledgeRange';
 import { WorkerRecordInspector, type RecordSubject } from './WorkerRecordInspector';
+import QuantSubjectWorks from './QuantSubjectWorks';
 
 type WorkRun = { id: string; author: string; cardId?: string; finding?: boolean };
 type WorkSubject = { id: string; title: string };
@@ -100,6 +101,7 @@ export default function AgentGraphWorkInspector({ projectId, cardId, author, run
 }) {
   const [published, setPublished] = useState<Work[]>([]);
   const [subjectWorks, setSubjectWorks] = useState<Work[]>([]);
+  const [backtests, setBacktests] = useState(0);
   const [subjectOffset, setSubjectOffset] = useState(0);
   const [subjectNext, setSubjectNext] = useState<number | null>(null);
   const [subjectStatus, setSubjectStatus] = useState<'loading' | 'ready' | 'error'>('ready');
@@ -128,6 +130,7 @@ export default function AgentGraphWorkInspector({ projectId, cardId, author, run
       if (data.projectId !== projectId || data.subject?.authority !== domainAuthority || data.subject?.id !== domainEntity
         || !Array.isArray(data.works)) throw Error();
       if (abort.signal.aborted) return;
+      if (!subjectOffset) setBacktests(data.backtestCount || 0);
       const page: Work[] = data.works.flatMap((work: {
         project_id: string; record_id: string; card_id: string; author: string; title?: string;
         content?: string; created_at: string; source_references?: string[]; parts?: WorkPart[]; verification?: string;
@@ -293,6 +296,8 @@ export default function AgentGraphWorkInspector({ projectId, cardId, author, run
       {active.rootTaskId && onTeamReport ? <button type="button" onClick={() => onTeamReport(active.rootTaskId!)}>Open Magnetic report</button> : null}
     </> : <>
       <h4>Works</h4>
+      {subject && backtests > 0 && <QuantSubjectWorks key={JSON.stringify([projectId, subject, through])}
+        {...{projectId, subject, through, resolveSubject, readFile}} />}
       {files?.length && readFile ? <ul aria-label="Implementation references">{files.map(file => <li key={file.path}>
         <button type="button" onClick={() => {
           setSource({ path:file.path, content:'Opening source…' });
@@ -328,7 +333,7 @@ export default function AgentGraphWorkInspector({ projectId, cardId, author, run
       {nextPage !== null && <button type="button" disabled={loading} onClick={() => setPage(nextPage)}>Older reports and publications</button>}
       {portfolioFailed ? <p role="status">Published Works are unavailable.</p> : null}
       {!loading && unavailable > 0 ? <p role="status">{unavailable} historical {unavailable === 1 ? 'reference has' : 'references have'} no verified original available.</p> : null}
-      {!loading && subjectStatus === 'ready' && !works.length && !unavailable && !portfolioFailed ? <p>No published Works.</p> : null}
+      {!loading && subjectStatus === 'ready' && !works.length && !backtests && !unavailable && !portfolioFailed ? <p>No published Works.</p> : null}
     </>}
   </section>;
 }

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+from pathlib import Path
 import re
 from contextlib import asynccontextmanager
 from typing import Any
@@ -187,6 +188,9 @@ async def run_streamable_http(
     from pydantic import AnyHttpUrl
 
     public_auth = mcp_auth.oauth_config()
+    active_requests = 0
+    draining = False
+    last_external = None
 
     session_manager = StreamableHTTPSessionManager(
         app=server,
@@ -198,6 +202,7 @@ async def run_streamable_http(
     )
 
     async def endpoint(scope: dict[str, Any], receive: Any, send: Any) -> None:
+        nonlocal last_external
         if scope.get("path") != mcp_auth.HTTP_MCP_PATH:
             await PlainTextResponse("not_found", status_code=404)(scope, receive, send)
             return
@@ -216,6 +221,9 @@ async def run_streamable_http(
             await Response(status_code=200, media_type="application/json",
                            headers={"Cache-Control": "no-store"})(scope, receive, send)
             return
+        if scope.get("method") == "POST" and mcp_auth.internal_mcp_principal() is None:
+            import time
+            last_external = int(time.time())
         await session_manager.handle_request(scope, receive, send)
 
     @asynccontextmanager
@@ -250,6 +258,10 @@ async def run_streamable_http(
 
     async def health_endpoint(_request: Any) -> JSONResponse:
         diagnostics = mcp_catalog_runtime.catalog_diagnostics()
+        diagnostics.update(service="LiquidAIty MCP", activeRequests=active_requests, draining=draining,
+                           managedReload=bool(os.environ.get("MCP_LOCAL_SUPERVISOR")),
+                           oauthEnforced=mcp_auth.OAUTH_ENFORCED, sharedProviderVersion=1,
+                           lastExternalRequest=last_external)
         return JSONResponse(
             {
                 "ok": diagnostics["catalogState"] != "failed",
@@ -285,6 +297,11 @@ async def run_streamable_http(
         backend=BearerAuthBackend(mcp_auth.McpTokenVerifier(public_auth)),
     )
     async def checked_endpoint(scope, receive, send):
+        nonlocal active_requests
+        if draining:
+            await JSONResponse({"error":"mcp_reloading"}, status_code=503, headers={"Retry-After":"3"})(scope, receive, send)
+            return
+        active_requests += 1
         try:
             await credential_endpoint(scope, receive, send)
         except mcp_auth.CardContextUnavailable:
@@ -292,6 +309,9 @@ async def run_streamable_http(
             # owner must still deny dispatch without invalidating the login.
             await JSONResponse({"error":"card_context_unavailable"}, status_code=503,
                                headers={"Cache-Control":"no-store"})(scope, receive, send)
+
+        finally:
+            active_requests -= 1
 
     resource_routes = create_protected_resource_routes(
         resource_url=AnyHttpUrl(public_auth.resource_url),
@@ -310,4 +330,25 @@ async def run_streamable_http(
         log_level="info",
         timeout_keep_alive=75,
     )
-    await uvicorn.Server(config).serve()
+    service = uvicorn.Server(config)
+    control = os.environ.get("MCP_LOCAL_SUPERVISOR")
+    if not control:
+        await service.serve()
+        return
+
+    async def drain_when_requested():
+        nonlocal draining
+        marker = Path(control) / ("reload-" + mcp_observability.STARTUP_ID)
+        while not service.should_exit:
+            await asyncio.sleep(1)
+            if marker.is_file() and not active_requests:
+                marker.unlink(missing_ok=True)
+                draining = True
+                service.should_exit = True
+
+    watcher = asyncio.create_task(drain_when_requested())
+    try:
+        await service.serve()
+    finally:
+        watcher.cancel()
+        await asyncio.gather(watcher, return_exceptions=True)

@@ -47,12 +47,13 @@ def test_only_main_can_review_open_research():
 def test_visual_attention_keeps_only_exact_provider_entities(monkeypatch, winner, distribution, expected):
     import httpx
 
+    monkeypatch.setenv("JEV_LANGUAGE_PROVIDER", "openrouter")
     monkeypatch.setenv("OPENROUTER_API_KEY", "fixture-key")
     think = {"entityId": "tg", "entity": "Storage", "snippet": "Capacity estimate."}
     find = Mock(return_value=[think, think, {"snippet": "Unattached."}])
-    know = AsyncMock(return_value={"knows": [{"uuid": "know", "entity_uuid": "kg", "observation": "Measured capacity."}]})
+    know = AsyncMock(return_value=[{"uuid": "know", "entity_uuid": "kg", "observation": "Measured capacity."}])
     monkeypatch.setattr(context, "_find_thinks", find)
-    monkeypatch.setattr(context, "_know_payload", know)
+    monkeypatch.setattr(context.graphiti, "visual_attention_knows", know)
     response = Mock()
     response.json.return_value = {"answers": {"attention": {"type": "choice", "choice": winner, "probabilities": distribution}}}
     client = AsyncMock()
@@ -63,7 +64,7 @@ def test_visual_attention_keeps_only_exact_provider_entities(monkeypatch, winner
     assert [item["nativeId"] for item in result["entities"]] == expected
     assert result["status"] == ("unavailable" if winner == "unknown" else "matched" if expected else "empty")
     find.assert_called_once_with("exact-project", "What is our capacity?", 8)
-    know.assert_awaited_once_with("exact-project", "search_knows", query="What is our capacity?", max_knows=8)
+    know.assert_awaited_once_with("exact-project", "What is our capacity?", 8)
     candidates = client.__aenter__.return_value.post.await_args.kwargs["json"]["state"]["canonical_entity_options"]
     assert len(candidates) == 2
 

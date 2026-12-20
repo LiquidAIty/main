@@ -705,7 +705,7 @@ describe('restored Card settings surfaces', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('shows Hermes runtime usage without calling the removed Card Run metrics route', async () => {
+  it('keeps Runtime configuration free of usage counters and Card Run metrics reads', async () => {
     render(<CardEditor
       cardId="trader"
       projectId="project"
@@ -713,19 +713,10 @@ describe('restored Card settings surfaces', () => {
       activeTab="Runtime"
       localConfig={config}
       onSaveLocalConfig={vi.fn()}
-      runtimeSnapshot={{
-        available: true,
-        sessionId: 'session-trader',
-        running: true,
-        activeModelCount: 2,
-        model: 'gpt-6.1-sol',
-        totalTokens: 321,
-        averageLatencyMs: 1_250,
-        lastActiveAt: 200,
-      }}
     />);
-    expect(screen.getByText('Avg runtime: 0:01')).toBeTruthy();
-    expect(screen.getByText('Tokens: 321')).toBeTruthy();
+    expect(await screen.findByRole('region', { name: 'Runtime configuration' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Runtime usage' })).toBeNull();
+    expect(screen.queryByText(/Avg runtime:|Tokens:/)).toBeNull();
     expect(vi.mocked(fetch).mock.calls.some(([path]) => path === '/api/cards/runs/read')).toBe(false);
   });
 

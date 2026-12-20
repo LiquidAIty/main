@@ -12,7 +12,7 @@
  * Entity: WorldView
  * Relationship: Correlates one bounded globe command and its exact mounted-view result over the existing authenticated Project stream, without retaining or replaying commands.
  * Entity: AgentGraph
- * Relationship: Authorizes the Project owner's Inspector reads of exact Card work and observed Hermes mission roots.
+ * Relationship: Authorizes the Project owner's Work and mission reads and relays an exact backtest research preference.
  * Entity: CodeGraph
  * Relationship: Delivers a scoped checkout change signal over the authenticated Project stream without exposing file names.
  */
@@ -165,15 +165,37 @@ thinkGraphRoutes.get('/record', async (req, res) => {
   } catch { return res.status(404).json({ error: 'Think not found in this Project.' }); }
 });
 
+thinkGraphRoutes.put('/research-selection', async (req, res) => {
+  const { projectId, workId, selected } = req.body ?? {};
+  if (typeof projectId !== 'string' || typeof workId !== 'string' || !workId || typeof selected !== 'boolean')
+    return res.status(400).json({ error: 'Exact Work and research selection required.' });
+  const scope = await requireOwnedProject(req, res, projectId);
+  if (!scope) return undefined;
+  try {
+    const result = await requestPythonRailsJson('/agentgraph/research-selection', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json',
+        'X-LiquidAIty-Internal-MCP-Secret': String(process.env.LIQUIDAITY_INTERNAL_MCP_SECRET || '').trim() },
+      body: JSON.stringify({ projectId: scope.projectId, ownerUserId: scope.ownerUserId, workId, selected }),
+    });
+    notifyThinkGraphChanged(scope.projectId, 'agentgraph');
+    return res.json(result);
+  } catch { return res.status(502).json({ error: 'Research selection could not be confirmed.' }); }
+});
+
 for (const resource of ['card-work', 'card-missions'] as const) {
   thinkGraphRoutes.get(`/${resource}`, async (req, res) => {
     const projectId = String(req.query.projectId || '').trim();
+    const readScope = () => requireOwnedProject(req, res, projectId).catch(() => {
+      res.status(503).json({ error: 'Project access could not be verified.' });
+      return null;
+    });
     if (resource === 'card-work' && typeof req.query.view === 'string'
-      && ['originals', 'record', 'finding', 'domain', 'subject-publications'].includes(req.query.view)) {
-      const scope = await requireOwnedProject(req, res, projectId);
+      && ['originals', 'record', 'finding', 'domain', 'subject-publications', 'backtests'].includes(req.query.view)) {
+      const scope = await readScope();
       if (!scope) return undefined;
       const query = new URLSearchParams({ projectId: scope.projectId, view: req.query.view });
-      for (const key of ['cardId', 'authority', 'entityId', 'recordId', 'version', 'offset', 'runId']) {
+      for (const key of ['cardId', 'authority', 'entityId', 'recordId', 'version', 'offset', 'runId',
+        ...(req.query.view === 'backtests' ? ['cohort', 'study', 'family', 'metric', 'top', 'through'] : [])]) {
         const value = req.query[key];
         if (value === undefined) continue;
         if (typeof value !== 'string' || !value || value.length > 1024)
@@ -196,7 +218,7 @@ for (const resource of ['card-work', 'card-missions'] as const) {
     if (!projectId || (counts ? Boolean(cardId || runId) : Boolean(cardId) === Boolean(runId))
       || cardId.length > 160 || runId.length > 160 || (req.query.view !== undefined && !counts))
       return res.status(400).json({ error: 'Project and exact Card or Work run required.' });
-    const scope = await requireOwnedProject(req, res, projectId);
+    const scope = await readScope();
     if (!scope) return undefined;
     try {
       const query = new URLSearchParams({ projectId: scope.projectId, ...(counts ? { view: String(req.query.view) } : runId ? { runId } : { cardId }) });

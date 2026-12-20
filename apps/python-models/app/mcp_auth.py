@@ -58,6 +58,7 @@ OAUTH_SCOPES = (
 OAUTH_ENFORCED = os.environ.get("MCP_OAUTH_ENFORCED", "false").strip().lower() in {
     "1", "true", "yes", "on",
 }
+PUBLIC_ENTRY_NAMES = frozenset({"main.context", "main.team", "main.message", "main.receipt"})
 PUBLIC_OPERATOR_TOOL_CEILING = frozenset({
     "main.context",
     "project.retrieve",
@@ -65,18 +66,11 @@ PUBLIC_OPERATOR_TOOL_CEILING = frozenset({
     "agentgraph.inspect",
     "agentgraph.read",
     "agentgraph.search",
-    "documents.search",
-    "documents.get_passage",
-    "engraphis_recall_context",
     "engraphis_get_memory",
     "engraphis_read_entity",
     "graphiti.get_know",
     "graphiti.get_entity_knows",
     "graphiti.get_entity_edge",
-    "graphiti.get_episode_entities",
-    "graphiti.get_episodes",
-    "graphiti.get_status",
-    "graphiti.search_memory_facts",
     "graphiti.search_knows",
     "graphiti.search_nodes",
     "worldview.read",

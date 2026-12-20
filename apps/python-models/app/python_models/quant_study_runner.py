@@ -1,5 +1,7 @@
 # Entity: Trading
 # Relationship: Records Quant simulations with capital and exposure-time metrics and validates frozen selections on later candles.
+# Entity: AgentGraph
+# Relationship: Requests idempotent Work association after a Quant study commits completed results.
 
 import sys
 from contextlib import nullcontext
@@ -615,6 +617,7 @@ def execute(study_id):
         mark_clock('workerStartedAt')
         scope=(row['project_id'],row['deck_id'],row['card_id'])
         bot_only=definition.get('periodMode')=='bot_only'
+        from app.python_models.quant_works import completed_study
         try:
             if plan.get('methodology')=='session controls':
                 from app.python_models.quant_count_studies import StudyDefinition, session_plan
@@ -632,6 +635,7 @@ def execute(study_id):
                         return
                 cur.execute("""UPDATE ag_catalog.trading_lifecycle_runs SET status='completed',finished_at=now(),snapshot=%s,
                     data_provenance=data_provenance-'control' WHERE lifecycle_run_id=%s""",(Jsonb(dict(format=FORMAT)),study_id))
+                completed_study(*scope[:2], study_id)
                 return
             evidence_ticker=plan.get('screenSource',ticker)
             evidence=({symbol:evidence_version(symbol) for symbol in plan['evidence']} if plan.get('portfolio') else
@@ -660,6 +664,7 @@ def execute(study_id):
                 elif plan.get('remainingOriginals'):
                     from app.python_models.quant_count_studies import continue_originals
                     continue_originals(cur,study_id,scope,plan)
+                completed_study(*scope[:2], study_id)
                 return
             with TemporaryDirectory(prefix='quant-count-') as directory:
                 evaluator.STORE=Path(directory)
@@ -733,6 +738,7 @@ def execute(study_id):
                 if failures: raise ValueError(f'{failures} candidate evaluation(s) failed.')
             cur.execute("""UPDATE ag_catalog.trading_lifecycle_runs SET status='completed',finished_at=now(),snapshot=%s,data_provenance=data_provenance-'control'
                 WHERE lifecycle_run_id=%s""",(Jsonb(dict(format=FORMAT)),study_id))
+            completed_study(*scope[:2], study_id)
         except Exception as error:
             cur.execute("""UPDATE ag_catalog.trading_lifecycle_runs SET status='failed',finished_at=now(),error_code=%s
                 WHERE lifecycle_run_id=%s AND status='running'""",(f'{type(error).__name__}: {error}'[:500],study_id))

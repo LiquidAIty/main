@@ -1,0 +1,676 @@
+{
+  "repository_status": {
+    "scope": [
+      "metadata.read"
+    ],
+    "description": "Verify this repository, branch, revision, ownership and available connection.",
+    "write": false,
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "repositoryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        }
+      },
+      "required": [
+        "repositoryId"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "connected_coder": {
+    "scope": [
+      "metadata.read",
+      "coding.read"
+    ],
+    "description": "Identify the exact local Codex thread, its origin, readiness and messagePolicy for this authenticated connector. Check the repository, branch and HEAD before sending.",
+    "write": false,
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "repositoryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        }
+      },
+      "required": [
+        "repositoryId"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "list_entities": {
+    "scope": [
+      "structure.read"
+    ],
+    "description": "List CodeGraph feature groups and Wiki availability.",
+    "write": false,
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "repositoryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 50000
+        }
+      },
+      "required": [
+        "repositoryId"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "get_entity": {
+    "scope": [
+      "structure.read"
+    ],
+    "description": "Inspect the responsibilities and relationships of a selected Entity.",
+    "write": false,
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "repositoryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "entity": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 50000
+        }
+      },
+      "required": [
+        "repositoryId",
+        "entity"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "read_wiki": {
+    "scope": [
+      "docs.read"
+    ],
+    "description": "Read a selected Entity Wiki page.",
+    "write": false,
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "repositoryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "entity": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        }
+      },
+      "required": [
+        "repositoryId",
+        "entity"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "search_cbm": {
+    "scope": [
+      "structure.read"
+    ],
+    "description": "Search native CBM symbols or trace a qualified symbol without fetching source.",
+    "write": false,
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "repositoryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 50000
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "inbound",
+            "outbound",
+            "both"
+          ]
+        }
+      },
+      "required": [
+        "repositoryId",
+        "query"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "file_context": {
+    "scope": [
+      "structure.read"
+    ],
+    "description": "Read feature memberships, linked tests and related documents for a file.",
+    "write": false,
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "repositoryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "file": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        }
+      },
+      "required": [
+        "repositoryId",
+        "file"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "read_source": {
+    "scope": [
+      "source.read"
+    ],
+    "description": "Read a bounded source excerpt from this repository only.",
+    "write": false,
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "repositoryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "file": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "startLine": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 50000
+        }
+      },
+      "required": [
+        "repositoryId",
+        "file"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "review_changes": {
+    "scope": [
+      "git.read"
+    ],
+    "description": "Compare the original proposed scope against Git. Earlier edits have uncertain authorship.",
+    "write": false,
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "repositoryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 50000
+        },
+        "requestId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        }
+      },
+      "required": [
+        "repositoryId"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "git_diff": {
+    "scope": [
+      "git.read",
+      "source.read"
+    ],
+    "description": "Read a single Git patch against the selected baseline.",
+    "write": false,
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "repositoryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "file": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "requestId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        }
+      },
+      "required": [
+        "repositoryId",
+        "file"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "verification_results": {
+    "scope": [
+      "verification.read"
+    ],
+    "description": "Read observed verification with stale and incomplete evidence distinguished.",
+    "write": false,
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "repositoryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "requestId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        }
+      },
+      "required": [
+        "repositoryId"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "run_verification": {
+    "scope": [
+      "verification.run",
+      "verification.read"
+    ],
+    "description": "Run only approved test paths. Use one UUID and poll verification_results.",
+    "write": true,
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "repositoryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "tests": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "maxItems": 80
+        },
+        "requestId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "expectedHead": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{40,64}$"
+        },
+        "expectedBranch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "approved": {
+          "type": "boolean",
+          "const": true
+        }
+      },
+      "required": [
+        "repositoryId",
+        "requestId",
+        "tests",
+        "expectedHead",
+        "expectedBranch",
+        "approved"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "get_selection": {
+    "scope": [
+      "graph.focus"
+    ],
+    "description": "Read currently checked files and tests and the preserved proposal.",
+    "write": false,
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "repositoryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        }
+      },
+      "required": [
+        "repositoryId"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "show_files": {
+    "scope": [
+      "graph.focus"
+    ],
+    "description": "Frame specified files if Follow agent is enabled. Keep the original proposal.",
+    "write": true,
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "repositoryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "maxItems": 80
+        }
+      },
+      "required": [
+        "repositoryId",
+        "files"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "propose": {
+    "scope": [
+      "proposal.write"
+    ],
+    "description": "Show intended edits and tests separately. No authority to run the plan.",
+    "write": true,
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "repositoryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "maxItems": 80
+        },
+        "tests": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "maxItems": 80
+        },
+        "entities": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "maxItems": 80
+        }
+      },
+      "required": [
+        "repositoryId",
+        "files"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "submit_prompt": {
+    "scope": [
+      "coding.submit",
+      "coding.read"
+    ],
+    "description": "Send the user's requested text once to the exact repository and Codex thread. Set mode to message for an ordinary question or conversational follow-up. A locally trusted connection can deliver these without repeat review. Tasks, including edits, builds and tests, need local approval. A receipt is not an answer. Use coder_work_status. Never retry an uncertain delivery.",
+    "write": true,
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "repositoryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "coderId": {
+          "type": "string",
+          "const": "codex"
+        },
+        "threadId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "requestId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "expectedHead": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{40,64}$"
+        },
+        "expectedBranch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16000
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "maxItems": 80
+        },
+        "tests": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "maxItems": 80
+        },
+        "preserve": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "maxItems": 80
+        },
+        "approved": {
+          "type": "boolean",
+          "const": true,
+          "description": "True only for text the user asked to send. This does not grant local trust or approve commands."
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "message",
+            "task"
+          ],
+          "description": "message requests a read-only conversation and takes no file, test or preservation lists. task requires local review and is the default."
+        }
+      },
+      "required": [
+        "repositoryId",
+        "coderId",
+        "threadId",
+        "requestId",
+        "expectedHead",
+        "expectedBranch",
+        "prompt",
+        "approved"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "work_status": {
+    "scope": [
+      "coding.read"
+    ],
+    "description": "Read the correlated request and native turn. Only completed finalResponse is an assistant reply. Report blocked, pending and uncertain states accurately. Do not resend.",
+    "write": false,
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "repositoryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "coderId": {
+          "type": "string",
+          "const": "codex"
+        },
+        "threadId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "requestId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        }
+      },
+      "required": [
+        "repositoryId",
+        "coderId",
+        "threadId",
+        "requestId"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "cancel_work": {
+    "scope": [
+      "coding.submit",
+      "coding.read"
+    ],
+    "description": "Interrupt the exact active turn with user confirmation.",
+    "write": true,
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "repositoryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "coderId": {
+          "type": "string",
+          "const": "codex"
+        },
+        "threadId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "requestId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "approved": {
+          "type": "boolean",
+          "const": true
+        }
+      },
+      "required": [
+        "repositoryId",
+        "coderId",
+        "threadId",
+        "requestId",
+        "approved"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "recent_requests": {
+    "scope": [
+      "coding.read"
+    ],
+    "description": "Find recent approved requests for this specific thread. Use work_status to confirm the current state and actual answer.",
+    "write": false,
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "repositoryId": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "threadId": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000
+        }
+      },
+      "required": [
+        "repositoryId",
+        "threadId"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

@@ -2,6 +2,14 @@
 
 Classifies graph relationships, checks decision probabilities and preserves their provenance.
 
+## Selecting the graph language provider
+
+Set `JEV_LANGUAGE_PROVIDER=chatgpt-account` in the workstation's `apps/backend/.env` for My Account. Set it to `openrouter` or remove it to restore the production TypeSafe Jev route. Restart Python rails and the application MCP host after a change. Check `graphInference` on the Python rails health response for the selected provider, model and startup state. A ready account client still needs a completed decision to prove inference.
+
+The [graph inference client](../../apps/python-models/app/python_models/jev_inference.py) uses the installed Hermes account resolver and GPT-6 Luna. Relationship choices use Low effort. Visual attention uses Medium. The client sends only the operation's evidence, instructions and allowed choices. It checks the complete distribution, the winner and confidence before the graph's own validation. Only an invalid result allows one correction within the original deadline. An unavailable account or an invalid setting returns a failure without trying a paid language provider.
+
+The setting leaves Card selections, embeddings, stock discovery and forecasts independent. See the [routing and validation tests](../../apps/python-models/app/python_models/test_jev_inference.py) and [settlement tests](../../services/knowgraph/test_graphiti_ingest.py).
+
 ## Source
 
 - [`apps/python-models/app/graph_routes.py`](../../apps/python-models/app/graph_routes.py)

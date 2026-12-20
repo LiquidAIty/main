@@ -1,9 +1,9 @@
 // Entity: Main Chat
-// Relationship: Keeps exact native task references actionable from Main before the Project graph mounts and verifies their destination.
+// Relationship: Resolves typed assistant references within the Project and keeps long unverified identifiers inspectable without inventing links.
 // Entity: AgentGraph
 // Relationship: Shares bounded, authenticated Inspector reads between visible references within one mounted Project.
 // Entity: Trading
-// Relationship: Resolves saved Quant study and backtest titles through their existing Project catalogs.
+// Relationship: Resolves study IDs, unique evidence references and backtests to named results through the Project catalogs.
 // Entity: Creative Canvas
 // Relationship: Links exact presentation covers and Wiki page keys to the owning Project canvas.
 
@@ -28,10 +28,10 @@ export const ReferenceContext = createContext<Scope | null>(null);
 
 type Card = { cardId: string; title: string };
 const recordPattern = /\b(?:[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}|t_[a-f\d]{8,32}|[a-f\d]{64}|[a-f\d]{40}|mem_[A-Z\d]{20,32})\b/gi;
-const typed = /^(work|task|mission|report|forecast|backtest|study|file|code|entity|think|know|relationship|edge|wiki|publication|revision|function):(.+)$/i;
-const ASYNC_LOOKUP_KINDS = new Set(['work', 'think', 'know', 'forecast', 'study', 'backtest', 'wiki', 'publication']);
+const typed = /^(work|task|mission|report|forecast|backtest|study|evidence|file|code|entity|think|know|relationship|edge|wiki|publication|revision|function):(.+)$/i;
+const ASYNC_LOOKUP_KINDS = new Set(['work', 'think', 'know', 'forecast', 'study', 'evidence', 'backtest', 'wiki', 'publication']);
 const KNOWN_REFERENCE_KINDS = new Set([
-  'work', 'task', 'mission', 'report', 'forecast', 'study', 'backtest', 'publication', 'wiki',
+  'work', 'task', 'mission', 'report', 'forecast', 'study', 'evidence', 'backtest', 'publication', 'wiki',
   'entity', 'think', 'know', 'relationship', 'edge', 'code', 'file', 'revision', 'function',
 ]);
 
@@ -88,18 +88,22 @@ export function projectRecordReader(projectId: string, cards: readonly Card[], s
         const title = kind === 'think' ? data.memory.title : data.title;
         return { id, title: typeof title === 'string' && title.trim() ? title : kind === 'think' ? 'Think' : 'Know', kind };
       }
-      if (kind === 'study' || kind === 'backtest') {
+      if (kind === 'study' || kind === 'backtest' || kind === 'evidence') {
         if (!quantCard || !cards.some(c => c.cardId === quantCard)) return 'Unresolved';
-        const data = await catalog(kind);
-        const rows = kind === 'study' ? data.studies : data.runs;
-        const matched = rows.filter((record: { id: string }) => record.id === id);
+        if (kind === 'evidence' && !/^[a-f0-9]{64}$/i.test(id)) return 'Unresolved';
+        const target = kind === 'backtest' ? 'backtest' : 'study';
+        const data = await catalog(target);
+        const rows = target === 'study' ? data.studies : data.runs;
+        const matched = rows.filter((record: { id: string; evidenceReference?: string }) =>
+          kind === 'evidence' ? record.evidenceReference === id : record.id === id);
         if (matched.length !== 1) return 'Unresolved';
-        const title = kind === 'study' ? matched[0].name : matched[0].title;
-        if (typeof title !== 'string' || !title.trim()) return 'Unresolved';
+        const title = target === 'study' ? matched[0].name : matched[0].title;
+        const recordId = matched[0].id;
+        if (typeof title !== 'string' || !title.trim() || typeof recordId !== 'string' || !recordId) return 'Unresolved';
         const query = new URLSearchParams({ projectId, workspace: 'quant' });
-        if (kind === 'study') { query.set('quantView', 'optimization'); query.set('quantStudy', id); }
-        else query.set('backtest', id);
-        return { id, title, kind, href: '/agentbuilder?' + query };
+        if (target === 'study') { query.set('quantView', 'optimization'); query.set('quantStudy', recordId); }
+        else query.set('backtest', recordId);
+        return { id: recordId, title: kind === 'evidence' ? title + ' evidence' : title, kind: target, href: '/agentbuilder?' + query };
       }
       if (kind === 'publication' || kind === 'wiki') {
         const { layout } = await catalog('canvas');
@@ -203,9 +207,9 @@ function RecordLink({ id, kind, literal, displayLabel }: { id: string; kind: str
     void lookup(id, kind).then(item => { if (!stopped) setResult(item); });
     return () => { stopped = true; };
   }, [lookup, id, kind]);
-  if (!scope || !KNOWN_REFERENCE_KINDS.has(kind)) return <span>{fallbackText}</span>;
+  if (!scope || !KNOWN_REFERENCE_KINDS.has(kind)) return <Identifier text={fallbackText} />;
   const entry: Entry | undefined = task || (result && typeof result !== 'string' ? result : undefined);
-  if (!entry && !canonicalReference) return <span>{fallbackText}</span>;
+  if (!entry && !canonicalReference) return <Identifier text={fallbackText} />;
   const destination = entry || {
     id,
     title: canonicalReference!.text || displayLabel || fallbackText,
@@ -220,22 +224,34 @@ function RecordLink({ id, kind, literal, displayLabel }: { id: string; kind: str
     }}>{label}</button></span>;
 }
 
+function Identifier({ text }: { text: string }) {
+  return text.length >= 32 && text.match(recordPattern)?.[0] === text
+    ? <span className="chat-identifier" title={text} tabIndex={0} aria-label="Unverified reference. Focus for identifier.">
+        <span className="chat-key">{text}</span><span className="chat-key-label">Unverified reference</span>
+      </span>
+    : <span>{text}</span>;
+}
+
 export function inlineReferences(text: string, hint = '', code = false): ReactNode {
-  if (code) return <code>{text}</code>;
+  if (code && text.match(recordPattern)?.[0] !== text) return <code>{text}</code>;
   const parts: ReactNode[] = [];
   let start = 0;
   for (const match of text.matchAll(recordPattern)) {
     const id = match[0], index = match.index ?? 0, before = text.slice(start, index);
     if (/(?:https?:\/\/\S*|[\w./-]+[\/=?])$/i.test(text.slice(0, index))) continue;
     const matchedKind = /\bstudies:\s*(?:[a-f\d-]{36},\s*)*$/i.test(text.slice(0, index)) ? 'study'
-      : (hint + before).match(/\b(works?|tasks?|missions?|reports?|forecasts?|studies?|backtests?|publications?|wikis?|entities?|thinks?|knows?|relationships?|edges?|codes?|revisions?)(?:\s+id)?[\s:#]*$/i)?.[1].toLowerCase()
+      : (hint + before).match(/\b(works?|tasks?|missions?|reports?|forecasts?|study|studies|evidence|backtests?|publications?|wikis?|entity|entities|thinks?|knows?|relationships?|edges?|codes?|revisions?)(?:\s+(?:id|reference))?[\s:#]*$/i)?.[1].toLowerCase()
       || (id.startsWith('t_') ? 'task' : '');
     const kindLabels: Record<string, string> = { works: 'work', tasks: 'task', missions: 'mission', reports: 'report',
       studies: 'study', backtests: 'backtest', publications: 'publication', wikis: 'wiki', entities: 'entity',
       thinks: 'think', knows: 'know', relationships: 'relationship', edges: 'edge', codes: 'code', revisions: 'revision' };
     const kind = kindLabels[matchedKind] || matchedKind;
-    if (!kind || !KNOWN_REFERENCE_KINDS.has(kind)) continue;
-    parts.push(before, <RecordLink key={id + index} id={id} kind={kind === 'edge' ? 'relationship' : kind} literal={id} />);
+    if (code && (!hint.trim() || id.startsWith('t_') || !kind || !KNOWN_REFERENCE_KINDS.has(kind))) {
+      return <code><Identifier text={text} /></code>;
+    }
+    parts.push(before, kind && KNOWN_REFERENCE_KINDS.has(kind)
+      ? <RecordLink key={id + index} id={id} kind={kind === 'edge' ? 'relationship' : kind} literal={id} />
+      : <Identifier key={id + index} text={id} />);
     start = index + id.length;
   }
   return parts.length ? [...parts, text.slice(start)] : text;

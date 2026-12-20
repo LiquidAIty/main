@@ -7,7 +7,7 @@
 # Entity: KnowGraph
 # Relationship: This file projects actual episode facts with their PDF or web-research provenance and persists validated Jev metadata without replacing provider-owned fact text.
 # Entity: Jev Decisions
-# Relationship: This file contributes bounded choice validation and idempotent fact-classification reuse or repair to the Jev Decisions feature.
+# Relationship: Validates and reuses current Jev and Luna fact classifications against the same Graphiti signature and Project vocabulary.
 
 from __future__ import annotations
 
@@ -299,7 +299,8 @@ def _jev_annotation_is_current(
             metadata.get("graphiti_signature") == graphiti_signature
             and metadata.get("question_schema_version")
             == KNOWGRAPH_JEV_QUESTION_SCHEMA_VERSION
-            and metadata.get("requested_model") == KNOWGRAPH_JEV_MODEL
+            and (metadata.get("requested_model") == KNOWGRAPH_JEV_MODEL
+                 or metadata.get("requested_model") == metadata.get("resolved_model") == "gpt-6-luna")
             and bool(str(metadata.get("resolved_model") or "").strip())
             and metadata.get("ontology_version") == vocabulary.get("version")
             and metadata.get("ontology_hash") == vocabulary.get("hash")

@@ -2,6 +2,10 @@
 
 Connects market research, forecasting, strategy testing, portfolio analysis and authorized paper trading.
 
+## Reviewing historical strategies
+
+[Study completion](../../apps/python-models/app/python_models/quant_study_runner.py) passes the saved study identity to [AgentGraph](agentgraph.md). The [ranking reader](../../apps/python-models/app/python_models/quant_work_view.py) groups comparable dates, timeframes, evaluation sessions, data feeds, phases, execution engines and cost assumptions. Within a pair, a saved study selection takes priority, then the latest submitted study and stable identifiers. All repeat executions remain inspectable. Candidate counts round up from the population measured for the selected metric. Losses, drawdowns and capital requirements rank lowest first. Results with missing values are available under All. The stored study eligibility is separate from rank and from trading permission.
+
 ## Source
 
 - [`apps/backend/src/decks/tradingTeam.ts`](../../apps/backend/src/decks/tradingTeam.ts)

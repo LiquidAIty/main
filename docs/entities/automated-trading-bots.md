@@ -2,6 +2,12 @@
 
 Defines trading strategies for daily evaluation, simulation and backtesting.
 
+## Bot identity and historic results
+
+A registered strategy can share a signal evaluator and execution engine with other bots. [Quant](../../apps/python-models/app/python_models/quant_works.py) retains the bot ID, strategy configuration, parent study and execution identity separately. It resolves exact subjects before adding AgentGraph links. A token-overlap alias alone cannot identify a financial instrument or bot.
+
+The [Entity Inspector](../../client/src/components/knowledge/QuantSubjectWorks.tsx) shows a bot's current source and tests. Ticker Codes collect the source paths of selected bots once, with their names. Historical settings and recorded engine versions remain inspectable independently. A current file does not prove the exact bytes used in a past evaluation.
+
 ## Source
 
 - [`apps/python-models/app/python_models/daily_strategy_rules.py`](../../apps/python-models/app/python_models/daily_strategy_rules.py)

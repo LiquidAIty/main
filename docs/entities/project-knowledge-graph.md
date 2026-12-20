@@ -2,6 +2,10 @@
 
 Brings project graph views, navigation, selection and evidence inspection together across providers.
 
+## Visual attention
+
+[Visual attention](../../apps/python-models/app/python_models/project_context_operations.py) takes candidates from scoped Engraphis recall and Graphiti full-text search. It shows up to three existing Entities, stopping at 80% cumulative probability, or none. The [language choice](jev-decisions.md) affects the display only. The Inspector's attached records and the agent's deliberately selected context remain separate.
+
 ## Source
 
 - [`apps/backend/src/routes/knowGraphRead.routes.ts`](../../apps/backend/src/routes/knowGraphRead.routes.ts)

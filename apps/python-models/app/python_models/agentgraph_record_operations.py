@@ -3,21 +3,30 @@
 # Relationship: Exposes independently granted publish/submit-work/read/search/link tools with authenticated authorship and optional Hermes provenance, never a prerequisite for agent work.
 # Entity: Tool Catalog
 # Relationship: Defines the generic shared-record schemas and failure receipts without granting tools to any saved Card automatically.
+# Entity: Main Chat
+# Relationship: Returns named references to saved subject Works on the existing authorized AgentGraph tools.
 
 import asyncio
 
 import psycopg
 
 from app.python_models import agentgraph_records as records
+from app.python_models.chat_references import chat_reference
 from app.python_models.operation_definition import OperationDefinition
 
 
 async def _call(function, **arguments):
     try:
-        return await asyncio.to_thread(function, **arguments)
+        result = await asyncio.to_thread(function, **arguments)
     except psycopg.Error:
         return {'ok': False, 'saved': None, 'failureCode': 'agentgraph_storage_unavailable',
                 'message': 'Record persistence is not confirmed. Continue otherwise authorized work. Retry the same publication key or exact link before assuming it saved.'}
+    for row in result.get('records', [result.get('record')]):
+        if row and row.get('record_kind') == records.SUBJECT_WORK and isinstance(row.get('details'), dict):
+            ref = chat_reference('work', row.get('record_id'), row['details'].get('title'))
+            if ref:
+                row['chatReference'] = ref
+    return result
 
 
 async def publish_record(kind, content, idempotencyKey, details=None, sourceReferences=None, eventAt=None,
@@ -111,10 +120,12 @@ def record_operation_definitions():
          ['subjectRef', 'content', 'idempotencyKey']),
         ('read', read_record, 'Read a shared team record',
          'Read one exact Project/team publication and its bounded links. Content is an attributed claim, not automatically verified truth. '
-         'Read superseding links to inspect corrections; the original remains intact. No transcript or credentials are returned.',
+         'Read superseding links to inspect corrections; the original remains intact. No transcript or credentials are returned. '
+         'A titled Work includes chatReference.markdown for chat and chatReference.name for plain text.',
          {'recordId': identifier}, ['recordId']),
         ('search', search_records, 'Search shared team records',
          'Optional PostgreSQL search of this Project/team by words and/or exact kind, newest matching publications first. '
+         'Titled Works include chatReference.markdown for chat and chatReference.name for plain text. '
          'No semantic ranking or fact verification is implied. Search does not run agents.',
          {'query': {'type': 'string', 'minLength': 1, 'maxLength': 2000},
           'kind': {'type': 'string', 'minLength': 1, 'maxLength': 80},

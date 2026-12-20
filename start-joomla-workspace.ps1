@@ -77,6 +77,9 @@ try {
     }
     if (!$reuseProxy) { Invoke-WorkspaceCommand 'docker' ($compose + @('up','-d','--no-build')) }
     Write-Host 'Joomla administration remains on 8087. The private workspace uses 4173. Hermes Webapp must be running on 9120.'
+    # The plugin is independent of this Joomla process and its build-only path.
+    & "$PSScriptRoot\apps\python-models\.venv\Scripts\python.exe" -B "$PSScriptRoot\scripts\shared_connection.py" start
+    if ($LASTEXITCODE) { Write-Warning 'Shared connection unavailable. Joomla remains running.' }
     if ($SignIn) { & "$PSScriptRoot\fix-hermes-preview-signin.ps1" -Joomla -ProjectId $ProjectId }
 } finally {
     Pop-Location

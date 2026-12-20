@@ -21,6 +21,50 @@ function works(project = 'p') {
   ] }));
 }
 afterEach(() => { cleanup(); get.mockReset(); });
+it('links a singular inline study ID only in an assistant answer and preserves a literal human ID', async () => {
+  get.mockResolvedValueOnce(Response.json({ studies: [{ id, name: 'Recorded SPY study' }] }));
+  const body = 'Study: `' + id + '`';
+  const { container } = render(<ProjectReferences cards={cards} projectId="p" quantCard="a" showGraph={vi.fn()}>
+    {renderChatMarkdown('Study: ' + id, 'user', null, undefined)}
+    {renderChatMarkdown(body, 'assistant', null, undefined)}
+  </ProjectReferences>);
+  expect((await screen.findByRole('link', { name: 'Recorded SPY study' })).getAttribute('href')).toContain('quantStudy=' + id);
+  expect(container.textContent).toContain('Study: ' + id);
+  expect(get).toHaveBeenCalledTimes(1);
+});
+
+it('opens the named study link returned by the saved backtest tool without printing its target', async () => {
+  get.mockResolvedValueOnce(Response.json({ projectId: 'p', studies: [{ id, name: 'October SPY Turtle' }] }));
+  const { container } = render(<ProjectReferences cards={cards} projectId="p" quantCard="a" showGraph={vi.fn()}>
+    {renderChatMarkdown('[October SPY Turtle](study:' + id + ')', 'assistant', null, undefined)}
+  </ProjectReferences>);
+  const link = await screen.findByRole('link', {name: 'October SPY Turtle'});
+  expect(link.getAttribute('href')).toBe('/agentbuilder?projectId=p&workspace=quant&quantView=optimization&quantStudy=' + id);
+  expect(container.textContent).not.toContain(id);
+});
+
+it('reopens only an exact evidence reference and never links the fingerprint as a study ID', async () => {
+  const fingerprint = 'c'.repeat(64);
+  get.mockResolvedValueOnce(Response.json({ projectId: 'p',
+    studies: [{ id, name: 'October SPY Turtle', evidenceReference: fingerprint }] }));
+  render(<ProjectReferences cards={cards} projectId="p" quantCard="a" showGraph={vi.fn()}>
+    {renderChatMarkdown('**References:** Study `' + id + '`; evidence `' + fingerprint + '`.', 'assistant', null, undefined)}
+  </ProjectReferences>);
+  const evidence = await screen.findByRole('link', {name: 'October SPY Turtle evidence'});
+  expect(evidence.getAttribute('href')).toContain('quantStudy=' + id);
+  expect(evidence.getAttribute('href')).not.toContain(fingerprint);
+  expect(screen.getByRole('link', {name: 'October SPY Turtle'})).toBeTruthy();
+  expect(get).toHaveBeenCalledTimes(1);
+});
+
+it('does not guess a study when two records share an evidence key', async () => {
+  const evidenceReference = 'f'.repeat(64);
+  get.mockResolvedValueOnce(Response.json({ studies: [{ id, name: 'First',evidenceReference },
+    { id: 'other', name: 'Second', evidenceReference }] }));
+  const lookup = projectRecordReader('p',cards,new AbortController().signal,'a');
+  expect(await lookup(evidenceReference,'evidence')).toBe('Unresolved');
+});
+
 it('shares the Quant catalog across a list of exact study IDs and preserves the original chat tab', async () => {
   const other = '45000000-0000-4567-8000-000000000042';
   get.mockResolvedValueOnce(Response.json({ studies: [{ id, name: 'First study' }, { id: other, name: 'Second study' }] }));

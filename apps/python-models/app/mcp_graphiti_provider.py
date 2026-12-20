@@ -1,10 +1,12 @@
 """Process-owned Graphiti MCP provider lifecycle for the LiquidAIty MCP host."""
 # Entity: KnowGraph
-# Relationship: Owns Graphiti discovery, lazy initialization, scoped dispatch, citation-preserving ranked/degraded Know retrieval, and shutdown.
+# Relationship: Owns scoped Graphiti dispatch, lifecycle and citation-preserving retrieval with native candidate order when paid reranking is disabled.
 # Entity: MCP Host
 # Relationship: This file exposes Graphiti's tool catalog and calls through the application MCP host lifecycle.
 # Entity: Tool Catalog
 # Relationship: This file supplies the available Graphiti tool descriptors and provider-unavailable state to the host catalog.
+# Entity: Project Knowledge Graph
+# Relationship: Reads Graphiti candidates within the Project checked by the visual attention route without invoking a Card's MCP tools.
 # Entity: Credentials
 # Relationship: This file reads the configured Graphiti, Neo4j, and OpenRouter credentials needed to initialize the provider.
 
@@ -470,9 +472,21 @@ async def call_graphiti_tool(name: str, arguments: dict[str, Any]) -> Any:
     return await graphiti_module_ref.mcp.call_tool(name, dict(arguments))
 
 
+async def visual_attention_knows(project: str, query: str, limit: int) -> list[dict[str, Any]]:
+    """The owned-Project HTTP read has no MCP caller. Keep it separate from Card dispatch."""
+    from graphiti_core.knows import KnowNode
+    from app.python_models.engraphis import project_id
+
+    group = "liquidaity-" + project_id(project)
+    await ensure_graphiti_service()
+    candidates = await KnowNode.search(_GRAPHITI_MODULE.graphiti_client.driver, query, group_id=group, limit=limit)
+    return [_GRAPHITI_MODULE._know_result(item) for item in candidates if item.group_id == group]
+
+
 async def _search_knows(provider: Any, arguments: dict[str, Any]) -> CallToolResult:
     """Keep Graphiti candidates intact when its optional reranker is unavailable."""
     from app import mcp_auth
+    from app.python_models.jev_inference import LUNA_MODEL, graph_model
     from graphiti_core.knows import KnowNode
     from openai import APITimeoutError
 
@@ -490,7 +504,10 @@ async def _search_knows(provider: Any, arguments: dict[str, Any]) -> CallToolRes
     selected = candidates
     retrieval: dict[str, Any] = {"candidateCount": len(candidates), "reranked": False,
                                  "ordering": "candidate", "status": "empty" if not candidates else "degraded"}
-    if passages:
+    if passages and graph_model() == LUNA_MODEL:
+        retrieval.update(reason="external_reranker_disabled",
+                         limitation="My Account retains Graphiti candidate order without external reranking.")
+    elif passages:
         try:
             ranked = await client.cross_encoder.rank(arguments["query"], passages)
             if not isinstance(ranked, list) or len(ranked) != len(passages):

@@ -1280,7 +1280,6 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
                     workspaceEnabled={cardRailWorkspace(selectedCard) ? selectedCard.workspaceEnabled !== false : undefined}
                     onWorkspaceEnabledChange={handleWorkspaceEnabledChange}
                     wiredConnections={selectedWiredConnections}
-                    runtimeSnapshot={cardRuntimeSnapshots[selectedCard.id]}
                   />
                 </Suspense>
               </CardEditorErrorBoundary>

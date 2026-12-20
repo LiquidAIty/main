@@ -1,5 +1,5 @@
 // Entity: Saved Cards
-// Relationship: Verifies snapshot calculation and event-triggered refresh against mocked Hermes active-session, subagent, and usage responses.
+// Relationship: Verifies that Card activity reads only active sessions and the subagent roster on connection and activity events.
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -77,47 +77,33 @@ describe('Hermes Card runtime projection', () => {
       if (method === 'subagent.roster') {
         return { sessions: [{ session_id: 'session-main', subagents: 2, background: 0 }] };
       }
-      if (method === 'session.stats') {
-        return {
-          total_tokens: 321,
-          avg_latency_s: 1.25,
-          active_subagents: 2,
-          model: 'gpt-6.1-sol',
-        };
-      }
       throw new Error(`Unexpected method: ${method}`);
     });
   });
 
-  it('derives the glow, live model count, tokens, model, and latency from Hermes', async () => {
+  it('derives activity and live counts without requesting per-session details', async () => {
     await expect(readHermesRuntimeSnapshot('main')).resolves.toEqual({
       available: true,
-      sessionId: 'session-main',
       running: true,
       streamingSessionIds: ['session-main'],
       executingSessionIds: ['session-main'],
       activeModelCount: 3,
       activeSubagentCount: 2,
-      model: 'gpt-6.1-sol',
-      totalTokens: 321,
-      averageLatencyMs: 1_250,
-      lastActiveAt: 200,
     });
-    expect(host.request).toHaveBeenCalledWith('main', 'session.stats', { session_id: 'session-main' });
-    expect(host.request.mock.calls.map(([, method]) => method)).toEqual([
-      'session.active_list', 'subagent.roster', 'session.stats',
+    expect(host.request.mock.calls).toEqual([
+      ['main', 'session.active_list', { profile: 'main' }],
+      ['main', 'subagent.roster', { profile: 'main' }],
     ]);
   });
 
-  it('leaves missing statistics unknown instead of claiming zero or resuming the session', async () => {
-    const request = host.request.getMockImplementation()!;
-    host.request.mockImplementation((profile: string, method: string) => method === 'session.stats'
-      ? Promise.reject(new Error('not_found')) : request(profile, method));
-    await expect(readHermesRuntimeSnapshot('main')).resolves.toMatchObject({
-      model: 'gpt-6.1-sol', totalTokens: null, averageLatencyMs: null,
+  it('preserves active workers with no visible root and never resumes a session', async () => {
+    host.request.mockResolvedValueOnce({ sessions: [] });
+    await expect(readHermesRuntimeSnapshot('main')).resolves.toEqual({
+      available: true, running: true, streamingSessionIds: [], executingSessionIds: [],
+      activeModelCount: 2, activeSubagentCount: 2,
     });
     expect(host.request.mock.calls.map(([, method]) => method)).toEqual([
-      'session.active_list', 'subagent.roster', 'session.stats',
+      'session.active_list', 'subagent.roster',
     ]);
   });
 
@@ -161,10 +147,14 @@ describe('Hermes Card runtime projection', () => {
     const stop = await subscribeHermesRuntime('main', onSnapshot);
     await vi.runAllTimersAsync();
     expect(onSnapshot).toHaveBeenCalledTimes(1);
+    expect(host.handlers.has('session.usage')).toBe(false);
 
     host.handlers.get('message.complete')?.();
     await vi.runAllTimersAsync();
     expect(onSnapshot).toHaveBeenCalledTimes(2);
+    expect(host.request.mock.calls.map(([, method]) => method)).toEqual([
+      'session.active_list', 'subagent.roster', 'session.active_list', 'subagent.roster',
+    ]);
     stop();
     vi.useRealTimers();
   });

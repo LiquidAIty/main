@@ -2,6 +2,10 @@
 
 Extracts reasoning from completed Main conversations and exposes Entities, relationships and excerpts.
 
+## Relationship settlement
+
+When capture is enabled, a [completed Main exchange](../../apps/python-models/app/python_models/thinkgraph_automatic.py) can reach the saved ThinkGraph Card. The Card supplies the meaning and direction of its proposed relationships. [Classification](../../apps/python-models/app/python_models/thinkgraph_relationship_classification.py) uses the [configured graph provider](jev-decisions.md) before Engraphis writes the batch. Stored provenance records the requested and resolved model, the winning probability and separate provider confidence.
+
 ## Source
 
 - [`apps/backend/src/decks/defaultProjectDeck.ts`](../../apps/backend/src/decks/defaultProjectDeck.ts)

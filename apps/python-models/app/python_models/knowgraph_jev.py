@@ -17,7 +17,7 @@ that same relationship; this module never admits, rejects, or rewrites facts.
 # Relationship: This file obtains and validates one probabilistic canonical relationship Choice per Graphiti fact, with bounded concurrency and explicit incomplete outcomes.
 #
 # Entity: Credentials
-# Relationship: This file reads the OpenRouter API key only inside the bounded KnowGraph classification request and never persists it with fact provenance.
+# Relationship: Reads the OpenRouter key only for production classification and reports the selected model without credentials.
 
 from __future__ import annotations
 
@@ -30,6 +30,8 @@ from time import monotonic
 from typing import Any, Callable
 
 import httpx
+
+from .jev_inference import DecisionError, JEV_ENDPOINT, JEV_MODEL, LUNA_MODEL, graph_model, luna_choice
 
 from .jev_edge_ontology import (
     SHARED_JEV_RELATIONSHIPS,
@@ -47,8 +49,6 @@ from .jev_validation import (
 )
 
 
-JEV_MODEL = "typesafe/jev-1.13"
-JEV_ENDPOINT = "https://openrouter.ai/api/alpha/decisions"
 MAX_JEV_CONCURRENCY = 4
 MAX_FACTS_PER_BATCH = 64
 JEV_PROVIDER_TIMEOUT_SECONDS = 45.0
@@ -140,6 +140,7 @@ def _failure_status(error: Exception) -> str:
 def _validate_jev_response(
     response: dict[str, Any],
     *,
+    requested_model: str = JEV_MODEL,
     choices: tuple[str, ...] = KNOWGRAPH_JEV_CHOICES,
     relationship_vocabulary: tuple[str, ...] = SHARED_JEV_RELATIONSHIPS,
     choice_plan: dict[str, Any] | None = None,
@@ -170,7 +171,7 @@ def _validate_jev_response(
         "distribution": distribution,
         "provider_confidence": provider_confidence,
         "provider": str(response.get("provider") or ""),
-        "requested_model": JEV_MODEL,
+        "requested_model": requested_model,
         "resolved_model": str(response.get("model") or ""),
         "usage": response.get("usage") if isinstance(response.get("usage"), dict) else {},
         "question_schema_version": QUESTION_SCHEMA_VERSION,
@@ -239,8 +240,12 @@ def classify_knowgraph_fact(
         ],
     }
 
+    try:
+        model = graph_model() if transport is None else JEV_MODEL
+    except DecisionError as error:
+        raise KnowGraphJevError(str(error)) from error
     body = {
-        "model": JEV_MODEL,
+        "model": model,
         "state": {
             "description": (
                 "One existing source-grounded Graphiti EntityEdge. Classify only its "
@@ -291,7 +296,14 @@ def classify_knowgraph_fact(
     if len(json.dumps(body, ensure_ascii=False, default=str).encode("utf-8")) > 240_000:
         raise KnowGraphJevError("knowgraph_jev_input_limit")
 
-    if transport is None:
+    if transport is not None:
+        response = transport(body)
+    elif model == LUNA_MODEL:
+        try:
+            response = luna_choice(body, timeout=JEV_PROVIDER_TIMEOUT_SECONDS)
+        except DecisionError as error:
+            raise KnowGraphJevError(str(error)) from error
+    else:
         api_key = os.environ.get("OPENROUTER_API_KEY", "").strip()
         if not api_key:
             raise KnowGraphJevError("knowgraph_jev_key_unavailable")
@@ -311,12 +323,11 @@ def classify_knowgraph_fact(
             raise KnowGraphJevError("knowgraph_jev_timeout") from error
         except (httpx.HTTPError, json.JSONDecodeError, ValueError) as error:
             raise KnowGraphJevError("knowgraph_jev_unavailable") from error
-    else:
-        response = transport(body)
     if not isinstance(response, dict):
         raise KnowGraphJevError("knowgraph_jev_response_invalid")
     return _validate_jev_response(
         response,
+        requested_model=model,
         choices=choices,
         relationship_vocabulary=relationship_vocabulary,
         choice_plan=choice_plan,
@@ -357,6 +368,10 @@ def classify_knowgraph_facts(
     if not facts:
         return results
 
+    try:
+        requested_model = JEV_MODEL if classifier else graph_model()
+    except DecisionError as error:
+        raise KnowGraphJevError(str(error)) from error
     classify = classifier or (
         lambda fact: classify_knowgraph_fact(
             fact,
@@ -372,7 +387,7 @@ def classify_knowgraph_facts(
         return {
             "graphitiFactUuid": graphiti_fact_id,
             "status": _failure_status(error),
-            "requested_model": JEV_MODEL,
+            "requested_model": requested_model,
             "question_schema_version": QUESTION_SCHEMA_VERSION,
             "vocabulary_version": PROJECT_RELATIONSHIP_VOCABULARY_VERSION,
             "vocabulary_hash": relationship_vocabulary_hash(
@@ -442,7 +457,7 @@ def classify_knowgraph_facts(
                 facts[index].get("graphitiFactUuid") or ""
             ).strip(),
             "status": "unfinished",
-            "requested_model": JEV_MODEL,
+            "requested_model": requested_model,
             "question_schema_version": QUESTION_SCHEMA_VERSION,
             "vocabulary_version": PROJECT_RELATIONSHIP_VOCABULARY_VERSION,
             "vocabulary_hash": relationship_vocabulary_hash(

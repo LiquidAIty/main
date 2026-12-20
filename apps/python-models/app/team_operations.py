@@ -1,6 +1,6 @@
 """Existing OAuth Main operator, restricted to the signed installation's Project."""
 # Entity: Public Project Operator
-# Relationship: Exposes the owner's connected roster, text submissions and authenticated native result lookup through the existing MCP catalog.
+# Relationship: Exposes the owner's connected roster, Main-only text submissions and authenticated native result lookup through the existing MCP catalog.
 # Entity: Agent Messaging
 # Relationship: Resolves exact saved addresses and binds one Hermes admission receipt to its Project, actor, Card and conversation.
 # Entity: Authentication
@@ -93,6 +93,8 @@ def _scope(target=None):
     if len(matches) != 1:
         raise ApplicationToolError("unique_connected_agent_required")
     card = matches[0]
+    if card["id"] != project["callerCardId"] or card["runtime"]["mode"] != "main":
+        raise ApplicationToolError("public_messages_require_main")
     profile = card["runtime"]["profile"]
     binding = mcp_auth._resolve_internal_card_context_sync({**principal, "profile": profile})
     if (not binding or binding["callerCardId"] != card["id"]
@@ -161,7 +163,7 @@ async def _deliver(target, request_id, *, text=None, conversation=None, admissio
     return {"projectId": identity[2], "cardId": card["id"], "agent": card["title"],
             "requestId": request_id, "conversation": sid, "admission": task,
             "proof": _seal(["receipt", key, sid, task]), "status": response["status"],
-            "outcome": response.get("outcome"), "answer": response.get("answer"),
+            "outcome": response.get("outcome"), "answer": response.get("answer") if response["status"] == "terminal" else None,
             "modelCalls": response.get("modelCalls")}
 
 
@@ -193,13 +195,13 @@ def team_operations():
         operation("main.team", "Read the connected team",
                   "Return the OAuth owner's active Project and its enabled, connected agent addresses and roles.",
                   project_team, {}, []),
-        operation("main.message", "Ask Main or a connected agent",
-                  "Ask a research question of one exact main.team address. The agent can only read authorized Project evidence. "
+        operation("main.message", "Ask Main",
+                  "Send approved text to the exact Main address returned by main.team. Connected specialists are informational. "
                   "Reuse requestId for retries. Supply conversation on follow-up. "
                   "Queued and started are pending. Read main.receipt for the agent's answer.",
                   send_message, {**common, "text": {"type":"string", "minLength":1, "maxLength":8000}},
                   ["target", "requestId", "text"], True),
-        operation("main.receipt", "Read an agent's response",
+        operation("main.receipt", "Read Main's response",
                   "Read the recorded status and final research answer for your main.message request. Use the same target, requestId, conversation, admission and proof.",
                   read_receipt, {**common, "admission": {"type":"string","maxLength":256},
                                  "proof":{"type":"string","pattern":"^[0-9a-f]{64}$"}},

@@ -8,7 +8,7 @@
 # Entity: ThinkGraph
 # Relationship: Exposes Engraphis reads, authenticated completed-pair intake, preparation, and settlement routes.
 # Entity: AgentGraph
-# Relationship: Receives authenticated turn and artifact observations produced by supported Hermes plugin hooks.
+# Relationship: Receives authenticated Hermes observations and exposes scoped Work reads and owner-confirmed research selections.
 # Entity: Authentication
 # Relationship: Checks the signed runtime against the installed Project, deck and current database owner before accepting graph observations.
 # Entity: KnowGraph
@@ -380,15 +380,43 @@ def agentgraph_card_missions(projectId: str, cardId: str):
             "rootIds": read_card_mission_roots(projectId, "deck_builder", cardId)}
 
 
+@graph_settlement_router.put("/agentgraph/research-selection")
+def research_selection(payload: dict[str, Any], secret: str = Header("", alias="X-LiquidAIty-Internal-MCP-Secret")):
+    import secrets
+    from app.mcp_auth import INTERNAL_MCP_SECRET
+    from app.application_tool_error import ApplicationToolError
+    from app.python_models.engraphis import project_principal
+    from app.python_models.quant_work_view import select_work
+    if len(INTERNAL_MCP_SECRET) < 32 or not secrets.compare_digest(secret.encode(), INTERNAL_MCP_SECRET.encode()):
+        raise HTTPException(status_code=403, detail="project_owner_required")
+    if set(payload) != {"projectId","ownerUserId","workId","selected"} or type(payload["selected"]) is not bool:
+        raise HTTPException(status_code=400, detail="exact_work_required")
+    project = payload["projectId"]
+    try:
+        if project_principal(project)["id"] != payload["ownerUserId"]:
+            raise HTTPException(status_code=403, detail="project_owner_required")
+        return select_work(project, "deck_builder", payload["workId"], payload["selected"])
+    except (ValueError, ApplicationToolError) as error:
+        raise HTTPException(status_code=404, detail="work_unavailable") from error
+
+
 @graph_read_router.get("/agentgraph/card-work")
 def agentgraph_card_work(projectId: str, cardId: str | None = None, runId: str | None = None, view: str | None = None,
                          authority: str | None = None, entityId: str | None = None, offset: int = 0,
-                         recordId: str | None = None, version: int | None = None, page: int = 0):
+                         recordId: str | None = None, version: int | None = None, page: int = 0,
+                         cohort: str = "", study: str = "", family: str = "", metric: str = "realized",
+                         top: str = "10", through: str | None = None):
     from app.application_tool_error import ApplicationToolError
     from app.python_models.agentgraph_records import read_card_work, read_card_work_counts, read_original_run_work, read_validated_finding
     from app.python_models.worker_records import inspect_worker_version, worker_work_page
 
     try:
+        if view == "backtests" and authority in {"thinkgraph","knowgraph"} and entityId and not any((cardId,runId,recordId,page,offset)) and version is None:
+            from app.python_models.quant_work_view import backtest_view
+            subject = {"authority":authority, "id":entityId}
+            return {"projectId":projectId, "subject":subject, **backtest_view(
+                projectId, "deck_builder", subject, cohort=cohort, study=study, family=family,
+                metric=metric, top=top, through=through)}
         if view == 'subject-publications' and authority in {'thinkgraph', 'knowgraph'} and entityId and not any((cardId, runId, recordId, page)) and version is None:
             from app.python_models.agentgraph_records import read_subject_work
 

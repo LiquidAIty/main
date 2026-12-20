@@ -15,7 +15,7 @@ from typing import Any
 
 from mcp.types import Tool
 
-from app import mcp_auth, mcp_catalog_projection, mcp_graphiti_provider
+from app import mcp_codeforest, mcp_auth, mcp_catalog_projection, mcp_graphiti_provider
 from app import mcp_observability, mcp_provider_operations
 
 
@@ -420,9 +420,12 @@ async def list_tools() -> list[Tool]:
         # missing saved grants. Shield the one process-wide initializer from a
         # client cancellation, then return only its frozen terminal catalog.
         await asyncio.shield(start_catalog_initialization())
-    return mcp_catalog_projection.catalog_for_request(catalog_or_error())
+    ordinary = mcp_catalog_projection.catalog_for_request(catalog_or_error())
+    if mcp_codeforest.actor():
+        ordinary.extend(await mcp_codeforest.tools())
+    return ordinary
 
 
 def listed_tool_input_schema(name: str) -> dict[str, Any] | None:
     """Return the frozen model-visible schema used by SDK header validation."""
-    return mcp_catalog_projection.listed_tool_input_schema(_CATALOG_TOOLS or (), name)
+    return mcp_codeforest.schema(name) or mcp_catalog_projection.listed_tool_input_schema(_CATALOG_TOOLS or (), name)

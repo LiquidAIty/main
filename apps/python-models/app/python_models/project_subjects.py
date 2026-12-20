@@ -1,7 +1,7 @@
 # Entity: Project Knowledge Graph
 # Relationship: Resolves exact provider-owned Entity subjects for deliberate Work submissions and guards empty-Entity removal against concurrent evidence writes.
 # Entity: AgentGraph
-# Relationship: Validates subject references and coordinates shared subject locks during Work publication and Entity removal.
+# Relationship: Protects every associated subject, including both ends of a backtest Work, during publication and Entity removal.
 from contextlib import contextmanager
 
 from app.application_tool_error import ApplicationToolError
@@ -49,8 +49,10 @@ def lock_subjects(connection, project, authority, *, removing=False):
 
 def require_no_work(connection, project, authority, identifier):
     if connection.execute("""SELECT 1 FROM ag_catalog.agent_records
-            WHERE project_id=%s AND details->'subjectRef'->>'authority'=%s
-              AND details->'subjectRef'->>'entityId'=%s LIMIT 1""", (project, authority, identifier)).fetchone():
+            WHERE project_id=%s AND ((details->'subjectRef'->>'authority'=%s
+              AND details->'subjectRef'->>'entityId'=%s) OR details->'subjectMembers' @>
+              jsonb_build_array(jsonb_build_object('authority',%s::text,'entityId',%s::text))) LIMIT 1""",
+            (project, authority, identifier, authority, identifier)).fetchone():
         raise ValueError("entity_has_published_work")
 
 

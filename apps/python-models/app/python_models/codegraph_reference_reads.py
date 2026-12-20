@@ -443,7 +443,7 @@ def _strategy_contributions(context: dict[str, Any], paths: list[str]) -> list[d
             if strategy_ids[feature]:
                 contributions.append({
                     "feature": feature, "filePath": path, "relationship": relationship,
-                    "category": "Automatic Trading Bots", "qualifiedSymbol": qualified,
+                    "category": "Automated Trading Bots", "qualifiedSymbol": qualified,
                     "strategyIds": strategy_ids[feature],
                 })
     return contributions

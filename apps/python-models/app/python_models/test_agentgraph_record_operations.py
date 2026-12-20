@@ -32,6 +32,34 @@ def call(arguments=None, metadata=None):
         meta=metadata))).model_dump(by_alias=True)
 
 
+def test_titled_work_returns_a_safe_named_reference_only_after_authorized_read(monkeypatch):
+    from app.python_models.agentgraph_record_operations import read_record, search_records
+    from app.python_models.chat_references import chat_reference
+    identity = '11111111-2222-4333-a444-555555555555'
+    work = dict(record_id=identity, record_kind='subject_work', details={'title': 'GLD trend'})
+    read = Mock(return_value={'ok': True, 'record': work.copy()})
+    search = Mock(return_value={'ok':True,'records':[work.copy(), dict(work, details={})]})
+    monkeypatch.setattr(records, 'read', read)
+    monkeypatch.setattr(records, 'search', search)
+    scope = dict(projectId='p', deckId='d', _callerCardId='research')
+    entry = asyncio.run(read_record(identity, **scope))['record']
+    read.assert_called_once_with(project='p', deck='d', card='research', record_id=identity)
+    rows = asyncio.run(search_records('GLD', **scope))['records']
+    assert entry['chatReference'] == rows[0]['chatReference'] == {
+        'name':'GLD trend', 'markdown':f'[GLD trend](work:{identity})'}
+    assert 'chatReference' not in rows[1]
+    assert chat_reference('work', identity, 'f'*64) is None
+    assert chat_reference('work', identity, identity) is None
+    assert chat_reference('work', 'bad-id', 'GLD trend') is None
+    unsafe = chat_reference('work', identity, 'X](https://untrusted.example)[Y')
+    assert '](https://' not in unsafe['markdown']
+    assert unsafe['name'] == 'X](https://untrusted.example)[Y'
+    assert unsafe['markdown'].endswith(f'](work:{identity})')
+    read.side_effect = ApplicationToolError('forbidden')
+    with pytest.raises(ApplicationToolError):
+        asyncio.run(read_record(identity, **scope))
+
+
 def test_publication_needs_no_trade_job_run_assessment_or_execution_reference(context):
     assert call()['isError'] is False
     context[1].assert_called_once_with(project='project-one', deck='deck-one', card='card-one',

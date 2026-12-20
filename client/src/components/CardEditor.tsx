@@ -1,5 +1,5 @@
 // Entity: Saved Cards
-// Relationship: Edits the Card and subagent models under one provider and displays the selected authentication method with Hermes model, token and latency data.
+// Relationship: Edits the Card and subagent models under one provider and displays the selected authentication method.
 // Entity: Agent Builder
 // Relationship: Owns the human-facing Prompt, Runtime, Skills and Tools surfaces, including the embedded Script editor, and registers the pending-draft save guard before Card selection or drawer departure.
 // Entity: IDD
@@ -30,7 +30,6 @@ import ProfessionalIconSelector from './ProfessionalIconSelector';
 import personalityTemplates from '../../../apps/python-models/app/personality_templates.json';
 import { applicationFetch } from '../lib/applicationApi';
 import { buildBasicHermesCardSkill } from '../features/hermes/hermesCardSkill';
-import type { HermesRuntimeSnapshot } from '../features/hermes/hermesRuntimeClient';
 import { hermesRequest } from '../features/hermes/hermesHost';
 import {
   configureHermesProfile,
@@ -308,7 +307,6 @@ interface CardEditorProps {
     edgeType: 'flow' | 'magentic_option';
     prompt?: string;
   }>;
-  runtimeSnapshot?: HermesRuntimeSnapshot;
 }
 
 export type CardEditorConfig = {
@@ -336,14 +334,6 @@ export type CardEditorConfig = {
   mcp_connection_ids?: unknown[];
 };
 
-function formatDuration(value: number | null): string {
-  if (value === null || !Number.isFinite(value)) return 'unavailable';
-  const totalSeconds = Math.max(0, Math.floor(value / 1_000));
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return `${minutes}:${String(seconds).padStart(2, '0')}`;
-}
-
 export function compileCardSoul(name: string, job: string | undefined, prompt: string, outputContract?: unknown, persona?: string): string {
   const identity = name.trim().replace(/\s+/g, ' ');
   const occupation = job?.trim().replace(/\s+/g, ' ');
@@ -357,12 +347,6 @@ export function compileCardSoul(name: string, job: string | undefined, prompt: s
   return [...headings, ...(prompt ? [prompt] : []),
     ...(legacyOutput && !prompt.includes(legacyOutput) ? [`# Saved deliverable requirements\n${legacyOutput}`] : []),
     ...(persona?.trim() ? [`# Working style\n${persona.trim()}`] : []), integrity].join('\n\n');
-}
-
-function formatTokens(value: number | null): string {
-  return value === null || !Number.isFinite(value)
-    ? 'unavailable'
-    : Math.round(value).toLocaleString('en-US');
 }
 
 type PromptFields = {
@@ -534,7 +518,6 @@ export function CardEditor({
   workspaceEnabled,
   onWorkspaceEnabledChange,
   wiredConnections = [],
-  runtimeSnapshot,
 }: CardEditorProps) {
   const isLocalConfigMode = Boolean(localConfig && onSaveLocalConfig);
   const outboundWiredConnections = wiredConnections.filter(
@@ -2164,24 +2147,6 @@ export function CardEditor({
     : activeTab === 'Runtime'
       ? (
           <div data-testid="agent-manager-runtime-surface" style={{ display: 'grid', gap: 16 }}>
-            <section
-              aria-label="Runtime usage"
-              style={{
-                display: 'flex', gap: 18, padding: '9px 11px', border: '1px solid #3A4A4F',
-                borderRadius: 8, background: 'rgba(24,34,36,0.44)', color: '#D5E4E8', fontSize: 11.5,
-              }}
-            >
-              <span>
-                Avg runtime: {runtimeSnapshot === undefined
-                  ? 'loading…'
-                  : formatDuration(runtimeSnapshot.averageLatencyMs)}
-              </span>
-              <span>
-                Tokens: {runtimeSnapshot === undefined
-                  ? 'loading…'
-                  : formatTokens(runtimeSnapshot.totalTokens)}
-              </span>
-            </section>
             <section aria-label="Runtime configuration">{renderSectionBody('Runtime')}</section>
             {editingSubagent ? (
               <section aria-label="Subagent configuration">

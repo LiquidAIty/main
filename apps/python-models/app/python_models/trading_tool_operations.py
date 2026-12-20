@@ -1,6 +1,8 @@
 """Trading state and decision Python tool handlers and definitions."""
 # Entity: Trading
 # Relationship: Exposes ticker research, scoped Quant comparisons and study receipts, qualification and Trader-owned paper execution to saved Cards.
+# Entity: Main Chat
+# Relationship: Offers an exact named study lookup through the saved Card's read-only backtest tool.
 
 from __future__ import annotations
 
@@ -155,6 +157,14 @@ def _optimizer_page(view, objectives, offset, limit):
 
 
 async def quant_result(*, projectId, deckId, _callerCardId, mode='', offset=0, limit=5, **selection):
+    if mode == 'reference':
+        if offset or len(selection) != 1 or not set(selection) <= {'studyId', 'studyName', 'evidenceReference'}:
+            raise ApplicationToolError('Use reference with one studyId, studyName or evidenceReference.')
+        from app.python_models.quant_count_studies import read_study_reference
+        return await _evidence_call(read_study_reference, dict(project=projectId, deck=deckId,
+                                                              card_id=_callerCardId, **selection))
+    if 'studyName' in selection or 'evidenceReference' in selection:
+        raise ApplicationToolError('Use mode=reference for a study name or evidence reference.')
     if mode=='receipt' or (not mode and selection.get('solution')):
         if set(selection)!={'studyId','solution'} or not selection['solution']:
             raise ApplicationToolError('Provide the exact studyId and solution for a receipt.')
@@ -908,6 +918,8 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
         OperationDefinition(
             canonical_id="trading.get_backtest", title="Read saved Quant comparisons, studies and backtests",
             description="Read only. For annual PineWASM coverage or best bots across all tickers use mode=comparison with no ID. "
+                        "For a named chat link use mode=reference and one exact studyName, studyId or evidenceReference. "
+                        "Use chatReference.markdown in chat or chatReference.name in plain text. A study link identifies a record, not independent verification. "
                         "Returns unique completed pairs, best by ticker and paged ranking after costs including losses. "
                         "Default latest Swing period, timeframe=5Min for Day Trading. Filter by symbol, bot or inclusive first and last. "
                         "Use mode=recent for submission and finish times, study and campaign IDs. Use campaignId to restrict comparison or recent to one campaign. "
@@ -918,6 +930,8 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
             parameters_schema={"type": "object", "properties": {
                 "backtestId": {"type": "string", "format": "uuid"},
                 "studyId": {"type": "string", "format": "uuid"},
+                "studyName": {"type": "string", "minLength": 1, "maxLength": 512, "description": "Exact saved name for mode=reference."},
+                "evidenceReference": {"type": "string", "pattern": "^[a-f0-9]{64}$", "description": "Stored evidence key for mode=reference."},
                 "solution": {"type": "string", "minLength": 1, "description": "Exact configuration receipt ID within studyId."},
                 "symbol": symbol,
                 "limit": {"type":"integer","minimum":1,"maximum":40,"default":5},

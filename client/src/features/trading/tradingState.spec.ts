@@ -25,7 +25,7 @@ describe('Trading Card state contracts', () => {
   });
   it('reads current position decisions and retained legacy action values', () => {
     expect(TRADE_ACTIONS).toEqual([
-      'WAIT', 'ENTER', 'HOLD', 'REDUCE', 'EXIT', 'PAUSE', 'FAIL_SAFE',
+      'ENTER', 'HOLD', 'REDUCE', 'EXIT', 'PAUSE', 'FAIL_SAFE',
       'OPEN', 'ADD', 'CLOSE',
     ]);
   });

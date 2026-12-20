@@ -2,6 +2,10 @@
 
 Combines authored feature descriptions with CBM dependencies, source locations and coverage signals.
 
+## Trading subjects
+
+The [strategy projection](../../apps/python-models/app/python_models/codegraph_reference_reads.py) uses the authored [Automated Trading Bots](automated-trading-bots.md) category. [Backtest Works](../../apps/python-models/app/python_models/quant_works.py) retain recorded parameters and identify shared implementation paths. The [Inspector](../../client/src/components/knowledge/QuantSubjectWorks.tsx) asks the existing Project source reader for current file content. Matching an architectural label does not reassign a financial result.
+
 ## Source
 
 - [`apps/backend/src/routes/codeGraphRead.routes.ts`](../../apps/backend/src/routes/codeGraphRead.routes.ts)

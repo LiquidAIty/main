@@ -1,6 +1,6 @@
 /**
  * Entity: Main Chat
- * Relationship: Renders native Hermes conversation rows as saved and streaming Markdown with Project references.
+ * Relationship: Renders native Markdown, preserves literal human identifiers and links assistant references to verified Project records.
  * Entity: Trading Workbench
  * Relationship: Renders assistant-authored analytical view links against the current Project's existing workspace routes.
  * Entity: Agent Messaging
@@ -285,9 +285,8 @@ function linkedChatText(
   keyPrefix: string,
   referenceHint = '',
 ): ReactNode[] {
-  const segments = (role === 'assistant' || role === 'user')
-    ? entityMatcher?.segmentMessage(role, text) || [{ text }]
-    : [{ text }];
+  if (role !== 'assistant') return [text];
+  const segments = entityMatcher?.segmentMessage(role, text) || [{ text }];
   return segments.map((segment, index) => segment.target && onEntityFocus ? (
     <button
       key={`${keyPrefix}:entity:${index}`}
@@ -386,8 +385,13 @@ export function renderChatMarkdown(
         case 'codespan': {
           const codeText = decodeMarkedCodeSpan(token.text);
           const ref = !inLink && role === 'assistant' ? entityMatcher?.segmentMessage(role, codeText) : null;
-          return ref?.length === 1 && ref[0].target && ref[0].text !== codeText
-            ? <Fragment key={key}>{plain(codeText)}</Fragment>
+          if (ref?.length === 1 && ref[0].target && ref[0].text !== codeText) {
+            return <Fragment key={key}>{plain(codeText)}</Fragment>;
+          }
+          const previous = tokens[i - 1];
+          const hint = previous?.type === 'text' ? previous.raw : referenceHint;
+          return !inLink && role === 'assistant'
+            ? <Fragment key={key}>{inlineReferences(codeText, hint, true)}</Fragment>
             : <code key={key}>{codeText}</code>;
         }
         case 'link': {
@@ -512,7 +516,9 @@ function MainProjectChatMessageBubble({
           ) : !isUser && message.speaker && message.speaker.toLowerCase() !== 'main' ? (
             <div data-testid="main-chat-message-speaker">@{message.speaker}</div>
           ) : null}
-          {message.status === 'error' ? text : renderChatMarkdown(text, message.role, isUser ? null : entityMatcher, onEntityFocus)}
+          {message.notice && text.length > 320 ? <details>
+            <summary>Show notice</summary><pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{text}</pre>
+          </details> : message.status === 'error' ? text : renderChatMarkdown(text, message.role, isUser ? null : entityMatcher, onEntityFocus)}
           {!isUser && message.linkedEvidenceIds?.length && onEvidenceFocus ? (
             <span data-testid="main-chat-evidence-links" style={{
               display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10,
@@ -795,6 +801,10 @@ export default function MainProjectChat({
       <style>
         {`
           .main-prose {white-space:normal; overflow-wrap:anywhere; min-width:0}
+          .main-prose .chat-identifier {cursor:help;color:inherit;font:inherit}
+          .main-prose .chat-key-label {font-family:system-ui,sans-serif;color:#b9c2cb;font-size:.92em}
+          .main-prose .chat-key,.main-prose .chat-identifier:focus .chat-key-label {display:none}
+          .main-prose .chat-identifier:focus .chat-key {display:inline;overflow-wrap:anywhere;user-select:all}
           .main-prose :is(p,pre,blockquote,ol,ul,[role=heading],.main-table) {margin:.65em 0}
           .main-prose > :first-child {margin-top:0}
           .main-prose > :last-child {margin-bottom:0}

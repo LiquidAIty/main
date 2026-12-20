@@ -1,6 +1,6 @@
 """Optional immutable work sharing; Hermes never depends on these publications."""
 # Entity: AgentGraph
-# Relationship: Publishes and reopens attributed Project Works, including deliberate subject-attributed Works, and resolves their native task, author and report references through AGE.
+# Relationship: Publishes attributed Works, resolves native task and author references, and distinguishes individual Quant evaluations from other subject publications.
 
 from __future__ import annotations
 
@@ -145,18 +145,26 @@ def read_subject_work(project, deck, subject, *, offset=0, reader=None):
     member = {'authority': authority, 'entityId': identifier}
     one_subject = json.dumps({'subjectRef': member})
     part_subject = json.dumps({'parts': [{'subjects': [member]}]})
+    from .quant_works import ORIGIN
+    related = json.dumps({'subjectMembers': [member], 'origin': ORIGIN})
+    count = 0
     with connect_postgres(autocommit=False) as connection, connection.cursor(row_factory=dict_row) as cursor:
         cursor.execute('SET TRANSACTION READ ONLY')
         if reader is not None:
             _scope(cursor, project, deck, reader, 'agentgraph.read')
+        elif not offset:
+            cursor.execute("""SELECT count(*) AS total FROM ag_catalog.agent_records WHERE project_id=%s
+                AND deck_id=%s AND record_kind='subject_work' AND details @> %s::jsonb""", (project, deck, related))
+            count = cursor.fetchone()['total']
         cursor.execute('''SELECT work.record_id, work.project_id, work.card_id, work.card_revision_id,
                 revision.title AS author, work.content, work.details, work.source_references, work.created_at, work.source_execution
             FROM ag_catalog.agent_records work
             JOIN ag_catalog.agent_card_revisions revision ON revision.revision_id=work.card_revision_id
             WHERE work.project_id=%s AND work.deck_id=%s AND work.record_kind='subject_work'
-              AND (work.details @> %s::jsonb OR work.details @> %s::jsonb)
+              AND (work.details @> %s::jsonb OR work.details @> %s::jsonb OR work.details @> %s::jsonb)
+              AND (%s OR work.details->>'origin' IS DISTINCT FROM %s)
             ORDER BY work.created_at DESC, work.record_id LIMIT 9 OFFSET %s''',
-            (project, deck, one_subject, part_subject, offset))
+            (project, deck, one_subject, part_subject, related, reader is not None, ORIGIN, offset))
         rows = cursor.fetchall()
         if reader is None:
             from .magnetic_deliverable import attach_reports
@@ -171,7 +179,8 @@ def read_subject_work(project, deck, subject, *, offset=0, reader=None):
                 or not isinstance(owner.get('entityId'), str) or not owner['entityId']:
             continue
         work['ownerSubject'] = {'authority': owner['authority'], 'id': owner['entityId']}
-        work['referenceOnly'] = not all(owner.get(k) == v for k, v in member.items())
+        work['referenceOnly'] = owner != member and not (
+            details.get('origin') == ORIGIN and member in details.get('subjectMembers', []))
         work['title'] = details.get('title') if isinstance(details.get('title'), str) else None
         work['parts'] = []
         for part in details.get('parts', []) if isinstance(details.get('parts'), list) else []:
@@ -191,7 +200,8 @@ def read_subject_work(project, deck, subject, *, offset=0, reader=None):
             del work['content']
             del work['source_references']
         works.append(work)
-    return {'works': works, 'nextOffset': offset + 8 if len(rows) > 8 else None}
+    return {'works': works, 'nextOffset': offset + 8 if len(rows) > 8 else None,
+            **({'backtestCount': count} if count else {})}
 
 
 def read_card_work(project, deck, card, *, page=0):

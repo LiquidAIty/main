@@ -7,6 +7,8 @@
 # Relationship: Signals Python rails startup once to the existing backend so connected Project views can reestablish their transient graph context.
 # Entity: CodeGraph
 # Relationship: Starts and stops coalesced checkout change notifications with Python rails.
+# Entity: Jev Decisions
+# Relationship: Warms and closes the account inference client with Python rails and exposes its value-free routing status.
 # Entity: WorldView
 # Relationship: Registers the initialized public oil study on the existing observation scheduler without creating a new process.
 
@@ -15,6 +17,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.python_models.provider_config import ensure_env_loaded
+from app.python_models import jev_inference
 
 ensure_env_loaded()
 
@@ -50,6 +53,7 @@ async def lifespan(app: FastAPI):
     from app.python_models.engraphis import close_engine
     from app.python_models.workbench_bots import start_paper_rsi, stop_paper_rsi
     forecasts = None
+    jev_inference.start_account()
     try:
         try:
             forecasts = start_forecast_observation()
@@ -75,6 +79,7 @@ async def lifespan(app: FastAPI):
             changes.cancel()
             await asyncio.gather(notice, changes, return_exceptions=True)
     finally:
+        jev_inference.close_account()
         if forecasts is not None:
             await asyncio.to_thread(forecasts.shutdown)
         await asyncio.to_thread(stop_paper_rsi)
@@ -86,7 +91,7 @@ app = FastAPI(lifespan=lifespan)
 
 @app.get("/health")
 def health():
-    return {"status": "ok"}
+    return {"status": "ok", "graphInference": jev_inference.account_status()}
 
 
 app.include_router(graph_settlement_router)

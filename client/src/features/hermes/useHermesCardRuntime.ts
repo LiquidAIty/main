@@ -1,6 +1,6 @@
 /**
  * Entity: Saved Cards
- * Relationship: Binds saved Card/profile identities to Hermes runtime snapshots for the Card glow, active-model count, and Runtime inspector.
+ * Relationship: Shares each profile's live activity across its saved Cards for the canvas and graph.
  */
 
 import { useEffect, useMemo, useState } from 'react';

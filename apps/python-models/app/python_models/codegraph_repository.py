@@ -1,5 +1,5 @@
 # Entity: CodeGraph
-# Relationship: Binds Project source reads to the installed Project's current owner and saved code folder and scopes native index storage in hosted deployments.
+# Relationship: Binds Project source reads to the installed Project's current owner and saved code folder before any developer binding and scopes native index storage in hosted deployments.
 # Entity: Builder Card
 # Relationship: Restricts hosted source files to the assigned checkout without granting write or execution access.
 """Resolve the existing Project code directory independently of the application checkout."""
@@ -26,19 +26,21 @@ def scoped() -> bool:
 
 
 def developer_checkout_allowed(project_id: str, deck_id: str) -> bool:
-    """The unscoped workstation index is available only to the signed local owner."""
+    """A saved Project checkout always takes priority over platform development."""
     from app.team_operations import installed_project_scope
 
     scope = installed_project_scope()
     owner = scope.get("ownerUserId")
-    if not saved_cards.runtime_matches_project(scope, project_id, deck_id, owner):
+    if managed() or not scoped() or not saved_cards.runtime_matches_project(scope, project_id, deck_id, owner):
         return False
     with saved_cards.connect_postgres() as db, db.cursor() as cursor:
         cursor.execute("""
             SELECT 1 FROM ag_catalog.projects p
             JOIN public."User" u ON u.id::text = p.owner_user_id
+            JOIN ag_catalog.agent_decks d ON d.project_id=p.id AND d.deck_id=%s
             WHERE p.id=%s AND p.owner_user_id=%s AND u.email='local-user@localhost'
-        """, (project_id, owner))
+              AND d.project_code_folder IS NULL
+        """, (deck_id, project_id, owner))
         return cursor.fetchone() is not None
 
 

@@ -68,6 +68,21 @@ afterEach(() => {
 });
 
 describe('ThinkGraph Engraphis read transport', () => {
+  it('derives research preference ownership from the authenticated Project', async () => {
+    const { server, baseUrl } = await createApiServer();
+    try {
+      mocks.requireOwnedProject.mockResolvedValueOnce({ projectId: 'canonical-project', ownerUserId: 'verified-owner' });
+      mocks.requestPythonRailsJson.mockResolvedValueOnce({ projectId: 'canonical-project', workId: 'one', selected: true });
+      const response = await fetch(baseUrl + '/research-selection', { method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ projectId: 'alias', ownerUserId: 'forged', workId: 'one', selected: true }) });
+      expect(response.status).toBe(200);
+      expect(mocks.requestPythonRailsJson).toHaveBeenCalledWith('/agentgraph/research-selection',
+        expect.objectContaining({ method: 'PUT', body: JSON.stringify({
+          projectId: 'canonical-project', ownerUserId: 'verified-owner', workId: 'one', selected: true,
+        }) }));
+    } finally { server.close(); }
+  });
   it('requires exact confirmation and canonical ownership before asking the provider to remove an Entity', async () => {
     const {server,baseUrl} = await createApiServer();
     const post = (body: object) => fetch(baseUrl + '/remove-entity', {
@@ -103,6 +118,23 @@ describe('ThinkGraph Engraphis read transport', () => {
       expect(mocks.requestPythonRailsJson).toHaveBeenCalledTimes(2);
     } finally { await closeServer(server); }
   });
+  it('fails closed on a Project connection timeout and serves the next Card read', async () => {
+    const { server, baseUrl } = await createApiServer();
+    try {
+      for (const path of ['card-work?view=counts', 'card-work?view=activity', 'card-work?view=backtests',
+        'card-work?cardId=quant', 'card-missions?cardId=magnetic']) {
+        mocks.requireOwnedProject.mockRejectedValueOnce(new Error('Connection terminated due to connection timeout'));
+        const response = await fetch(`${baseUrl}/${path}&projectId=trading`);
+        expect(response.status).toBe(503);
+        expect(await response.json()).toEqual({ error: 'Project access could not be verified.' });
+      }
+      expect(mocks.requestPythonRailsJson).not.toHaveBeenCalled();
+      mocks.requestPythonRailsJson.mockResolvedValueOnce({ workCounts: {} });
+      expect((await fetch(`${baseUrl}/card-work?view=counts&projectId=trading`)).status).toBe(200);
+      expect(mocks.requestPythonRailsJson).toHaveBeenCalledTimes(1);
+    } finally { await closeServer(server); }
+  });
+
   it('reads aggregate Work counts only through the canonical owned Project', async () => {
     mocks.requireOwnedProject.mockImplementation(async (_req, response, project) => {
       if (project === 'trading') return { ownerUserId: 'owner-one', projectId: 'canonical-project' };

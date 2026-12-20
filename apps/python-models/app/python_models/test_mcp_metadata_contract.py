@@ -16,11 +16,13 @@ from mcp.types import Tool
 def test_public_server_metadata_is_goal_directed_and_uses_only_advertised_tools():
     assert mcp_host._PUBLIC_MCP_NAME == "LiquidAIty"
     assert mcp_host._PUBLIC_MCP_DESCRIPTION == (
-        "Saved LiquidAIty Projects and Cards, source graphs, and Project-scoped trading evidence."
+        "LiquidAIty project knowledge and Main messaging, with optional CodeForest development review."
     )
     assert mcp_host._PUBLIC_MCP_INSTRUCTIONS.startswith("Use LiquidAIty when")
     assert "Use only tools advertised for this connection" in mcp_host._PUBLIC_MCP_INSTRUCTIONS
     assert "accepted operation is not completed work" in mcp_host._PUBLIC_MCP_INSTRUCTIONS
+    assert "coder_message" in mcp_host._PUBLIC_MCP_INSTRUCTIONS
+    assert "main.receipt" in mcp_host._PUBLIC_MCP_INSTRUCTIONS
     assert mcp_host._PUBLIC_MCP_DESCRIPTION != mcp_host._PUBLIC_MCP_INSTRUCTIONS
     context = operation_definition("main.context")
     assert context is not None

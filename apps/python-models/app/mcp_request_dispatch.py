@@ -15,7 +15,7 @@ import json
 from typing import Any
 from uuid import uuid4
 
-from app import mcp_auth, mcp_catalog_runtime, mcp_observability, mcp_provider_operations
+from app import mcp_codeforest, mcp_public, mcp_auth, mcp_catalog_runtime, mcp_observability, mcp_provider_operations
 from app.application_tool_error import ApplicationToolError
 from app.python_models.operation_definition import OperationDefinition, allowed_operation_keys
 from app.python_models.tool_registry import operation_definition, tool_access
@@ -52,6 +52,12 @@ def request_tool_is_allowed(
     name: str,
     definition: OperationDefinition | None = None,
 ) -> bool:
+    if name == mcp_codeforest.STATUS or name in mcp_codeforest.NAMES:
+        if not mcp_codeforest.actor():
+            return False
+        if name == mcp_codeforest.STATUS:
+            return bool(mcp_auth.authenticated_project_context() or mcp_codeforest.grants())
+        return any(mcp_codeforest.permitted(r, mcp_codeforest.NAMES[name]) for r in mcp_codeforest.grants().values())
     resolved_definition = definition or operation_definition(name)
     access = (
         resolved_definition.access
@@ -73,6 +79,8 @@ def request_tool_is_allowed(
             return True
         context = mcp_auth.authenticated_project_context()
         if resolved_definition is not None and resolved_definition.external_entry:
+            if name not in mcp_auth.PUBLIC_ENTRY_NAMES:
+                return False
             return (
                 context is not None
                 and context.get(mcp_auth.PROJECT_CONTEXT_MAIN_ENTRY_FIELD) is True
@@ -130,6 +138,8 @@ async def dispatch_tool(
     arguments: dict[str, Any],
     *, metadata: dict[str, Any] | None = None,
 ) -> Any:
+    if name == mcp_codeforest.STATUS or name in mcp_codeforest.NAMES:
+        return await mcp_codeforest.dispatch(name, arguments)
     context = mcp_auth.authenticated_project_context()
     principal = mcp_auth.internal_mcp_principal()
     if context is None and principal and principal.get("kind") == "graph-read":
@@ -162,6 +172,9 @@ async def dispatch_tool(
             failure_code="tool_not_granted",
             category="AUTHORIZATION",
         )
+    public = principal is None and mcp_auth.access_token_available()
+    if public and not mcp_public.accepts(name, arguments):
+        return _tool_error_result("public_arguments_denied", failure_code="public_arguments_denied", category="AUTHORIZATION")
     allowed = allowed_operation_keys(definition)
     server_injected = definition.server_injected_arguments
     dispatcher_context = definition.dispatcher_context_arguments
@@ -221,6 +234,8 @@ async def dispatch_tool(
                     # Use the same projection as tools/list on this OAuth request.
                     # Never disclose other profiles' grants or the unfiltered catalog.
                     visible = await mcp_catalog_runtime.list_tools()
+                    diagnostics = {"sourceCurrent": diagnostics.get("sourceCurrent"),
+                                   "connection": mcp_codeforest.connection_health()}
                     diagnostics["requestCatalog"] = {
                         "listed": sorted(tool.name for tool in visible),
                         "allowed": sorted(tool.name for tool in visible if request_tool_is_allowed(tool.name)),
@@ -269,6 +284,8 @@ async def dispatch_tool(
             category="APPLICATION",
             dependency="tool-runtime",
         )
+    if public:
+        result = mcp_public.project(name, result)
     if isinstance(result, CallToolResult):
         return result
     if isinstance(result, list):

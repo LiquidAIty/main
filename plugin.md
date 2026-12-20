@@ -99,8 +99,8 @@ attempt. The channel identifies the Project, deck, Card, profile and tab using a
 Hermes's allowed character set. It carries no authority. Hermes owns attachment and resume.
 LiquidAIty does not spawn `hermes --tui`, proxy PTY bytes, manage a process, or own terminal lifetime.
 
-Runtime glow, model count, token totals, and latency come from Hermes
-`session.active_list`, `subagent.roster`, `session.usage`, and corresponding events.
+Card glow and active model counts use Hermes `session.active_list` and `subagent.roster`.
+The workspace refreshes them on connection and activity events without requesting session statistics.
 Planned workers and prompt mentions never count as running.
 
 ### Exact public gap: Project-scoped Main history

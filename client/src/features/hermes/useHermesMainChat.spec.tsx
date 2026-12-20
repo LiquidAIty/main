@@ -298,6 +298,35 @@ describe('Hermes Main chat binding', () => {
     expect(submits[0][1]).not.toHaveProperty('api_text');
   });
 
+  it('releases the unsent draft on Stop and detaches a late connection without submitting', async () => {
+    host.recipientProfile = 'trading';
+    const opening = deferred<unknown>();
+    host.request.mockImplementation(async (method: string, params: Record<string, unknown>) => {
+      if (method === 'session.list') return { sessions: [{ id: params.profile + '-chat' }] };
+      if (method === 'session.resume') return params.profile === 'trading'
+        ? opening.promise : { session_id: 'main-chat', messages: [] };
+      if (method === 'session.detach') return { detached: true };
+      if (method === 'prompt.submit') return { status: 'started', admission_id: 'next' };
+      throw new Error('Unexpected method ' + method);
+    });
+    const roster = [{ address: 'Trader', title: 'Trader', profile: 'trading' }];
+    const { result } = renderHook(() => useHermesMainChat('isolated-project', 'main', 'Main', roster));
+    await waitFor(() => expect(result.current.historyLoading).toBe(false));
+    let sent!: Promise<boolean>;
+    await act(async () => { sent = result.current.send('@Trader Discuss slippage.'); });
+    await waitFor(() => expect(host.request).toHaveBeenCalledWith('session.resume',
+      expect.objectContaining({ session_id: 'trading-chat', omit_messages: true })));
+    await act(async () => { result.current.stop(); expect(await sent).toBe(false); });
+    expect(result.current.busy).toBe(false);
+    await act(async () => {
+      opening.resolve({ session_id: 'trading-chat', subscription_id: 'late', messages: [] });
+    });
+    expect(host.request).toHaveBeenCalledWith('session.detach', { session_id: 'trading-chat', subscription_id: 'late' });
+    expect(host.request.mock.calls.some(([method]) => method === 'prompt.submit')).toBe(false);
+    await act(async () => { expect(await result.current.send('What changed?')).toBe(true); });
+    expect(result.current.messages.map(row => row.text)).toEqual(['What changed?']);
+  });
+
   it('leaves the draft unsent when a Card address is unavailable', async () => {
     host.request.mockResolvedValue({ sessions: [] });
     const { result } = renderHook(() => useHermesMainChat('trading-project', 'main', 'Main', []));
@@ -422,6 +451,7 @@ describe('Hermes Main chat binding', () => {
       session_id: 'main-session',
       profile: 'main',
       source: 'gui',
+      display_projection: true,
     }));
 
     await act(async () => {
@@ -592,6 +622,7 @@ describe('Hermes Main chat binding', () => {
       session_id: 'resolved-main',
       profile: 'main',
       source: 'gui',
+      display_projection: true,
     });
     expect(result.current.messages).toEqual([expect.objectContaining({
       role: 'system',
@@ -1026,6 +1057,79 @@ describe('Hermes Main chat binding', () => {
       .toEqual(['Stored prompt', 'Stored answer']));
     expect(result.current.messages.filter(message => message.role === 'user')).toHaveLength(1);
     expect(result.current.messages.filter(message => message.role === 'assistant')).toHaveLength(1);
+  });
+
+  it('does not reopen a completed Main turn when the submission acknowledgement arrives last', async () => {
+    const admission = deferred<unknown>();
+    let submissionId = '';
+    host.request.mockImplementation(async (method: string, params: Record<string, unknown>) => {
+      if (method === 'session.list') return { sessions: [{ id: 'main-session' }] };
+      if (method === 'session.resume') return { session_id: 'main-session', messages: [], running: false };
+      if (method === 'prompt.submit') {
+        submissionId = String(params.submission_id);
+        return admission.promise;
+      }
+      if (method === 'session.history') return { messages: [
+        { role: 'user', text: 'Read this', row_id: 1, display_metadata: { submission_id: submissionId } },
+        { role: 'assistant', text: 'Read it', row_id: 2 },
+      ] };
+      throw new Error('Unexpected method ' + method);
+    });
+    const { result } = renderHook(() => useHermesMainChat('isolated-project'));
+    await waitFor(() => expect(result.current.historyLoading).toBe(false));
+    let sent!: Promise<boolean>;
+    await act(async () => { sent = result.current.send('Read this'); });
+    await waitFor(() => expect(submissionId).toMatch(UUID_V4));
+    await act(async () => {
+      host.handlers.get('message.start')?.({ session_id: 'main-session', admission_id: 'a', payload: {} });
+      host.handlers.get('message.complete')?.({ session_id: 'main-session', admission_id: 'a',
+        payload: { text: 'Read it', status: 'complete' } });
+    });
+    await act(async () => {
+      admission.resolve({ status: 'started', admission_id: 'a', ref: { session_id: 'main-session' } });
+      expect(await sent).toBe(true);
+    });
+    expect(result.current.busy).toBe(false);
+    expect(result.current.messages.map(item => item.text)).toEqual(['Read this', 'Read it']);
+    expect(host.request.mock.calls.filter(([method]) => method === 'prompt.submit')).toHaveLength(1);
+  });
+
+  it('uses the native display projection on open and reconnect instead of raw storage content', async () => {
+    let count = 0;
+    host.request.mockImplementation(async (method: string, params: Record<string, unknown>) => {
+      if (method === 'session.list') return { sessions: [{ id: 'main-session' }] };
+      if (method === 'session.resume') {
+        expect(params.display_projection).toBe(true);
+        return { session_id: 'main-session', running: false,
+          messages: [{ role: 'user', content: 'internal compaction instructions' }],
+          display_messages: [{ role: 'assistant', text: 'Display ' + ++count, row_id: count }] };
+      }
+      throw new Error('Unexpected method ' + method);
+    });
+    const { result } = renderHook(() => useHermesMainChat('isolated-project'));
+    await waitFor(() => expect(result.current.messages.map(item => item.text)).toEqual(['Display 1']));
+    act(() => {
+      for (const handler of host.stateHandlers) handler('closed');
+      for (const handler of host.stateHandlers) handler('open');
+    });
+    await waitFor(() => expect(result.current.messages.map(item => item.text)).toEqual(['Display 2']));
+  });
+
+  it('does not stringify a structured tool envelope into the human transcript', async () => {
+    host.request.mockImplementation(async (method: string) => {
+      if (method === 'session.list') return { sessions: [{ id: 'main-session' }] };
+      if (method === 'session.resume') return { session_id: 'main-session', running: false, messages: [
+        { role: 'user', text: 'Show the evidence' },
+        { role: 'assistant', content: [{ type: 'tool_use', id: 'internal' }] },
+        { role: 'assistant', text: 'The literal [object Object] string is a useful clue.' },
+      ] };
+      throw new Error('Unexpected method ' + method);
+    });
+    const { result } = renderHook(() => useHermesMainChat('isolated-project'));
+    await waitFor(() => expect(result.current.historyLoading).toBe(false));
+    expect(result.current.messages.map(item => item.text)).toEqual([
+      'Show the evidence', 'The literal [object Object] string is a useful clue.',
+    ]);
   });
 
   it('rolls back the optimistic prompt when prompt.submit is rejected', async () => {

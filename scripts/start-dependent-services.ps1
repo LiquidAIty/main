@@ -17,12 +17,16 @@ if (@(
   throw 'Dependent-service startup modes are mutually exclusive.'
 }
 
+if ($StartMissing -or $WaitForMcpReadiness) {
+  & "$PSScriptRoot\..\apps\python-models\.venv\Scripts\python.exe" -B "$PSScriptRoot\shared_connection.py" $(if ($WaitForMcpReadiness) {'ensure'} else {'start'})
+  if ($LASTEXITCODE) { Write-Warning 'Shared connection not ready. Run npm run plugin:status for diagnostics.' }
+  if ($WaitForMcpReadiness) { exit $LASTEXITCODE }
+}
+
 if ($StartMissing) {
   $ports = [ordered]@{
     'python-rails' = 8003
     'knowgraph' = 8001
-    'mcp' = 8765
-    'tunnel' = 4040
     'worldview' = 4174
     'hermes-webapp' = 9120
   }
@@ -32,13 +36,7 @@ if ($StartMissing) {
     Write-Host 'Application ports already in use. No services restarted.'
     exit 0
   }
-  $commands = foreach ($name in $names) {
-    if ($name -eq 'tunnel') {
-      'powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-dependent-services.ps1 -WaitForMcpReadiness'
-    } else {
-      "npm run dev:$name"
-    }
-  }
+  $commands = @(foreach ($name in $names) { "npm run dev:$name" })
   & "$PSScriptRoot\..\node_modules\.bin\concurrently.cmd" --success all --names ($names -join ',') @commands
   exit $LASTEXITCODE
 }
@@ -84,51 +82,6 @@ if ($StartFrontendAfterApplicationReadiness) {
   Write-Host 'Python rails and MCP are ready; starting the frontend.'
   & npm.cmd --workspace client run dev -- --strictPort
   exit $LASTEXITCODE
-}
-
-if ($WaitForMcpReadiness) {
-  $mcpReadinessUrl = 'http://127.0.0.1:8765/health/ready'
-  $lastMcpState = ''
-  $lastMcpNotice = [DateTimeOffset]::UtcNow
-
-  while ($true) {
-    $mcpState = 'MCP unavailable'
-    try {
-      $response = Invoke-WebRequest -Uri $mcpReadinessUrl -Method Get -UseBasicParsing -TimeoutSec 2
-      if ([int]$response.StatusCode -eq 200) {
-        break
-      }
-      $mcpState = "MCP responded with HTTP $([int]$response.StatusCode)"
-    } catch {
-      $statusCode = [int]$_.Exception.Response.StatusCode
-      if ($statusCode -gt 0) {
-        $mcpState = "MCP responded with HTTP $statusCode"
-      }
-    }
-
-    if ($mcpState -ne $lastMcpState) {
-      Write-Host "MCP publication readiness: $mcpState"
-      $lastMcpState = $mcpState
-    }
-    $now = [DateTimeOffset]::UtcNow
-    if (($now - $lastMcpNotice).TotalMinutes -ge 1) {
-      Write-Warning "MCP is still starting; public tunnel remains unpublished: $mcpState"
-      $lastMcpNotice = $now
-    }
-    Start-Sleep -Seconds 1
-  }
-
-  Write-Host 'MCP ready; starting the public tunnel.'
-  & npm.cmd run dev:tunnel
-  $tunnelExitCode = $LASTEXITCODE
-  if ($tunnelExitCode -ne 0) {
-    Write-Warning "Optional public MCP tunnel stopped with exit code $tunnelExitCode; the local MCP host and internal clients remain running."
-  } else {
-    Write-Host 'Optional public MCP tunnel stopped; the local MCP host and internal clients remain running.'
-  }
-  # This command is one optional sibling under concurrently. Its failure must
-  # not terminate the canonical MCP host, CBM, or application services.
-  exit 0
 }
 
 $backendHealthUrl = 'http://127.0.0.1:4000/api/health'

@@ -1,11 +1,52 @@
 // @vitest-environment jsdom
 // Entity: AgentGraph
-// Relationship: Verifies Entity Work publications open their retained body and exact Wiki section within the shared Inspector.
+// Relationship: Checks publication, Wiki, ranking, reciprocal backtest Work and confirmed research selection behavior in the shared Inspector.
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import AgentGraphWorkInspector from './AgentGraphWorkInspector';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+
+it.each([true, false])('opens the same Quant Work from either subject (bot view %s)', async byBot => {
+  const ticker = { authority:'knowgraph' as const, id:'ticker' };
+  const bot = { authority:'thinkgraph' as const, id:'strategy' };
+  const subject = byBot ? bot : ticker, other = byBot ? ticker : bot;
+  const projectId = 'project', workId = 'record-1';
+  const title = byBot ? 'SPY' : 'Turtle';
+  const open = vi.fn();
+  let selected = false;
+  const api = vi.fn(async (url: string, init?: RequestInit) => {
+    if (init?.method === 'PUT') {
+      expect(JSON.parse(String(init.body))).toEqual({projectId,workId,selected:true});
+      selected = true;
+      return Response.json({projectId,workId,selected});
+    }
+    const query = new URL(url, 'https://example.test').searchParams;
+    if (query.get('view') === 'backtests') {
+      expect(query.get('entityId')).toBe(subject.id);
+      expect(query.get('top')).toBe('10');
+      return Response.json({ projectId,subject,total:1,byBot,cohorts:{a:{first:'2026-01-01',last:'2026-10-01'}},
+        cohort:'a',studies:{},families:[],metric:'realized',metrics:{realized:'Net realized profit'},
+        count:1,population:1,eligible:1,profitable:1,measured:1,
+        selected:selected?{a:{workId,subject:other,name:title}}:{},
+        groups:[{key:'pair',value:45,works:[{id:workId,botName:'Turtle',ticker:'SPY',eligible:true,selected,
+          other,metrics:{realized:45},configuration:{system:1},study:'study',solution:'solution'}]}],
+        codes:byBot||selected?[{path:'workbench_bots.py',bots:['Turtle']}]:[] });
+    }
+    return Response.json({projectId,subject,works:[],records:[],nextOffset:null,backtestCount:1});
+  });
+  vi.stubGlobal('fetch',api);
+  render(<AgentGraphWorkInspector projectId={projectId} subject={subject} renderText={text=>text}
+    resolveSubject={ref=>ref.id===other.id ? {title,open}:undefined} />);
+  fireEvent.click(await screen.findByRole('button',{name:title}));
+  expect(open).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole('checkbox',{name:'Select '+title}));
+  await screen.findByText('Quant · 1 backtests · 1 selected');
+  expect(screen.getByText('workbench_bots.py')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button',{name:'Open'}));
+  expect(screen.getByText(/Work · record-1/)).toBeTruthy();
+  expect(screen.getByText('$45.00')).toBeTruthy();
+});
 
 it('opens one authored part of a published Entity Work by its stable anchor', async () => {
   const projectId = '6e2f21ce-b7da-46db-af36-0aa96612c327';

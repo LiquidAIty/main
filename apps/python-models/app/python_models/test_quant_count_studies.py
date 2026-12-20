@@ -20,6 +20,46 @@ from app.python_models.quant_study_runner import commitment, investment_metrics,
 
 
 class QuantStudyTests(TestCase):
+    def test_named_study_reference_requires_grant_and_exact_project_match(self):
+        import asyncio
+        from app.application_tool_error import ApplicationToolError
+        from app.python_models.trading_tool_operations import trading_tool_operation_definitions
+        op, = [o for o in trading_tool_operation_definitions() if o.canonical_id == 'trading.get_backtest']
+        self.assertEqual(op.access, 'read')
+        self.assertIn('evidenceReference', op.parameters_schema['properties'])
+        self.assertIn('studyName', op.parameters_schema['properties'])
+        scope = dict(projectId='p', deckId='d', _callerCardId='q', mode='reference')
+        identity = '11111111-2222-4333-a444-555555555555'
+        row = dict(id=identity, name='October SPY Turtle')
+        with patch('app.python_models.quant_count_studies.connect_postgres') as connect, \
+             patch('app.python_models.quant_count_studies._require_forecast_card') as check, \
+             patch('app.python_models.quant_count_studies.study_action') as submit:
+            cur = connect.return_value.__enter__.return_value.cursor.return_value.__enter__.return_value
+            cur.fetchall.return_value = [row]
+            for key, value in [('evidenceReference','a'*64), ('studyName',row['name']), ('studyId',identity)]:
+                result = asyncio.run(op.handler(**scope, **{key: value}))
+                self.assertEqual(result, {'status': 'resolved', 'chatReference': {
+                    'name': row['name'], 'markdown': f'[October SPY Turtle](study:{identity})'}})
+                check.assert_called_with(cur, 'p','d','q', grant='trading.get_backtest')
+                query, params = cur.execute.call_args.args
+                self.assertIn('project_id=%s AND deck_id=%s', query)
+                self.assertIn('LIMIT 2', query)
+                self.assertNotIn(value, query)
+                self.assertEqual(tuple(map(str,params)), ('p','d',value))
+            for rows, status in [([], 'not_found'), ([row, row], 'ambiguous'), ([dict(row,name='')], 'unnamed')]:
+                cur.fetchall.return_value = rows
+                self.assertEqual(asyncio.run(op.handler(**scope, studyName='Same name')), dict(status=status))
+            with self.assertRaises(ApplicationToolError):
+                asyncio.run(op.handler(**scope, studyId=identity, studyName=row['name']))
+            with self.assertRaises(ApplicationToolError):
+                asyncio.run(op.handler(**dict(scope, mode='comparison'), studyName=row['name']))
+            cur.execute.reset_mock()
+            check.side_effect = ApplicationToolError('forbidden')
+            with self.assertRaises(ApplicationToolError):
+                asyncio.run(op.handler(**scope, studyId=identity))
+            cur.execute.assert_not_called()
+            submit.assert_not_called()
+
     def test_single_original_uses_same_pinned_candles_costs_and_engine_as_batch(self):
         import json
         from app.python_models.quant_count_studies import StudyDefinition, plan

@@ -2,6 +2,10 @@
 
 Presents native conversation history, live replies, agent addressing and navigable references.
 
+## Native history and completion
+
+[Main chat](../../client/src/features/hermes/useHermesMainChat.ts) requests Hermes display rows on opening and reconnecting. Addressed Cards attach without loading their transcripts. A late acknowledgement for an already completed admission cannot restart the running indicator. The [chat tests](../../client/src/features/hermes/useHermesMainChat.spec.tsx) cover these sequences, including a tool-only content block.
+
 ## Source
 
 - [`apps/backend/src/decks/defaultProjectDeck.ts`](../../apps/backend/src/decks/defaultProjectDeck.ts)
