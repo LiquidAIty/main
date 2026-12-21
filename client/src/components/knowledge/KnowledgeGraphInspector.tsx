@@ -524,12 +524,21 @@ export function CodeGraphNodeDetails({
     : [];
   return <div data-testid="codegraph-node-details" data-provider-id={node.id}>
     {recordKind === 'feature' ? <section className="graph-inspector-records">
-      <h4>Declared code membership</h4>
+      {Array.isArray(properties.backtests) && <section>
+        <h4>Tickers backtested with this bot</h4>
+        {properties.backtests.map(run=><details key={run.work}>
+          <summary>{run.symbol} · {run.completed}</summary>
+          <small>Study {run.study} · Work {run.work}</small>
+        </details>)}
+      </section>}
+      <h4>{properties.sourceAuthority === 'builder-code-set' ? 'Builder references' :
+        properties.sourceAuthority === 'quant-backtest-work' ? 'Current implementation' : 'Declared code membership'}</h4>
       <ul>{files.map(file => <li key={file.id}>
         <strong>{file.label}</strong>
         <small style={{ display: 'block' }}>{String(file.properties?.filePath)}</small>
         {(Array.isArray(file.properties?.contributions) ? file.properties.contributions : [])
-          .filter((contribution: any) => contribution.feature === properties.featureName)
+          .filter((contribution: any) => properties.sourceAuthority === 'builder-code-set'
+            || properties.sourceAuthority === 'quant-backtest-work' || contribution.feature === properties.featureName)
           .map((contribution: any, index: number) => <div key={index}>
             <p>{String(contribution.relationship)}</p>
             {typeof contribution.qualifiedSymbol === 'string' && <small style={{ overflowWrap: 'anywhere' }}>

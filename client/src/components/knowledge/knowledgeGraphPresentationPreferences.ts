@@ -92,7 +92,8 @@ export function safePresentationPreferences(
     const solarpunkColors = rawColors && typeof rawColors === 'object' && !Array.isArray(rawColors)
       ? Object.fromEntries(Object.entries(DEFAULT_SOLARPUNK_COLORS).map(([key, fallback]) => {
         const value = (rawColors as Record<string, unknown>)[key];
-        const previousDefault = key.startsWith('think') ? SOLARPUNK_PALETTE.sea : SOLARPUNK_PALETTE.sun;
+        // Recognize the original stored palette independently of the current UI accent.
+        const previousDefault = key.startsWith('think') ? SOLARPUNK_PALETTE.sea : '#F2A64A';
         const migrateDefault = source.schemaVersion !== 8 && typeof value === 'string'
           && value.toLowerCase() === previousDefault.toLowerCase();
         return [key, typeof value === 'string' && SOLARPUNK_HEX.test(value) && !migrateDefault ? value : fallback];

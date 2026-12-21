@@ -10,7 +10,7 @@
  * Entity: KnowGraph
  * Relationship: This file renders exact Graphiti Entities, relationships, atomic and historical Knows, sources, and confirmed episode removal actions.
  * Entity: CodeGraph
- * Relationship: Presents declared Code membership, refreshes selected files and CBM connections in place, and scopes index health to affected paths.
+ * Relationship: Shares Builder sets, declared features, selected files and CBM connections across the 2D and 3D graph views.
  * Entity: Jev Decisions
  * Relationship: This file presents validated relationship probabilities as transient physics without writing graph meaning.
  * Entity: Magnetic Tasks
@@ -71,6 +71,7 @@ import {
 } from './knowledgeGraphProjection';
 import {
   applyCodeGraphPhysics,
+  codeFeatureIncludes,
   codeGraphCategoryProjection,
   codeGraphFeatures,
   type CodeGraphFileSource,
@@ -290,13 +291,22 @@ export function JoinedKnowledgeGraphSurface({
     : visibleStatuses.every(value => value === 'error') ? 'error'
     : visibleStatuses.includes('loading') ? 'loading' : 'idle';
   const error = status === 'error' ? notices.filter(n => n.failed).map(n => n.title).join(' · ') : null;
+  const openCodeLayer = (source: GraphProjectionV1) => {
+    const features = codeGraphFeatures(source);
+    const bots = features.filter(node => node.properties?.sourceAuthority === 'quant-backtest-work');
+    const sets = features.filter(node => node.properties?.sourceAuthority === 'builder-code-set');
+    const enable = (bots.length ? bots : sets).map(node => node.id);
+    void onConfigureCodeCategories?.({ visible:true, ...(enable.length && !codeFeatureIds.length ? {enable} : {}) });
+  };
   const setLayerVisible = (layer: keyof GraphLayerVisibility, visible: boolean) => {
     if (layer !== 'codegraph') setLayerVisibility(current => ({ ...current, [layer]: visible }));
     else if (codeLayer.status === 'loading') return;
     else if (visible && codeLayer.status !== 'ready' && onOpenCodeGraph) {
       void onOpenCodeGraph().then(loaded => {
-        if (loaded) void onConfigureCodeCategories?.({ visible });
+        if (loaded) openCodeLayer(loaded);
       });
+    } else if (visible) {
+      openCodeLayer(codeLayer.projection);
     } else void onConfigureCodeCategories?.({ visible });
   };
   return (
@@ -489,6 +499,7 @@ export function KnowledgeGraphProjectionSurface({
   const graphModeRef = useRef(graphMode);
   graphModeRef.current = graphMode;
   const [depthScene, setDepthScene] = useState<GraphDepthScene | null>(null);
+  const [showAgents, setShowAgents] = useState(true);
   const depthCamera = useRef<DepthCamera | null>(null);
   type RangeIds = { start: string | null; end: string | null };
   const messageRange = useState<RangeIds>({ start: null, end: null });
@@ -567,12 +578,6 @@ export function KnowledgeGraphProjectionSurface({
     if (!joinedPresentation?.codeProviderProjection) return joinedPresentation;
     const { providerProjections, codeProviderProjection } = joinedPresentation;
     const layers = joinedPresentation.layerVisibility || DEFAULT_GRAPH_LAYER_VISIBILITY;
-    if (graphMode === '3d') {
-      return layers.codegraph ? composeVisibleGraphLayers(
-        providerProjections.thinkgraph, providerProjections.knowgraph, codeProviderProjection,
-        { ...layers, codegraph: false },
-      ) : joinedPresentation;
-    }
     if (!expandedCodeFeatureId) return joinedPresentation;
     return composeVisibleGraphLayers(
       providerProjections.thinkgraph, providerProjections.knowgraph, codeProviderProjection,
@@ -580,7 +585,7 @@ export function KnowledgeGraphProjectionSurface({
       selectedId?.startsWith('codegraph:') ? decodeURIComponent(selectedId.slice('codegraph:'.length)) : null,
       codeOriginId,
     );
-  }, [joinedPresentation, graphMode, expandedCodeFeatureId, selectedId, codeOriginId]);
+  }, [joinedPresentation, expandedCodeFeatureId, selectedId, codeOriginId]);
   const activeProjection = activeJoinedPresentation?.projection || projection;
   const physicsProjection = useMemo(() => activeProjection && graphMode === '3d'
     ? knowledgePhysicsProjection(activeProjection) : activeProjection, [activeProjection, graphMode]);
@@ -698,9 +703,9 @@ export function KnowledgeGraphProjectionSurface({
   const orbitalAnchors = useMemo(() => magnetic ? magneticLayoutAnchors(magnetic.id, blueWorkers) : null,
     [magnetic, blueWorkers]);
   const rendererProjection = baseProjection;
-  const activityHomes = useMemo(() => !magnetic || !orbitalAnchors ? [] : [magnetic, ...blueWorkers].map(card => ({
+  const activityHomes = useMemo(() => !showAgents || !magnetic || !orbitalAnchors ? [] : [magnetic, ...blueWorkers].map(card => ({
     id: card.id, label: card.title, anchor: orbitalAnchors.get(card.id)!, workCount: workCounts.get(card.cardId),
-  })), [magnetic, blueWorkers, orbitalAnchors, workCounts]);
+  })), [showAgents, magnetic, blueWorkers, orbitalAnchors, workCounts]);
   const rangeProjection = graphMode === '3d' ? rendererProjection : displayProjection;
   const rangeModel = useMemo(() => buildKnowledgeRange(rangeProjection, messageTimeline), [rangeProjection, messageTimeline]);
   const galaxyRangeModel = useMemo(() => buildGalaxyKnowledgeRange(rendererProjection), [rendererProjection]);
@@ -1537,18 +1542,6 @@ export function KnowledgeGraphProjectionSurface({
       modeViewports.current[graphMode] = viewport;
       restoreViewport.current = modeViewports.current[next] || viewport;
     }
-    if (next === '3d') {
-      if (expandedCodeFeatureId) {
-        setExpandedCodeFeatureId(null);
-        setNavigation([]);
-      }
-      if (selectedId?.startsWith('codegraph:')) setSelectedId(null);
-      if (selectedAuthority === 'codegraph') {
-        setSelectedAuthority(null);
-        setSelectedMemberKey(null);
-      }
-      if (configurationLayer === 'codegraph') setConfigurationLayer(null);
-    }
     setGraphMode(next);
   }
 
@@ -1747,7 +1740,8 @@ export function KnowledgeGraphProjectionSurface({
   }, [activeReference]);
   const entryTitle = selected?.label || (selectedEdge ? selectedEdge.predicate : '');
   const showSelection = inspectorOpen || (!controlsOpen && Boolean(selectedId || selectedEdgeId));
-  const providerNodeLabel = (id: string) => inspectedProjection?.nodes.find(node => node.id === id)?.label || id;
+  const providerNodeLabel = (id: string) => inspectedProjection?.nodes.find(node => node.id === id)?.label
+    || activeProjection?.nodes.find(node=>node.id===id)?.label || id;
   const directKnowItems: KnowInspectorRecord[] = inspectedAuthority === 'knowgraph' && selected && !selectedEdge
     ? evidenceRecords.flatMap((item): KnowInspectorRecord[] => {
         const episodeId = knowEvidenceIdentity(item);
@@ -1952,7 +1946,7 @@ export function KnowledgeGraphProjectionSurface({
             presentation={depthPresentation} activityPositions={depthPositions} range={graphMode === '3d' ? rangeControl : undefined}
             onNode={(id, details) => details ? inspectNodeRef.current(id) : setHoveredId(id || null)} onEdge={inspectEdge} onClear={clearGraphSelection} />
         </Suspense> : null}
-        {graphMode === '3d' && magnetic ? <MagneticGraphActivity key={magnetic.id} magnetic={magnetic}
+        {graphMode === '3d' && showAgents && magnetic ? <MagneticGraphActivity key={magnetic.id} magnetic={magnetic}
           coordinating={magneticCoordinating} workers={workers}
           arrows={[...arrows.values()]} onSubject={openNodeInspector}
           selectedId={selectedId} foregroundIds={foregroundIds} getPositions={activityPositions}
@@ -2020,10 +2014,9 @@ export function KnowledgeGraphProjectionSurface({
                   {([
                     ['thinkgraph', 'Think'], ['knowgraph', 'Know'], ['codegraph', 'Code'],
                   ] as const).map(([layer, label]) => {
-                    const codeIn3d = layer === 'codegraph' && graphMode === '3d';
                     const codeStatus = layer === 'codegraph' && codeLayerStatus !== 'ready'
                       ? codeLayerStatus : undefined;
-                    const shown = !codeIn3d && !codeStatus && layerVisibility[layer];
+                    const shown = !codeStatus && layerVisibility[layer];
                     return (
                     <div key={layer} className="graph-layer-control">
                     <button
@@ -2031,11 +2024,14 @@ export function KnowledgeGraphProjectionSurface({
                       role="switch"
                       aria-label={`${label} layer`}
                       aria-checked={shown}
-                      disabled={codeIn3d || codeStatus === 'loading'}
-                      title={codeIn3d ? 'CodeGraph is available in 2D' : codeStatus === 'error' ? 'Retry loading Code' : codeStatus === 'idle' ? 'Load Code'
+                      disabled={codeStatus === 'loading'}
+                      title={codeStatus === 'error' ? 'Retry loading Code' : codeStatus === 'idle' ? 'Load Code'
                         : codeStatus === 'loading' ? 'Loading Code…' : `Turn ${label} ${shown ? 'off' : 'on'}`}
                       data-layer={layer}
-                      onClick={() => onLayerVisibilityChange(layer, !shown)}
+                      onClick={() => {
+                        if (layer==='codegraph' && !shown) setConfigurationLayer('codegraph');
+                        onLayerVisibilityChange(layer, !shown);
+                      }}
                     >
                       <LayerSphere layer={layer} colors={solarpunkColors} />
                       <span>{label}</span>
@@ -2049,7 +2045,6 @@ export function KnowledgeGraphProjectionSurface({
                       className="graph-layer-settings"
                       data-layer={layer}
                       aria-label={`${label} settings`}
-                      disabled={codeIn3d}
                       aria-expanded={configurationLayer === layer}
                       aria-controls={configurationLayer === layer ? layerSettingsId : undefined}
                       title={`${label} settings`}
@@ -2066,11 +2061,17 @@ export function KnowledgeGraphProjectionSurface({
                     );
                   })}
                 </div>
+                {graphMode === '3d' && agents && <label style={{display:'inline-flex',gap:6,alignItems:'center',marginRight:12}}>
+                  <input type="checkbox" checked={showAgents} onChange={event=>{
+                    setShowAgents(event.target.checked);
+                    if(highlightedAgent)setHoveredId(null);
+                  }}/> Agents
+                </label>}
                 {onResetLayerVisibility ? <button
                   type="button"
                   aria-label="Reset graph sources"
                   disabled={codeLayerStatus === 'loading'}
-                  onClick={onResetLayerVisibility}
+                  onClick={()=>{setShowAgents(true);onResetLayerVisibility()}}
                 >
                   Reset sources
                 </button> : null}
@@ -2109,7 +2110,7 @@ export function KnowledgeGraphProjectionSurface({
             <details className="knowledge-authority-controls codegraph-categories" open>
               <summary>Code categories · {selectedCodeFeatureIds?.length || 0} / {codeFeatures?.length} selected</summary>
               {codeConnections ? <p role="status">{codeConnections}</p> : null}
-              {[...new Set(codeFeatures?.map(feature => String(feature.properties?.category || 'Code features')))]
+              {[...new Set(codeFeatures?.map(feature => String(feature.properties?.category || 'Code features')))].sort()
                 .map(category => <fieldset key={category} aria-label={category}>
                 <legend>{category}</legend>
                 {codeFeatures?.filter(feature => String(feature.properties?.category || 'Code features') === category).map(feature => (
@@ -2117,6 +2118,8 @@ export function KnowledgeGraphProjectionSurface({
                     <input type="checkbox" disabled={!layerVisibility?.codegraph} checked={selectedCodeFeatureIds?.includes(feature.id) || false}
                       onChange={() => onToggleCodeGraphFeature(feature.id)} />
                     {feature.label}
+                    {Array.isArray(feature.properties?.backtests) &&
+                      <small> · {new Set(feature.properties.backtests.map(run=>run.symbol)).size} tickers</small>}
                   </label></div>
                 ))}
               </fieldset>)}
@@ -2309,8 +2312,7 @@ export function KnowledgeGraphProjectionSurface({
           source={codeSource}
           sourceLoading={codeSourceLoading}
           sourceError={codeSourceError}
-          files={inspectedProjection?.nodes.filter(node => node.properties?.recordKind === 'file'
-            && Array.isArray(node.properties.features) && node.properties.features.includes(selected.properties?.featureName))}
+          files={inspectedProjection?.nodes.filter(node => codeFeatureIncludes(selected,node))}
           onExpand={() => {
             rememberNavigation(); setExpandedCodeFeatureId(selected.id);
             setSelectedId(null); setSelectedEdgeId(null); setInspectorOpen(false);

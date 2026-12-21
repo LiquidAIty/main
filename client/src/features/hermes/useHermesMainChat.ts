@@ -1,6 +1,6 @@
 /**
  * Entity: Main Chat
- * Relationship: Renders Hermes display history and correlated completions, and cancels addressed turns without loading another Bot's transcript.
+ * Relationship: Projects canonical chat history, queue events and confirmed execution separately and reconciles direct Card replies by native receipt.
  * Entity: Project Knowledge Graph
  * Relationship: Requests visual attention for human Main turns and reads and changes their session-scoped automatic Think capture setting.
  */
@@ -25,6 +25,7 @@ import type { GatewayEvent } from '../../../../HermesLatest/apps/shared/src/gate
 import { JsonRpcGatewayError, type ServerRequest } from '../../../../HermesLatest/apps/shared/src/json-rpc-channel';
 import { randomUuid } from '../../../../HermesLatest/apps/shared/src/session-http-mutations';
 import { hermesGateway } from './hermesHost';
+import { queueView, type QueueView } from './sessionQueue';
 import { graphMessageMetadata, type GraphMessageTimeline, type VisualAttentionEntity } from './graphMessageMetadata';
 import { applicationFetch } from '../../lib/applicationApi';
 
@@ -59,7 +60,12 @@ type DirectExchange = {
   user: HermesChatMessage;
   reply?: HermesChatMessage;
 };
-type ActiveDirectTurn = { dispose: () => void; stop?: () => Promise<unknown> };
+type ActiveDirectTurn = {
+  dispose: () => void;
+  stop?: () => Promise<unknown>;
+  title: string;
+  phase: 'connecting' | 'queued' | 'started' | 'disconnected';
+};
 type HermesGateway = Awaited<ReturnType<typeof hermesGateway>>;
 
 export type HermesChatRequest = {
@@ -163,7 +169,7 @@ function transcriptMessage(row: TranscriptMessage, ownerName: string): HermesCha
   };
 }
 
-function historyMessages(rows: TranscriptMessage[], ownerName: string): HermesChatMessage[] {
+export function historyMessages(rows: TranscriptMessage[], ownerName: string): HermesChatMessage[] {
   return rows.flatMap((row) => {
     const mapped = transcriptMessage(row, ownerName);
     return mapped ? [mapped] : [];
@@ -243,7 +249,10 @@ export default function useHermesMainChat(
   const sendRef = useRef<(literal: string, input?: ComposerInput) => Promise<boolean>>(async () => false);
   const [messages, setMessages] = useState<HermesChatMessage[]>([]);
   const [directExchanges, setDirectExchanges] = useState<DirectExchange[]>([]);
-  const [directBusy, setDirectBusy] = useState(false);
+  const [direct, setDirect] = useState<Pick<ActiveDirectTurn, 'title' | 'phase'> | null>(null);
+  const [queue, setQueue] = useState<QueueView | null>(null);
+  const [phase, setPhase] = useState<'ready' | 'sending' | 'queued' | 'working' | 'tool' | 'completed' | 'failed' | 'interrupted' | 'disconnected' | 'uncertain'>('ready');
+  const reconnect = useRef<(() => Promise<void>) | null>(null);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -459,7 +468,11 @@ export default function useHermesMainChat(
       streamingIndexRef.current = null;
       deltaCursorRef.current = { turnId: '', segment: -1, offset: 0 };
       commitMessages(historyMessages(opened.messages, ownerName));
-      if ('running' in opened && opened.running) setBusy(true);
+      setQueue(queueView(opened.session_id, opened));
+      if ('running' in opened && opened.running) {
+        setBusy(true);
+        setPhase('working');
+      }
       return opened.session_id;
     })();
     const tracked = pending.finally(() => {
@@ -527,7 +540,10 @@ export default function useHermesMainChat(
     setPendingRequests([]);
     commitMessages([]);
     setDirectExchanges([]);
-    setDirectBusy(false);
+    setDirect(null);
+    setQueue(null);
+    setPhase('ready');
+    reconnect.current = null;
     setBusy(false);
     setError(null);
     setVoiceError(null);
@@ -579,7 +595,9 @@ export default function useHermesMainChat(
           visibleTurnRef.current = true;
           clearDeltaCursor();
           applyHistory(historyMessages(opened.messages, ownerName));
+          setQueue(queueView(opened.session_id, opened));
           setBusy(opened.running === true);
+          setPhase(opened.running ? 'working' : 'ready');
           setError(null);
         });
         const tracked = pending.finally(() => {
@@ -588,8 +606,17 @@ export default function useHermesMainChat(
         resumePromiseRef.current = tracked;
         return tracked;
       };
+      reconnect.current = () => {
+        if (resumePromiseRef.current) return resumePromiseRef.current;
+        if (sessionRef.current) return resumeAfterReconnect(sessionRef.current);
+        return openChat().then(() => { setError(null); setPhase('ready'); });
+      };
       unsubscribers.push(gateway.onState((state) => {
         const sessionId = sessionRef.current;
+        if (state === 'closed' || state === 'error') {
+          setPhase('disconnected');
+          setBusy(false);
+        }
         if (state !== 'open' || !sessionId || resumePromiseRef.current) return;
         void resumeAfterReconnect(sessionId).catch((cause) => {
           if (!disposed && generationRef.current === generation) {
@@ -600,8 +627,25 @@ export default function useHermesMainChat(
       unsubscribers.push(gateway.onRequest((request) => (
         Boolean(sessionRef.current && request.params.session_id === sessionRef.current && presentRequest(request))
       )));
+      unsubscribers.push(gateway.on('session.info', event => {
+        if (!belongs(event)) return;
+        const view = queueView(sessionRef.current, event.payload);
+        if (!view) return;
+        setQueue(view);
+        setBusy(view.running);
+        setPhase(current => view.running ? (current === 'tool' ? 'tool' : 'working')
+          : view.pending.some(row => row.status === 'queued') ? 'queued'
+          : current === 'completed' || current === 'interrupted' || current === 'failed' ? current : 'ready');
+      }));
+      unsubscribers.push(gateway.on('tool.start', event => {
+        if (belongs(event)) setPhase('tool');
+      }));
+      unsubscribers.push(gateway.on('tool.complete', event => {
+        if (belongs(event)) setPhase(current => current === 'tool' ? 'working' : current);
+      }));
       unsubscribers.push(gateway.on('message.start', (event) => {
         if (!belongs(event)) return;
+        setPhase('working');
         historyRevisionRef.current += 1;
         const displayKind = text(event.payload?.display_kind).trim().toLowerCase();
         visibleTurnRef.current = displayKind !== 'hidden' && displayKind !== 'process_complete';
@@ -654,6 +698,10 @@ export default function useHermesMainChat(
       unsubscribers.push(gateway.on('message.complete', (event) => {
         if (!belongs(event)) return;
         completedAdmissionRef.current = event.admission_id;
+        setPhase(event.payload?.status === 'interrupted' ? 'interrupted'
+          : event.payload?.status === 'error' ? 'failed'
+          : visibleTurnRef.current && !isEmptyReply(text(event.payload?.text)) && !isSilentReply(text(event.payload?.text))
+            ? 'completed' : 'ready');
         const failed = event.payload?.status === 'error' || event.payload?.status === 'interrupted';
         if (!visibleTurnRef.current) {
           visibleTurnRef.current = true;
@@ -747,10 +795,12 @@ export default function useHermesMainChat(
     }).catch((cause) => {
       if (disposed || generationRef.current !== generation) return;
       setHistoryLoading(false);
+      setPhase('disconnected');
       setError(cause instanceof Error ? cause.message : String(cause));
     });
     return () => {
       disposed = true;
+      reconnect.current = null;
       generationRef.current += 1;
       boundProfileRef.current = '';
       sessionRef.current = '';
@@ -773,7 +823,13 @@ export default function useHermesMainChat(
     let cancelOnAdmission = false;
     let cancelOpening!: () => void;
     const cancelled = new Promise<null>(resolve => { cancelOpening = () => resolve(null); });
+    function refreshDirect() {
+      if (generationRef.current !== generation) return;
+      const last = Array.from(directTurnsRef.current.values()).at(-1);
+      setDirect(last ? { title: last.title, phase: last.phase } : null);
+    }
     const active: ActiveDirectTurn = {
+      title: target.title, phase: 'connecting',
       stop: async () => {
         // Once submission starts, only the authority can cancel it. Until then,
         // release the composer and discard any late socket or attachment.
@@ -794,12 +850,12 @@ export default function useHermesMainChat(
           }).catch(() => undefined);
         }
         attachment = null;
-        if (generationRef.current === generation) setDirectBusy(directTurnsRef.current.size > 0);
+        refreshDirect();
       },
     };
     const current = () => generation === generationRef.current && directTurnsRef.current.get(submissionId) === active;
     directTurnsRef.current.set(submissionId, active);
-    setDirectBusy(true);
+    refreshDirect();
     setError(null);
 
     const showRequest = () => setDirectExchanges((view) => [...view, {
@@ -850,6 +906,8 @@ export default function useHermesMainChat(
           }
           executionGeneration = receipt.status === 'started' ? receipt.execution_generation : null;
           if (receipt.status === 'queued' || receipt.status === 'started') {
+            active.phase = receipt.status;
+            refreshDirect();
             setError(clearDisconnect);
             return;
           }
@@ -889,6 +947,7 @@ export default function useHermesMainChat(
         && event.session_id === sessionId && event.admission_id === admission?.admission_id;
       unsubscribers.push(recipient.on('message.start', (event) => {
         if (event.session_id !== sessionId) return;
+        if (belongs(event)) { active.phase = 'started'; refreshDirect(); }
         executionGeneration = belongs(event) && typeof event.execution_generation === 'number'
           ? event.execution_generation : null;
       }));
@@ -921,7 +980,11 @@ export default function useHermesMainChat(
           needsReattach = true;
           connectionGeneration++;
           executionGeneration = null;
-          if (current() && admission && (state === 'closed' || state === 'error')) setError(disconnected);
+          if (current() && admission && (state === 'closed' || state === 'error')) {
+            active.phase = 'disconnected';
+            refreshDirect();
+            setError(disconnected);
+          }
           return;
         }
         if (!needsReattach || !current()) return;
@@ -954,6 +1017,10 @@ export default function useHermesMainChat(
         throw new Error('Hermes did not identify the addressed delivery.');
       }
       executionGeneration = admission.execution_generation;
+      if (admission.status === 'queued' || admission.status === 'started') {
+        active.phase = admission.status;
+        refreshDirect();
+      }
       const admissionId = admission.admission_id;
       active.stop = async () => {
         if (recipient.connectionState !== 'open') {
@@ -994,6 +1061,7 @@ export default function useHermesMainChat(
         return await sendDirect(body, target, input);
       }
       const submissionId = randomUuid();
+      setPhase(current => current === 'working' || current === 'tool' ? current : 'sending');
       const gateway = await hermesGateway(profile);
       if (resumePromiseRef.current) await resumePromiseRef.current;
       if (generationRef.current !== generation || boundProfileRef.current !== profile) return false;
@@ -1036,14 +1104,19 @@ export default function useHermesMainChat(
       // Preserve its terminal state and any failure already shown.
       if (admission?.admission_id && completedAdmissionRef.current === admission.admission_id) return true;
       if (admission?.status === 'unknown') {
+        setPhase('uncertain');
         setError('Hermes could not confirm delivery. Check the conversation before resending.');
-      } else if (admission?.status !== 'terminal') {
+      } else if (admission?.status === 'started') {
         setBusy(true);
-      }
+        setPhase('working');
+      } else if (admission?.status === 'queued') {
+        setPhase(current => current === 'sending' ? 'queued' : current);
+      } else setPhase(current => current === 'sending' ? 'ready' : current);
       return true;
     } catch (cause) {
       if (generationRef.current === generation) {
         const message = cause instanceof Error ? cause.message : String(cause);
+        setPhase(current => current === 'sending' ? 'uncertain' : current);
         if (input?.voiceTurn) {
           setVoicePhase('error');
           setVoiceError(message);
@@ -1136,7 +1209,11 @@ export default function useHermesMainChat(
   }, [profile]);
 
   return {
-    messages: visibleMessages, busy: busy || directBusy, historyLoading: historyLoading || Boolean(projectId && boundProfileRef.current !== profile && !error), error, voiceError, voicePhase,
+    messages: visibleMessages, busy: busy || Boolean(direct), historyLoading: historyLoading || Boolean(projectId && boundProfileRef.current !== profile && !error), error, voiceError, voicePhase,
+    activity: { phase, direct, queue, running: busy, refresh: async () => {
+      if (!reconnect.current) throw new Error('Main is disconnected.');
+      await reconnect.current();
+    } },
     messageTimeline, captureEnabled: capture?.scope === captureScope ? capture.enabled : graphSessionId ? null : true,
     changeCapture, savingCapture,
     pendingRequest: pendingRequests[0] || null,

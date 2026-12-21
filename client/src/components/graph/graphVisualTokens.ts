@@ -12,7 +12,7 @@ import { GRAPH_PAPER, GRAPH_WORKSPACE } from './graphWorkspaceContract';
 
 export const SOLARPUNK_PALETTE = Object.freeze({
   sea: '#4FA2AD',
-  sun: '#F2A64A',
+  sun: '#DDA77D',
 } as const);
 
 // Shared CalmTech state language: grayscale is inactive, sun/orange is
@@ -23,6 +23,15 @@ export const CALM_STATE_COLORS = Object.freeze({
   running: '#22B8C7',
 } as const);
 export type CalmState = keyof typeof CALM_STATE_COLORS;
+
+// Lighter tones for the small Agents and chat controls over dark glass.
+export const AGENT_CONTROL_COLORS = Object.freeze({
+  inactive: CALM_STATE_COLORS.inactive,
+  selected: CALM_STATE_COLORS.selected,
+  running: '#87BED3',
+  waiting: '#C1B2DB',
+  complete: '#A3CEB1',
+} as const);
 
 // Main and Inspector handles, the range and the compass use the same compact control material.
 export const WALL_GRIP = Object.freeze({
@@ -103,9 +112,9 @@ export const GRAPH_THEME = {
   },
   background: {
     agentSurface:
-      'radial-gradient(circle at 18% 14%, rgba(55,173,170,0.09), transparent 34%), radial-gradient(circle at 78% 18%, rgba(242,166,74,0.045), transparent 36%), linear-gradient(180deg, rgba(17,22,29,0.96), rgba(11,14,18,0.99))',
+      'radial-gradient(circle at 18% 14%, rgba(55,173,170,0.09), transparent 34%), radial-gradient(circle at 78% 18%, rgba(221,167,125,0.045), transparent 36%), linear-gradient(180deg, rgba(17,22,29,0.96), rgba(11,14,18,0.99))',
     knowledgeSurface:
-      'radial-gradient(circle at 18% 14%, rgba(55,173,170,0.09), transparent 34%), radial-gradient(circle at 78% 18%, rgba(242,166,74,0.045), transparent 36%), linear-gradient(180deg, rgba(17,22,29,0.96), rgba(11,14,18,0.99))',
+      'radial-gradient(circle at 18% 14%, rgba(55,173,170,0.09), transparent 34%), radial-gradient(circle at 78% 18%, rgba(221,167,125,0.045), transparent 36%), linear-gradient(180deg, rgba(17,22,29,0.96), rgba(11,14,18,0.99))',
     knowledgePatternSize: 'auto, auto, auto',
     gridMinor: graphGridMinor,
     gridMajor: graphGridMajor,
@@ -148,9 +157,9 @@ export const GRAPH_THEME = {
   },
   card: {
     glassBackground:
-      'radial-gradient(circle at 14% 20%, rgba(55,173,170,0.06), transparent 38%), radial-gradient(circle at 86% 14%, rgba(242,166,74,0.04), transparent 40%), linear-gradient(180deg, rgba(17,22,29,0.84), rgba(11,14,18,0.9))',
+      'radial-gradient(circle at 14% 20%, rgba(55,173,170,0.06), transparent 38%), radial-gradient(circle at 86% 14%, rgba(221,167,125,0.04), transparent 40%), linear-gradient(180deg, rgba(17,22,29,0.84), rgba(11,14,18,0.9))',
     glassMagenticBackground:
-      'radial-gradient(circle at 18% 20%, rgba(55,173,170,0.12), transparent 38%), radial-gradient(circle at 80% 16%, rgba(43,140,138,0.14), transparent 36%), radial-gradient(circle at 50% 92%, rgba(242,166,74,0.07), transparent 42%), linear-gradient(180deg, rgba(15,27,30,0.9), rgba(11,20,24,0.92))',
+      'radial-gradient(circle at 18% 20%, rgba(55,173,170,0.12), transparent 38%), radial-gradient(circle at 80% 16%, rgba(43,140,138,0.14), transparent 36%), radial-gradient(circle at 50% 92%, rgba(221,167,125,0.07), transparent 42%), linear-gradient(180deg, rgba(15,27,30,0.9), rgba(11,20,24,0.92))',
     glassGraphBackground:
       'radial-gradient(circle at 82% 18%, rgba(55,173,170,0.08), transparent 36%), linear-gradient(180deg, rgba(24,30,37,0.82), rgba(17,22,29,0.88))',
     glassBorder: 'rgba(55, 173, 170, 0.2)',
@@ -207,13 +216,13 @@ export const GRAPH_THEME = {
     intelligenceGradientMid: '#2B8C8A',
     intelligenceGradientEnd: '#37ADAA',
     executionGradientStart: 'rgba(55,173,170,0.84)',
-    executionGradientMid: 'rgba(242,166,74,0.42)',
+    executionGradientMid: 'rgba(221,167,125,0.42)',
     executionGradientEnd: 'rgba(201,124,42,0.34)',
     memoryGradientStart: 'rgba(43,140,138,0.84)',
     memoryGradientMid: '#37ADAA',
     memoryGradientEnd: 'rgba(43,140,138,0.86)',
     markerStroke: 'rgba(55, 173, 170, 0.78)',
-    markerHotStroke: 'rgba(242, 166, 74, 0.58)',
+    markerHotStroke: 'rgba(221, 167, 125, 0.58)',
   },
   nav: {
     minZoom: GRAPH_WORKSPACE.minZoom,

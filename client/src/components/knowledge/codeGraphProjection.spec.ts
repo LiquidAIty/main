@@ -34,6 +34,16 @@ function projection(): GraphProjectionV1 {
 }
 
 describe('CodeGraph projection', () => {
+  it('filters Builder sets by exact paths without treating the group name as an authored feature', () => {
+    const source=projection();
+    source.nodes.push({id:'builder-set:A',label:'A',authority:'codegraph',properties:{
+      recordKind:'feature',featureName:'A',sourceAuthority:'builder-code-set',
+      memberFilePaths:[source.nodes[3].properties!.filePath],
+    }});
+    const view=codeGraphCategoryProjection(source,['builder-set:A']);
+    expect(view.nodes.map(n=>n.id)).toEqual(['builder-set:A','file:plain']);
+  });
+
   it('retains selected Features and each selected File once without mutating source memberships', () => {
     const source = validateCodeGraphProjection(projection(), 'project-1');
     const before = JSON.stringify(source);

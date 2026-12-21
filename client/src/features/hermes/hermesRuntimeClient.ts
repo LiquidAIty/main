@@ -1,6 +1,6 @@
 /**
  * Entity: Saved Cards
- * Relationship: Projects Card activity from profile-scoped live sessions and subagents when Hermes connects or reports activity.
+ * Relationship: Distinguishes executing sessions from waiting and reconnecting Cards using bounded native activity reads.
  */
 
 import { hermesGateway, hermesProfileClient, hermesRequest } from './hermesHost';
@@ -12,16 +12,18 @@ export type HermesRuntimeSnapshot = {
   executingSessionIds?: readonly string[];
   activeSubagentCount?: number | null;
   activeModelCount: number;
+  waiting?: 'queued' | 'input' | 'resuming';
+  stale?: boolean;
+  lastConfirmedAt?: number;
 };
 
-const RUNNING_STATUSES = new Set(['starting', 'working', 'streaming', 'resuming']);
+const RUNNING_STATUSES = new Set(['working', 'streaming']);
 const RUNTIME_EVENTS = [
   'session.info',
   'message.start',
   'message.complete',
   'subagent.start',
   'subagent.complete',
-  'subagent.progress',
   'sessions.changed',
 ] as const;
 
@@ -35,9 +37,15 @@ function unavailableSnapshot(): HermesRuntimeSnapshot {
 }
 
 export async function readHermesRuntimeSnapshot(profile: string): Promise<HermesRuntimeSnapshot> {
-  const active = await hermesRequest(profile, 'session.active_list', { profile });
-  const sessions = Array.isArray(active.sessions) ? active.sessions : [];
-  const roster = await hermesRequest(profile, 'subagent.roster', { profile }).catch(() => null);
+  const [active, roster] = await Promise.all([
+    hermesRequest(profile, 'session.active_list', { profile }, 15_000),
+    hermesRequest(profile, 'subagent.roster', { profile }, 15_000).catch(() => null),
+  ]);
+  if (!Array.isArray(active?.sessions)) return unavailableSnapshot();
+  const sessions = active.sessions;
+  const waiting = sessions.some(s => s.status === 'waiting') ? 'input'
+    : sessions.some(s => s.status === 'starting') ? 'queued'
+    : sessions.some(s => s.status === 'resuming') ? 'resuming' : undefined;
   const entries = Array.isArray(roster?.sessions) ? roster.sessions : null;
   const activeSubagentCount = entries && entries.every(entry => Number.isSafeInteger(entry.subagents)
     && Number(entry.subagents) >= 0)
@@ -47,6 +55,7 @@ export async function readHermesRuntimeSnapshot(profile: string): Promise<Hermes
   return {
     available: true,
     running: runningRoots + liveSubagents > 0,
+    ...(waiting ? { waiting } : {}),
     streamingSessionIds: sessions.filter(session => session.status === 'streaming').map(session => session.id),
     executingSessionIds: sessions.filter(session => session.status === 'working' || session.status === 'streaming').map(session => session.id),
     activeModelCount: runningRoots + liveSubagents,
@@ -61,6 +70,11 @@ export async function subscribeHermesRuntime(
   let disposed = false;
   const client = hermesProfileClient(profile);
   let generation = 0;
+  let last: HermesRuntimeSnapshot | undefined;
+  const stale = () => {
+    if (!disposed) onSnapshot({ ...unavailableSnapshot(), stale: true,
+      lastConfirmedAt: last?.lastConfirmedAt, waiting: last?.waiting });
+  };
   let refreshInFlight = false;
   let refreshAgain = false;
   let refreshTimer: ReturnType<typeof setTimeout> | null = null;
@@ -75,9 +89,13 @@ export async function subscribeHermesRuntime(
     const started = generation;
     try {
       const snapshot = await readHermesRuntimeSnapshot(profile);
-      if (!disposed && started === generation) onSnapshot(snapshot);
+      if (!disposed && started === generation) {
+        if (!snapshot.available) return stale();
+        last = { ...snapshot, lastConfirmedAt: Date.now() };
+        onSnapshot(last);
+      }
     } catch {
-      if (!disposed && started === generation) onSnapshot(unavailableSnapshot());
+      if (started === generation) stale();
     } finally {
       refreshInFlight = false;
       if (refreshAgain && !disposed) {
@@ -91,7 +109,7 @@ export async function subscribeHermesRuntime(
     refreshTimer = setTimeout(() => {
       refreshTimer = null;
       void refresh();
-    }, 25);
+    }, 180);
   };
 
   const removeListeners = RUNTIME_EVENTS.map(name => client.on(name, scheduleRefresh));
@@ -100,12 +118,12 @@ export async function subscribeHermesRuntime(
     if (state === 'open') scheduleRefresh();
     if (state === 'closed' || state === 'error') {
       generation++;
-      onSnapshot(unavailableSnapshot());
+      stale();
     }
   }));
   if (client.connectionState !== 'open') {
     void hermesGateway(profile).catch(() => {
-      if (!disposed && client.connectionState === 'idle') onSnapshot(unavailableSnapshot());
+      if (client.connectionState === 'idle') stale();
     });
   }
 

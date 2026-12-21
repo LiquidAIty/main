@@ -56,12 +56,14 @@ async def trading_ticker_status_tool(symbol=None, includeStudy=False, *, project
 
 async def trading_advance_ticker_tool(symbol, action, *, projectId, deckId, _callerCardId, _sourceExecution,
                                       qualificationRunId=None, strategy=None, allocatedBudgetUsd=None,
-                                      exitPlan=None, optionSnapshot=None, assignmentId=None, maximumBlocks=None, solutionId=None):
+                                      exitPlan=None, optionSnapshot=None, assignmentId=None, maximumBlocks=None, solutionId=None,
+                                      cashBasket=None):
     from app.python_models.trading_ticker_lifecycle import advance_ticker
     return await _evidence_call(advance_ticker, dict(project=projectId, deck=deckId, card=_callerCardId,
         execution=_sourceExecution, symbol=symbol, action=action, qualification_run_id=qualificationRunId,
         strategy=strategy, allocated_budget_usd=allocatedBudgetUsd, exit_plan=exitPlan,
-        option_snapshot=optionSnapshot, assignment_id=assignmentId, maximum_blocks=maximumBlocks, solution_id=solutionId))
+        option_snapshot=optionSnapshot, assignment_id=assignmentId, maximum_blocks=maximumBlocks, solution_id=solutionId,
+        cash_basket=cashBasket))
 
 
 async def trading_request_ticker_exit_tool(symbol, *, projectId, deckId, _callerCardId, _sourceExecution):
@@ -91,20 +93,25 @@ def _ticker_operations():
     operators = frozenset({'quant-analyst','trading'})
     operations = (
         ('add_ticker', 'Submit an investment ticker', trading_add_ticker_tool, team, False,
-         'Register or reopen the persistent instrument, thesis, evidence and permitted direction. Returns its saved ID and lifecycle status.',
+         'Register the ticker, thesis, evidence and direction once. On the automatic paper account a new long ticker queues one tracking share through Trader. Repeated mentions never add another.',
          dict(symbol=symbol, thesis={'type':'string','minLength':1,'maxLength':3000},
               evidence={'type':'array','minItems':1,'maxItems':64,'items':{'oneOf':[
                   {'type':'string','minLength':1,'maxLength':600},{'type':'object','minProperties':1}]}},
               direction={'type':'string','enum':['long','short','bearish_only']}), ['symbol','thesis','evidence','direction']),
         ('ticker_status', 'Read ticker lifecycle and allocations', trading_ticker_status_tool, team, True,
-         'List submitted instruments, or supply one symbol to inspect its thesis, plan, assignments, holdings, reserved capital, options and execution evidence.',
+         'Omit symbol to list active oneShare assignments with exact IDs, budgets, decisions and nextOpen. Trader also sees the saved plan loss percent. Supply a symbol for holdings and execution evidence.',
          dict(symbol=symbol,includeStudy={'type':'boolean','default':False}), []),
         ('advance_ticker', 'Qualify or manage a ticker assignment', trading_advance_ticker_tool, operators, False,
-         'For a one-share native Swing selection Quant uses qualify, strategy, qualificationRunId=published study UUID, '
-         'solutionId=exact profitable frozen validation, allocatedBudgetUsd and exitPlan {kind: native_exit}. '
-         'Trader alone confirms that exact budget with execute and assignmentId after reviewing capital. '
-         'The paper position waits for the native signal. Never use maximumBlocks for one share. Reconcile confirmed fills and exits.',
+         'On automatic paper accounts Quant uses qualify with symbol and cashBasket (symbol and strategy pairs) for directed swing purchases. Trader sizes by square root of realized profit after prior sales fill, then manages native exits and later entries. '
+         'For a single native strategy use qualify, symbol, strategy (exact bot key), allocatedBudgetUsd and exitPlan {kind: native_exit}. '
+         'Omit both IDs to bind the selected original Work with highest comparable net realized profit and register the ticker if absent. '
+         'Only a pending unapproved one-share proposal can be superseded. For a specific holdout supply both qualificationRunId and solutionId. '
+         'Manual accounts use execute with exact assignmentId and allocatedBudgetUsd. Automatic accounts need no confirmation. Never use maximumBlocks for one share.',
          dict(symbol=symbol, action={'type':'string','enum':['qualify','execute','reconcile','close']},
+              cashBasket={'type':'array','minItems':1,'maxItems':100,'items':{'type':'object',
+                'properties':{'symbol':symbol,'strategy':{'type':'string','minLength':1,'maxLength':120},
+                              'adoptQuantity':{'type':'integer','minimum':1,'description':'Manage these exact existing shares in place, without selling or buying them.'}},
+                'required':['symbol','strategy'],'additionalProperties':False}},
               qualificationRunId=identity, strategy={'type':'string','minLength':1,'maxLength':120},
               solutionId={'type':'string','minLength':1,'maxLength':128,'description':'Frozen native validation receipt ID for one share.'},
               allocatedBudgetUsd={'type':'number','exclusiveMinimum':0},
@@ -496,9 +503,14 @@ async def trading_read_execution_tool(executionId, *, projectId, deckId, _caller
         execution_id=executionId))
 
 
-async def trading_close_execution_tool(executionId, quantity, limitPrice, requestId, timeInForce="day", *, projectId, deckId, _callerCardId,
+async def trading_close_execution_tool(quantity, requestId, executionId=None, limitPrice=None, timeInForce="day", symbol=None, orderType="limit", *, projectId, deckId, _callerCardId,
                                        _sourceExecution):
-    from app.python_models.trading_paper_orders import manage_execution
+    from app.python_models.trading_paper_orders import manage_execution, close_unassigned_stock
+    if orderType=="market" and symbol and executionId is None and limitPrice is None and timeInForce=="day":
+        return await _evidence_call(close_unassigned_stock,dict(project=projectId,deck=deckId,card=_callerCardId,
+            execution=_sourceExecution,symbol=symbol,quantity=quantity,request_id=requestId))
+    if orderType!="limit" or symbol is not None or not executionId or limitPrice is None:
+        raise ApplicationToolError("paper_close_exact_execution_or_unassigned_stock_required")
     return await _evidence_call(manage_execution, dict(project=projectId, deck=deckId, card=_callerCardId,
         execution_id=executionId, quantity=quantity, limit_price=limitPrice, request_id=requestId,
         time_in_force=timeInForce))
@@ -554,10 +566,12 @@ def _evidence_definitions():
          {"executionId": uuid}, ["executionId"]),
         ("close_execution", trading_close_execution_tool, False,
          "Reduce or exit an existing paper execution using its recorded position and exact close request ID. "
-         "For an equity limit eligible only at the opening auction, set timeInForce=opg. The auction may leave it unfilled.",
+         "For a managed limit provide executionId and limitPrice. Set timeInForce=opg for opening auction only. "
+         "To sell a full unassigned long paper stock position use symbol, orderType=market, exact quantity and requestId only. DAY orders outside the session queue with the broker.",
          {"executionId": uuid, "quantity": {"type": "integer", "minimum": 1}, "limitPrice": limit_price, "requestId": uuid,
+          "symbol":{"type":"string","pattern":"^[A-Z][A-Z0-9.]{0,13}$"},"orderType":{"type":"string","enum":["limit","market"]},
           "timeInForce": {"type": "string", "enum": ["day", "opg"], "default": "day"}},
-         ["executionId", "quantity", "limitPrice", "requestId"]),
+         ["quantity", "requestId"]),
         ("read_portfolio_policy", trading_read_portfolio_policy, True,
          "Read the current Project and deck's exact saved Trader allocation settings and separate options guideline. "
          "Returns the saved Card revision. Configured budget is not current broker cash or buying power. No broker access.",
@@ -619,6 +633,7 @@ async def trading_get_state_tool(
         deck_id=deckId,
         card_id=_callerCardId,
         include_broker_state=True,
+        shared_reader=True,
     )
     allocation = state["allocation"]
     positions, orders = state["positions"], state["workingOrders"]
@@ -989,7 +1004,7 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
             canonical_id="trading.get_state",
             title="Read paper trading state",
             description=(
-                "Read current account capital, allocation headroom, broker positions and working orders for Trader. "
+                "Read this Project's paper account capital, allocation headroom, broker positions and working orders. "
                 "Active plan references identify the exact broker plan and Quant selection to reopen. "
                 "Positions, orders, and plan references are paged. Use trading.read_evidence to open a specific revision."
             ),

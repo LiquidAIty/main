@@ -116,11 +116,11 @@ describe('AgentBuilderRail Add Agent control', () => {
 
     act(() => mountedRoot?.render(rail('canvas')));
     expect(button.dataset.iconState).toBe('selected');
-    expect(button.style.color).toBe('rgb(242, 166, 74)');
+    expect(button.style.color).toBe('rgb(221, 167, 125)');
 
     act(() => mountedRoot?.render(rail('canvas', true)));
     expect(button.dataset.iconState).toBe('running');
-    expect(button.style.color).toBe('rgb(34, 184, 199)');
+    expect(button.style.color).toBe('rgb(135, 190, 211)');
 
     act(() => mountedRoot?.render(rail('home', true)));
     expect(button.dataset.iconState).toBe('running');
@@ -349,7 +349,7 @@ describe('AgentBuilderRail product destinations', () => {
     expect(button.dataset.iconState).toBe('selected');
     const glyph = button.querySelector('[data-professional-icon="knowledge"]') as HTMLElement;
     expect(glyph.dataset.iconState).toBe('selected');
-    expect(glyph.style.color).toBe('rgb(242, 166, 74)');
+    expect(glyph.style.color).toBe('rgb(221, 167, 125)');
     const triad = button.querySelector('svg');
     expect(triad?.getAttribute('width')).toBe('22');
     expect(triad?.getAttribute('height')).toBe('22');
@@ -388,7 +388,7 @@ describe('AgentBuilderRail product destinations', () => {
     act(() => button.dispatchEvent(new FocusEvent('focusin', { bubbles: true })));
     expect(button.dataset.iconState).toBe('selected');
     expect((button.querySelector('[data-professional-icon="trading"]') as HTMLElement).style.color)
-      .toBe('rgb(242, 166, 74)');
+      .toBe('rgb(221, 167, 125)');
     act(() => button.dispatchEvent(new FocusEvent('focusout', { bubbles: true })));
     expect(button.dataset.iconState).toBe('inactive');
 
@@ -403,7 +403,7 @@ describe('AgentBuilderRail product destinations', () => {
     act(() => mountedRoot?.render(rail('trading', false)));
     expect(button.dataset.iconState).toBe('selected');
     expect((button.querySelector('[data-professional-icon="trading"]') as HTMLElement).style.color)
-      .toBe('rgb(242, 166, 74)');
+      .toBe('rgb(221, 167, 125)');
     act(() => mountedRoot?.render(rail('canvas', false)));
     expect(button.dataset.iconState).toBe('inactive');
   });

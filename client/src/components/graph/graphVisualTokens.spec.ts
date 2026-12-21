@@ -13,7 +13,7 @@ describe('Solarpunk graph palette contract', () => {
     expect(Object.isFrozen(SOLARPUNK_PALETTE)).toBe(true);
     expect(SOLARPUNK_PALETTE).toEqual({
       sea: '#4FA2AD',
-      sun: '#F2A64A',
+      sun: '#DDA77D',
     });
     expect(GRAPH_THEME.accent.primary).toBe(SOLARPUNK_PALETTE.sea);
     expect(GRAPH_THEME.accent.think).toBe(SOLARPUNK_PALETTE.sea);

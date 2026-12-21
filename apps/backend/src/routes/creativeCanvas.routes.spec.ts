@@ -31,6 +31,19 @@ it('rejects malformed transforms, cycles and identity collisions for either canv
   expect(validCreativeLayout({ ...layout, frames: [frame, frame] })).toBe(false);
 });
 
+it('accepts timed drawing slides and rejects malformed playback controls or executable content', () => {
+  const frame = {id:'slide', parentId:null, name:'Report', x:0,y:0,width:1280,height:720,rotation:0,
+    transition:'turn', seconds:6, caption:'A dated report'};
+  const item = {id:'diagram',type:'diagram',frameId:'slide',pageKey:'diagram',x:0,y:0,width:600,
+    height:300,rotation:0,font:'Inter',fontSize:16,color:'#ffffff',bold:false,italic:false,align:'left'};
+  const check = (a:object,b:object) => validCreativeLayout({frames:[{...frame,...a}], objects:[{...item,...b}], wires:[]});
+  expect(check({},{})).toBe(true);
+  expect(check({transition:'fade'},{type:'svg'})).toBe(true);
+  for (const change of [{seconds:0},{seconds:31},{seconds:2.5},{caption:'x'.repeat(181)},{transition:'script'}])
+    expect(check(change,{})).toBe(false);
+  expect(check({},{script:'run()'})).toBe(false);
+});
+
 it('stores a Book reference only and confines imported media to its Project', () => {
   const item = { type:'book', id:'one', pageKey:'one', frameId:null, x:1, y:2, width:380, height:160, rotation:0,
     symbol:'FSLR', bookId:'64b61f6b-c4de-4eaf-b62c-e85437e6d79b', font:'Inter', fontSize:18, color:'#eeeedd',

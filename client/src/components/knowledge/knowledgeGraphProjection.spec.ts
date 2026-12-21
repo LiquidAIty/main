@@ -451,7 +451,24 @@ describe('knowledge graph projection composition', () => {
     expect(open('thinkgraph:two').projection.nodes.some(n => n.id === 'thinkgraph:two')).toBe(false);
   });
 
-  it('associates Features in the overview and opens Files only on explicit Feature expansion', () => {
+  it('connects a backtested bot through exact ticker references even when no names match', () => {
+    const current=currentProjections({...empty('thinkgraph'),nodes:[
+      {id:'ticker',label:'Company',properties:{}},{id:'different',label:'Bot',properties:{}}
+    ]},empty('knowgraph'));
+    const work={work:'original',ticker:{authority:'thinkgraph',entityId:'ticker'},symbol:'SYM',completed:'2026-01-01'};
+    const code={...empty('thinkgraph'),authority:'codegraph',nodes:[{id:'bot',label:'Bot',properties:{
+      recordKind:'feature',featureName:'Bot',sourceAuthority:'quant-backtest-work',backtests:[work,work],
+    }}]};
+    const graph=composeVisibleGraphLayers(current.thinkgraph,current.knowgraph,code,
+      {...DEFAULT_GRAPH_LAYER_VISIBILITY,codegraph:true});
+    expect(graph.projection.edges).toEqual([expect.objectContaining({
+      source:'thinkgraph:ticker',target:'codegraph:bot',predicate:'BACKTESTED_WITH',
+      properties:expect.objectContaining({workId:'original'}),
+    })]);
+    expect(graph.codeNodeVariants?.has('thinkgraph:different')).toBe(false);
+  });
+
+  it('associates independent Features in the overview and opens Files only on explicit Feature expansion', () => {
     const current = currentProjections(
       {
         ...empty('thinkgraph'),
@@ -486,9 +503,9 @@ describe('knowledge graph projection composition', () => {
 
     const codeOn = composeVisibleGraphLayers(current.thinkgraph, current.knowgraph, code,
       { ...DEFAULT_GRAPH_LAYER_VISIBILITY, codegraph: true });
-    expect(codeOn.projection.nodes.map(node => node.label)).toEqual(['Shared']);
+    expect(codeOn.projection.nodes.map(node => node.id)).toEqual(['codegraph:feature%3Ashared','node-name:Shared']);
     expect(codeOn.codeNodeVariants?.get('node-name:Shared')?.id).toBe('feature:shared');
-    expect(codeOn.projection.nodes[0].material_code_present).toBe(true);
+    expect(codeOn.projection.nodes[1].material_code_present).toBe(true);
 
     const withCode = composeVisibleGraphLayers(
       current.thinkgraph,

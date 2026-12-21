@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="960" viewBox="0 0 1440 960" role="img" aria-labelledby="title desc">
+  <title id="title">LiquidAIty system overview</title>
+  <desc id="desc">A durable Project connects saved Cards through Hermes and presents four knowledge surfaces with distinct owners.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#101720"/>
+      <stop offset="1" stop-color="#080b10"/>
+    </linearGradient>
+    <linearGradient id="panel" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1b2530"/>
+      <stop offset="1" stop-color="#121920"/>
+    </linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="9" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <style>
+      .sans{font-family:Inter,Segoe UI,Arial,sans-serif}
+      .title{font-size:52px;font-weight:650;fill:#f4f3ef}
+      .sub{font-size:22px;fill:#aeb8c2}
+      .label{font-size:14px;font-weight:700;letter-spacing:2px;fill:#e9a978}
+      .head{font-size:25px;font-weight:650;fill:#f0f3f5}
+      .body{font-size:17px;fill:#aeb8c2}
+      .small{font-size:14px;fill:#84919d}
+      .card{fill:url(#panel);stroke:#34424f;stroke-width:1.5}
+      .gold{stroke:#e9a978}
+      .cyan{stroke:#53c3d1}
+    </style>
+  </defs>
+  <rect width="1440" height="960" rx="32" fill="url(#bg)"/>
+  <circle cx="1260" cy="90" r="200" fill="#1c4150" opacity=".16"/>
+  <circle cx="175" cy="820" r="210" fill="#9d603d" opacity=".08"/>
+
+  <text class="sans label" x="86" y="94">LIQUIDAITY / PROJECT WORKBENCH</text>
+  <text class="sans title" x="86" y="160">Work that keeps its context.</text>
+  <text class="sans sub" x="86" y="205">Durable Projects, saved agents, explicit connections, attributable knowledge.</text>
+
+  <rect x="74" y="264" width="1292" height="386" rx="26" fill="#0d1319" stroke="#394651" stroke-width="2"/>
+  <text class="sans label" x="108" y="309">PROJECT</text>
+  <text class="sans small" x="108" y="338">Saved Card identity + topology + bounded context</text>
+
+  <path d="M398 455 C450 455 455 408 508 408" fill="none" stroke="#e9a978" stroke-width="4" opacity=".9"/>
+  <path d="M398 469 C455 469 458 540 508 540" fill="none" stroke="#54c5d2" stroke-width="4" opacity=".86"/>
+  <path d="M720 408 C772 408 772 455 824 455" fill="none" stroke="#e9a978" stroke-width="4" opacity=".72"/>
+  <path d="M720 540 C772 540 772 482 824 482" fill="none" stroke="#54c5d2" stroke-width="4" opacity=".72"/>
+  <path d="M1036 465 C1076 465 1075 430 1115 430" fill="none" stroke="#65717c" stroke-width="2" stroke-dasharray="7 8"/>
+  <path d="M1036 482 C1076 482 1075 530 1115 530" fill="none" stroke="#65717c" stroke-width="2" stroke-dasharray="7 8"/>
+
+  <rect class="card" x="118" y="376" width="280" height="174" rx="20"/>
+  <circle cx="150" cy="415" r="8" fill="#e9a978" filter="url(#glow)"/>
+  <text class="sans head" x="174" y="424">Main</text>
+  <text class="sans body" x="148" y="462">Human-facing conversation</text>
+  <text class="sans body" x="148" y="490">and bounded orchestration</text>
+  <text class="sans small" x="148" y="524">Hermes session and delivery</text>
+
+  <rect class="card" x="508" y="332" width="212" height="152" rx="20"/>
+  <text class="sans head" x="540" y="377">Builder</text>
+  <text class="sans body" x="540" y="414">Builds from context</text>
+  <text class="sans small" x="540" y="450">Saved Card authority</text>
+  <rect class="card" x="508" y="500" width="212" height="112" rx="20"/>
+  <text class="sans head" x="540" y="546">Team + specialists</text>
+  <text class="sans small" x="540" y="581">Explicit saved connections</text>
+
+  <rect class="card" x="824" y="368" width="212" height="166" rx="20"/>
+  <text class="sans head" x="856" y="415">Hermes</text>
+  <text class="sans body" x="856" y="452">Profiles, sessions,</text>
+  <text class="sans body" x="856" y="480">delivery, execution</text>
+  <text class="sans small" x="856" y="514">No second agent runtime</text>
+
+  <rect class="card" x="1115" y="354" width="212" height="152" rx="20"/>
+  <text class="sans head" x="1147" y="399">Provider graphs</text>
+  <text class="sans body" x="1147" y="436">Keep their owners</text>
+  <text class="sans small" x="1147" y="472">Access is inspected</text>
+  <rect class="card" x="1115" y="520" width="212" height="92" rx="20"/>
+  <text class="sans head" x="1147" y="559">People</text>
+  <text class="sans small" x="1147" y="587">Choose the task</text>
+
+  <text class="sans label" x="86" y="718">FOUR SURFACES / FOUR AUTHORITIES</text>
+
+  <rect x="82" y="748" width="300" height="126" rx="18" fill="#111922" stroke="#35434e"/>
+  <circle cx="112" cy="782" r="5" fill="#e9a978"/>
+  <text class="sans head" x="132" y="791">ThinkGraph</text>
+  <text class="sans body" x="108" y="830">Reasoning / Engraphis</text>
+  <text class="sans small" x="108" y="856">Project ideas and decisions</text>
+
+  <rect x="412" y="748" width="300" height="126" rx="18" fill="#111922" stroke="#35434e"/>
+  <circle cx="442" cy="782" r="5" fill="#53c3d1"/>
+  <text class="sans head" x="462" y="791">KnowGraph</text>
+  <text class="sans body" x="438" y="830">Evidence / Graphiti</text>
+  <text class="sans small" x="438" y="856">Sources and provenance</text>
+
+  <rect x="742" y="748" width="300" height="126" rx="18" fill="#111922" stroke="#35434e"/>
+  <circle cx="772" cy="782" r="5" fill="#e9a978"/>
+  <text class="sans head" x="792" y="791">CodeGraph</text>
+  <text class="sans body" x="768" y="830">Structure / Codebase Memory</text>
+  <text class="sans small" x="768" y="856">Repository relationships</text>
+
+  <rect x="1072" y="748" width="286" height="126" rx="18" fill="#111922" stroke="#35434e"/>
+  <circle cx="1102" cy="782" r="5" fill="#53c3d1"/>
+  <text class="sans head" x="1122" y="791">AgentGraph</text>
+  <text class="sans body" x="1098" y="830">Topology / AGE</text>
+  <text class="sans small" x="1098" y="856">Saved edges + observations</text>
+</svg>

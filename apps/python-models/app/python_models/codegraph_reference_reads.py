@@ -2,7 +2,9 @@
 # Entity: CodeGraph
 # Relationship: Reconciles the authorized checkout's annotations and exact source fingerprints with per-file CBM coverage, callers and dependencies.
 # Entity: Builder Card
-# Relationship: This file fixes in-app CodeGraph reads to the persisted Builder Card identity, revision, deck, and exact saved CBM grants.
+# Relationship: Groups authorized source references for Builder using the saved Card identity, revision, deck and exact CBM grants.
+# Entity: Automated Trading Bots
+# Relationship: Connects completed Project backtest Works to ticker and bot provider IDs and available current implementation paths.
 # Entity: Tool Catalog
 # Relationship: This file checks each required CBM operation against Builder's saved tool ceiling before opening the authenticated graph-read session.
 # Entity: Project Knowledge Graph
@@ -327,7 +329,7 @@ def _eligible_source_path(value: str) -> bool:
         return ":" not in path and Path(path).suffix.lower() in {".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"}
     if path in {"vite.config.ts", "packages/nx-joomla/workspace/build.cjs"}:
         return True
-    if not parts or parts[0] not in {"apps", "client", "services"}:
+    if not parts or parts[0] not in {"apps", "client", "services", "builder-starters"}:
         return False
     if any(part in _EXCLUDED_SOURCE_PARTS for part in parts):
         return False
@@ -396,8 +398,8 @@ def _strategy_contributions(context: dict[str, Any], paths: list[str]) -> list[d
         (prefix + "quant_pine.py", "workbench_daily"): (
             "Swing Trading Bots", "Dispatches supported daily Swing configurations through PineWASM.",
         ),
-        (prefix + "indicator_bot_rules.py", "registered_daily_config"): (
-            "RSI mean reversion", "Resolves the registered RSI mean-reversion entry and exit rules.",
+        (prefix + "trading_backtest.py", "_run"): (
+            "RSI mean reversion", "Loads the RSI template through StrategyRules when the backtest has no custom strategy.",
         ),
         (prefix + "native_intraday_rules.py", "_scalp_orders"): (
             "Opening Range Breakout", "Produces the registered ORB VWAP retest assignments.",
@@ -449,6 +451,97 @@ def _strategy_contributions(context: dict[str, Any], paths: list[str]) -> list[d
     return contributions
 
 
+def builder_code_sets(contributions: list[dict[str, Any]]) -> dict[str, list[str]]:
+    """Use only authored feature memberships in this checkout. Sets never confer file access."""
+    groups: dict[str, set[str]] = {}
+    models = "apps/python-models/app/python_models/"
+    trading = {item["filePath"] for item in contributions if item["feature"] == "Trading"}
+    if models + "forecast_components.py" in trading:
+        from app.python_models.forecast_components import COMPONENTS
+        from app.python_models.forecast_model_audit import model_implementation
+
+        for spec in COMPONENTS.values():
+            path = models + model_implementation(spec)
+            if path in trading:
+                groups.setdefault("Forecast models", set()).add(path)
+    # Exact reviewed source memberships. A checkout may contain only a subset.
+    research = {
+        "Forecasts": ("forecast_components", "forecast_features", "forecast_workbench", "forecast_model_audit",
+                      "trading_forecast", "adaptive_trade_forecasts", "quant_forecast_batch", "quant_rolling_forecasts",
+                      "quant_study_forecasts", "trading_forecast_qualification", "trading_forecast_validation",
+                      "trading_workbench_runs", "forecast_neural", "forecast_estimators", "forecast_jev", "trading_statistics"),
+        "Backtests": ("trading_backtest", "quant_backtests", "quant_count_studies", "quant_optimization",
+                      "quant_pine", "quant_study_runner", "quant_study_policy", "quant_study_archive",
+                      "quant_queue_results", "forecast_workbench", "workbench_bots", "daily_strategy_rules",
+                      "indicator_bot_rules", "native_intraday_rules", "quant_works", "quant_work_view"),
+    }
+    for name, owners in research.items():
+        members = trading.intersection(models + name + ".py" for name in owners)
+        if members:
+            groups[name] = members
+    for item in contributions:
+        feature, path = item["feature"], item["filePath"]
+        if feature in {"Agent Builder", "Agent Canvas", "Agent Input", "Agent Messaging", "AgentGraph",
+                       "Main Chat", "Card Terminals", "Saved Cards", "Card Scripts", "Creative Canvas",
+                       "Trading", "Portfolio", "Building Modeling", "WorldView", "Project Knowledge Graph",
+                       "Builder Card", "CodeGraph", "Agent UI"} and path.endswith((".tsx", ".jsx")):
+            groups.setdefault("Agent interfaces", set()).add(path)
+        if feature in {"Card Python", "Card Scripts", "Card Skills", "Card Prompts", "Builder Card",
+                       "Automated Trading Bots", "Agent Code"}:
+            groups.setdefault("Agent code", set()).add(path)
+        if feature == "Automated Trading Bots" or (feature == "Trading" and path in {
+            models + "indicator_bot_rules.py", models + "daily_strategy_rules.py", models + "native_intraday_rules.py",
+            models + "workbench_bots.py", models + "quant_pine.py", models + "trading_backtest.py",
+        }):
+            groups.setdefault("Trading bots", set()).add(path)
+        if feature == "Creative Canvas":
+            groups.setdefault("Home publications", set()).add(path)
+        if feature == "Builder Card" and path.startswith("builder-starters/"):
+            groups.setdefault("Builder starters", set()).add(path)
+    return {name: sorted(members) for name, members in sorted(groups.items())}
+
+
+def _backtested_bots(context, paths):
+    """One current code node per bot. Work IDs identify history, never the current source revision."""
+    from app.python_models.postgres import connect_postgres
+    from app.python_models.quant_works import ORIGIN, _source
+
+    with connect_postgres(autocommit=False) as db, db.cursor() as cursor:
+        cursor.execute("SET TRANSACTION READ ONLY")
+        cursor.execute("SET LOCAL statement_timeout = '5s'")
+        cursor.execute("""
+            SELECT DISTINCT ON (details#>>'{result,bot}', details->'subjectRef', details->'botRef',
+                                details#>>'{result,rule}', details#>>'{result,engine}')
+                details#>>'{result,bot}', details#>>'{result,botName}', details#>>'{result,rule}',
+                details#>>'{result,engine}', details->'subjectRef', details->'botRef', record_id::text,
+                details#>>'{result,ticker}', details#>>'{result,study}', details#>>'{result,completed}'
+            FROM ag_catalog.agent_records
+            WHERE project_id=%s AND deck_id=%s AND record_kind='subject_work'
+              AND details->>'origin'=%s AND details#>>'{result,status}'='completed'
+            ORDER BY details#>>'{result,bot}', details->'subjectRef', details->'botRef',
+                     details#>>'{result,rule}', details#>>'{result,engine}', event_at DESC, record_id
+            LIMIT 2001
+        """, (context["projectId"], context["deckId"], ORIGIN))
+        rows = cursor.fetchall()
+    bots = {}
+    for key, name, rule, engine, ticker, bot, work, symbol, study, completed in rows[:2000]:
+        if not key or not work or not symbol or not all(isinstance(ref, dict)
+                and ref.get("authority") in ("thinkgraph", "knowgraph") and ref.get("entityId") for ref in (ticker, bot)):
+            continue
+        files, _ = _source(key, rule, engine)
+        members = sorted(paths.intersection(files))
+        item = bots.setdefault(key, {"id": "backtested-bot:" + quote(key, safe=""), "label": name or key,
+            "type": "Feature", "etype": "Feature", "authority": "codegraph", "properties": {
+                "recordKind": "feature", "featureName": name or key, "botId": key, "memberFilePaths": [],
+                "category": "Backtested bots", "sourceAuthority": "quant-backtest-work", "backtests": []}})
+        props = item["properties"]
+        props["memberFilePaths"] = sorted(set(props["memberFilePaths"]).union(members))
+        props["memberCount"] = len(props["memberFilePaths"])
+        props["backtests"].append({"ticker": ticker, "bot": bot, "symbol": symbol, "work": work,
+                                   "study": study, "completed": completed, "currentFiles": members})
+    return list(bots.values()), len(rows) > 2000
+
+
 def _category_source_paths(context: dict[str, Any]) -> list[str]:
     """Ask CBM for authored category declarations, never walk the repository."""
     paths: set[str] = set()
@@ -461,7 +554,7 @@ def _category_source_paths(context: dict[str, Any]) -> list[str]:
             calls=[("cbm.search_code", {
                 **_provider_scope(context), "pattern": "Entity:",
                 **({} if repository.scoped() else {
-                    "path_filter": r"^(apps|client|services|agent-products|scripts|integrations|deploy|skills|\.agents/skills|packages)/|^vite\.config\.ts$",
+                    "path_filter": r"^(apps|client|services|builder-starters|agent-products|scripts|integrations|deploy|skills|\.agents/skills|packages)/|^vite\.config\.ts$",
                 }),
                 "mode": "files", "format": "json", "result_limit": 200,
                 **offsets, "raw_limit": 200, "max_output_tokens": 16000,
@@ -491,7 +584,7 @@ def _checkout_source_paths(root: Path | None = None) -> set[str] | None:
     if not git.exists() or (repository.scoped() and (not git.is_dir() or git.is_symlink())):
         return None
     paths = [] if repository.scoped() else [
-        "apps", "client", "services", "agent-products", "scripts", "integrations", "deploy",
+        "apps", "client", "services", "builder-starters", "agent-products", "scripts", "integrations", "deploy",
         "skills", ".agents/skills", "packages", "vite.config.ts",
     ]
     try:
@@ -714,7 +807,25 @@ def _read_codegraph_projection(context: dict[str, Any]) -> dict[str, Any]:
         })
     edges: list[dict[str, Any]] = []
 
-    revision_material = json.dumps(contributions, sort_keys=True)
+    code_sets = builder_code_sets(contributions)
+    for name, members in code_sets.items():
+        nodes.append({
+            "id": "builder-set:" + quote(name, safe=""), "label": name, "type": "Feature",
+            "etype": "Feature", "authority": "codegraph",
+            "properties": {"recordKind": "feature", "featureName": name, "memberFilePaths": members,
+                           "memberCount": len(members), "category": "Builder code sets",
+                           "sourceAuthority": "builder-code-set"},
+        })
+    bots = []
+    if "Trading bots" in code_sets and "cbm.query_graph" in context["tools"]:
+        try:
+            bots, more = _backtested_bots(context, set(contributions_by_path))
+            nodes.extend(bots)
+            if more:
+                header_errors.append({"purpose":"backtests","operation":"subject_work","code":"codegraph_bot_links_partial"})
+        except Exception:
+            header_errors.append({"purpose":"backtests","operation":"subject_work","code":"codegraph_bot_links_unavailable"})
+    revision_material = json.dumps([contributions, code_sets, bots], sort_keys=True)
     revision = hashlib.sha256(revision_material.encode("utf-8")).hexdigest()
     errors: list[dict[str, str]] = list(header_errors)
     if freshness_error and feature_members:
@@ -731,13 +842,14 @@ def _read_codegraph_projection(context: dict[str, Any]) -> dict[str, Any]:
         "metadata": {
             "discoveryAuthority": "git.ls-files" if use_checkout else "cbm.search_code",
             "featureAuthority": "inline-source-comments",
+            "builderCodeSets": code_sets,
             "cbmHeaderFileCount": matched,
             "checkoutFileCount": len(checkout) if checkout is not None else None,
             "additionalSourceCount": None if use_checkout else len(additional),
             "unclassifiedFiles": unclassified,
             "eligibleFileCount": len(file_paths),
             "classifiedFileCount": len(contributions_by_path),
-            "featureCount": len(feature_members),
+            "featureCount": len(nodes),
             "contributionCount": len(contributions),
             "revisionPurpose": "presentation-staleness-only",
         },

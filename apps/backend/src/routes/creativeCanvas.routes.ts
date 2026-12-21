@@ -1,6 +1,6 @@
 /**
  * Entity: Creative Canvas
- * Relationship: Stores owner-scoped Project canvas geometry with revision checks, independently of Card topology and wiki content.
+ * Relationship: Stores owner-scoped Project geometry, drawings and optional slide timing with revision checks, independently of Card topology and wiki content.
  */
 import { Router } from 'express';
 import { pool } from '../db/pool';
@@ -53,9 +53,12 @@ export function validCreativeLayout(layout: any): boolean {
       || !(f.parentId === null || typeof f.parentId === 'string' && layout.frames.some((p: any) => p.id === f.parentId && p.id !== f.id))
       || typeof f.name !== 'string' || f.name.length > 120
       || (f.inPresentation !== undefined && typeof f.inPresentation !== 'boolean')
-      || Object.keys(f).some(key => !['id', 'parentId', 'name', 'x', 'y', 'width', 'height', 'rotation', 'inPresentation'].includes(key)))
+      || (f.seconds !== undefined && (!Number.isInteger(f.seconds) || f.seconds < 2 || f.seconds > 30))
+      || (f.caption !== undefined && (typeof f.caption !== 'string' || f.caption.length > 180))
+      || (f.transition !== undefined && !['turn', 'fade', 'cut'].includes(f.transition))
+      || Object.keys(f).some(key => !['id', 'parentId', 'name', 'x', 'y', 'width', 'height', 'rotation', 'inPresentation', 'seconds', 'caption', 'transition'].includes(key)))
     || hasFrameCycle(layout.frames)
-    || layout.objects.some((o: any) => !o || typeof o.id !== 'string' || !['text', 'image', 'pdf', 'svg', 'book'].includes(o.type)
+    || layout.objects.some((o: any) => !o || typeof o.id !== 'string' || !['text', 'image', 'pdf', 'svg', 'diagram', 'book'].includes(o.type)
       || ![o.x, o.y, o.width, o.height, o.rotation].every(Number.isFinite) || o.width < 0.001 || o.height < 0.001
       || o.width > 10000 || o.height > 10000 || typeof o.pageKey !== 'string' || o.pageKey !== o.id
       || (o.frameId !== null && !layout.frames.some((f: any) => f.id === o.frameId))

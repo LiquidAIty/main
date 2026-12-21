@@ -1,11 +1,12 @@
 /**
  * Entity: Magnetic Membership
- * Relationship: Renders Magnetic's existing bus and handles with a subtle active outline for native execution.
+ * Relationship: Renders Magnetic's bus, queue entry and active outline for confirmed native execution.
  * Entity: Card Topology
  * Relationship: This file exposes the distinct connection handles used to author Magnetic's orange addressability and blue worker membership on the saved Card canvas.
  */
 
 import { Handle, Position } from '@xyflow/react';
+import QueueLeaf, { type QueueLeafData } from './QueueLeaf';
 
 const leftHandles = [
   { id: 'bus-in-1', top: 48 },
@@ -47,7 +48,7 @@ const rightHandleStyle = {
   border: '1px solid rgba(191, 255, 250, 0.5)',
 };
 
-export default function MagenticBusNode({ data }: { data?: { isRuntimeActive?: boolean } } = {}) {
+export default function MagenticBusNode({ data }: { data?: { isRuntimeActive?: boolean; queueLeaf?: QueueLeafData } } = {}) {
   const running = data?.isRuntimeActive === true;
   return (
     <div
@@ -63,6 +64,7 @@ export default function MagenticBusNode({ data }: { data?: { isRuntimeActive?: b
         backdropFilter: 'blur(10px)',
       }}
     >
+      <QueueLeaf item={data?.queueLeaf} bus />
       <div
         aria-hidden="true"
         style={{

@@ -11,10 +11,11 @@
  * Entity: KnowGraph
  * Relationship: This file preserves exact Graphiti Entity and relationship identities as KnowGraph members of the shared presentation.
  * Entity: CodeGraph
- * Relationship: Joins declared categories to unambiguous Entities and preserves the originating Entity beside a selected File's direct CBM connections.
+ * Relationship: Keeps Code nodes distinct, connects completed backtests by exact Project subject IDs and preserves file connections.
  */
 
 import { entitySignalTimes } from './knowledgeRange';
+import { codeFeatureIncludes } from './codeGraphProjection';
 import { GRAPH_THEME } from '../graph/graphVisualTokens';
 import {
   isCanonicalEntityDirectory,
@@ -601,10 +602,7 @@ export function composeVisibleGraphLayers(
   const codeNodeVariants = new Map<string, GraphProjectionNode>();
   const codeEdgeVariants = new Map<string, GraphProjectionEdge>();
   const visualNodeIdByCodeProviderMember = new Map<string, string>();
-  const entitiesByName = new Map<string, GraphProjectionNode[]>();
-  for (const node of joined.projection.nodes) {
-    entitiesByName.set(node.label, [...(entitiesByName.get(node.label) || []), node]);
-  }
+  const executionEdges = new Map<string, GraphProjectionEdge>();
   const entityCandidates = joined.projection.nodes.map(node => ({ id: node.id, label: node.label }));
   const fuzzyMatches = new Map<string, EntityNameMatch>();
   const matchFeature = (featureName: string) => {
@@ -615,7 +613,8 @@ export function composeVisibleGraphLayers(
   const associatedKnowledgeIds = new Set<string>();
   const expandedFeature = codeProjection.nodes.find(node => node.id === expandedCodeFeatureId
     && node.properties?.recordKind === 'feature');
-  const originMatch = expandedFeature && layerVisibility.codegraph && originEntityId
+  const originMatch = expandedFeature && expandedFeature.properties?.sourceAuthority !== 'builder-code-set'
+    && expandedFeature.properties?.sourceAuthority !== 'quant-backtest-work' && layerVisibility.codegraph && originEntityId
     ? matchFeature(String(expandedFeature.properties?.featureName)) : undefined;
   const origin = originMatch?.status === 'matched' && originMatch.entity?.id === originEntityId
     ? joined.projection.nodes.find(node => node.id === originEntityId) : undefined;
@@ -625,8 +624,7 @@ export function composeVisibleGraphLayers(
     visualNodeIdByCodeProviderMember.set(expandedFeature.id, origin.id);
   }
   const expandedIds = new Set(codeProjection.nodes.filter(node => node.properties?.recordKind === 'file'
-    && (expandedFileId ? node.id === expandedFileId : Array.isArray(node.properties.features)
-      && node.properties.features.includes(expandedFeature?.properties?.featureName))).map(node => node.id));
+    && (expandedFileId ? node.id === expandedFileId : codeFeatureIncludes(expandedFeature,node))).map(node => node.id));
   const seeds = new Set(expandedIds);
   if (expandedFeature) for (const edge of codeProjection.edges) {
     if (edge.properties?.structuralAuthority !== 'cbm' || !['CALLS', 'IMPORTS'].includes(edge.predicate)) continue;
@@ -638,15 +636,36 @@ export function composeVisibleGraphLayers(
     : codeProjection.nodes.filter(node => node.properties?.recordKind === 'feature');
   const codeNodes = layerVisibility.codegraph
     ? codeRecords.flatMap(node => {
-      const match = !expandedFeature ? matchFeature(String(node.properties?.featureName)) : undefined;
+      const backtests = node.properties?.sourceAuthority === 'quant-backtest-work' ? node.properties.backtests : null;
+      const match = !expandedFeature && !backtests && node.properties?.sourceAuthority !== 'builder-code-set'
+        ? matchFeature(String(node.properties?.featureName)) : undefined;
       const joinedEntity = match?.status === 'matched' && match.entity
         ? joined.projection.nodes.find(entity => entity.id === match.entity?.id) : undefined;
-      const visualId = joinedEntity?.id || codeProviderRenderId(node.id);
+      const visualId = codeProviderRenderId(node.id);
       codeNodeVariants.set(visualId, node);
       visualNodeIdByCodeProviderMember.set(node.id, visualId);
       if (joinedEntity) {
         associatedKnowledgeIds.add(joinedEntity.id);
-        return [];
+        // Retain the existing Inspector shortcut. Code always has its own selectable node.
+        if (!codeNodeVariants.has(joinedEntity.id)) codeNodeVariants.set(joinedEntity.id, node);
+      }
+      if (Array.isArray(backtests)) for (const work of backtests) {
+        if (!work?.work) continue;
+        for (const role of ['ticker','bot'] as const) {
+          const ref=work[role];
+          if (!ref?.entityId || !['thinkgraph','knowgraph'].includes(ref.authority)) continue;
+          const source=joined.visualNodeIdByProviderMember.get(providerMemberKey(ref.authority,ref.entityId));
+          if (!source) continue;
+          const predicate=role==='ticker'?'BACKTESTED_WITH':'BOT_IMPLEMENTATION';
+          const id=codeProviderRenderId(JSON.stringify([source,predicate,node.id]));
+          if(executionEdges.has(id))continue;
+          const link:GraphProjectionEdge={id,source,target:visualId,predicate,layer:'codegraph',
+            properties:{evidence:'Completed backtest Work '+work.work+' · '+work.symbol+' · '+work.completed,
+              workId:work.work, studyId:work.study, relationship:role==='ticker'?
+                'Historical simulation with this bot':'Bot subject of this saved simulation. Source files show current code.'}};
+          executionEdges.set(id,link);
+          codeEdgeVariants.set(id,link);
+        }
       }
       return [{
         ...node, id: visualId, authority: 'codegraph' as const,
@@ -678,7 +697,7 @@ export function composeVisibleGraphLayers(
   const nodes = [...codeNodes, ...knowledgeNodes.map(node => ({
     ...node, material_code_present: associatedKnowledgeIds.has(node.id),
   }))];
-  const edges = [...(expandedFeature ? [] : joined.projection.edges), ...codeEdges];
+  const edges = [...(expandedFeature ? [] : joined.projection.edges), ...executionEdges.values(), ...codeEdges];
   return {
     ...joined,
     projection: {

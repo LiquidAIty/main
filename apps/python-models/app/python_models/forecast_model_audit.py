@@ -1,5 +1,7 @@
 # Entity: Trading
 # Relationship: Describes each Workbench model's native measurement and reads its model-review evidence without changing forecast or Count behavior.
+# Entity: CodeGraph
+# Relationship: Identifies the implementation file for each registered model without querying forecast receipts.
 
 from functools import lru_cache
 from hashlib import sha256
@@ -175,6 +177,13 @@ def _requirements(spec):
     return '. '.join(requirements) + '.'
 
 
+def model_implementation(spec):
+    return ('forecast_neural.py' if spec.group in ('Neural', 'Foundation') and spec.task != 'ohlc' else
+            'trading_forecast.py' if spec.task == 'ohlc' else
+            'forecast_jev.py' if spec.task == 'direction_sequence' or spec.method == 'jev' else
+            'trading_statistics.py' if spec.method == 'garch' else 'forecast_estimators.py')
+
+
 def read_forecast_model_audit(project, deck, card):
     """One read-only view of the scoped Workbench evidence and the frozen study."""
     with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
@@ -218,10 +227,7 @@ def read_forecast_model_audit(project, deck, card):
         status = ('Unavailable in current catalog' if model['unavailableReason'] else
                   'Completed Workbench evidence' if saved or any(run['status'] == 'complete' for run in runs) else
                   'Current recipe configured; completed run unverified')
-        implementation = ('forecast_neural.py' if spec.group in ('Neural', 'Foundation') and spec.task != 'ohlc' else
-                          'trading_forecast.py' if spec.task == 'ohlc' else
-                          'forecast_jev.py' if spec.task == 'direction_sequence' or spec.method == 'jev' else
-                          'trading_statistics.py' if spec.method == 'garch' else 'forecast_estimators.py')
+        implementation = model_implementation(spec)
         frames = [] if spec.reason else [frame for frame in FRAMES
             if frame in model.get('supportedTimeframes', FRAMES)
             and (spec.method != 'har_rv' or frame == '1Day')]

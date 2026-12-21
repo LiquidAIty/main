@@ -119,7 +119,7 @@ describe('AgentCardNode shared Card geometry', () => {
     expect(mark.querySelector('[data-professional-icon="hedger"]')).not.toBeNull();
     expect(mark.dataset.running).toBe('false');
     expect(mark.dataset.iconState).toBe('selected');
-    expect(mark.style.color).toBe('rgb(242, 166, 74)');
+    expect(mark.style.color).toBe('rgb(221, 167, 125)');
     expect(mark.style.opacity).toBe('1');
     rerender(<AgentCardNode data={{...data,isRuntimeActive:true}} selected/>);
     expect(mark.dataset.running).toBe('true');
@@ -129,14 +129,14 @@ describe('AgentCardNode shared Card geometry', () => {
     expect(mark.dataset.iconState).toBe('running');
     rerender(<AgentCardNode data={{...data,isRuntimeActive:false}} selected/>);
     expect(mark.dataset.iconState).toBe('selected');
-    expect(mark.style.color).toBe('rgb(242, 166, 74)');
+    expect(mark.style.color).toBe('rgb(221, 167, 125)');
     rerender(<AgentCardNode data={{...data,isRuntimeActive:false}}/>);
     expect(mark.dataset.iconState).toBe('inactive');
     expect(mark.style.color).toBe('rgb(208, 208, 208)');
     expect(mark.style.opacity).toBe('0.52');
     rerender(<AgentCardNode data={{...data,isInspecting:true}}/>);
     expect(mark.dataset.iconState).toBe('selected');
-    expect(mark.style.color).toBe('rgb(242, 166, 74)');
+    expect(mark.style.color).toBe('rgb(221, 167, 125)');
   });
 
   it('removes the glyph for No Icon and keeps custom artwork selections on ThinkGraph, KnowGraph and Designer', () => {
@@ -275,7 +275,7 @@ describe('AgentCardNode shared Card geometry', () => {
     const activeShadow = card.style.boxShadow;
     expect(screen.getByTestId('active-agent-count').textContent).toBe('1');
     expect(activeShadow).toContain('rgba(55,173,170');
-    expect(activeShadow).not.toContain('242, 166, 74');
+    expect(activeShadow).not.toContain('221, 167, 125');
 
     rerender(
       <AgentCardNode

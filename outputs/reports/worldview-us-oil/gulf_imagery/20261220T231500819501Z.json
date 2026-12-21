@@ -1,0 +1,118 @@
+{
+  "source": "gulf_imagery",
+  "sourceUrl": "https://earth-search.aws.element84.com/v1/search?collections=sentinel-2-l2a&bbox=-95.22%2C29.69%2C-95.05%2C29.77&limit=8&datetime=..%2F2026-12-20T23%3A59%3A59Z",
+  "provider": "Copernicus Sentinel-2 / Earth Search",
+  "stream": "physical_economic_observation",
+  "retrievedAt": "2026-12-20T23:15:00.819501+00:00",
+  "vintageDate": null,
+  "upstreamLastModified": null,
+  "availableToStudyAt": "2026-12-20T23:15:00.819501+00:00",
+  "sourceCount": 8,
+  "records": [
+    {
+      "scene": "S2A_15RTN_20261218_1_L2A",
+      "acquiredAt": "2026-12-18T17:15:35.317000Z",
+      "date": "2026-12-18",
+      "catalogCreatedAt": "2026-12-18T23:25:41.297Z",
+      "catalogUpdatedAt": "2026-12-18T23:25:41.297Z",
+      "tileCloudPercent": 97.879148,
+      "preview": "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/15/R/TN/2026/12/S2A_15RTN_20261218_1_L2A/preview.jpg",
+      "externalFloatingRoofMeasurement": null,
+      "fillChange": null,
+      "quality": "Regional image. No verified roof geometry, contents or shadow calibration."
+    },
+    {
+      "scene": "S2A_15RUN_20261218_1_L2A",
+      "acquiredAt": "2026-12-18T17:15:27.965000Z",
+      "date": "2026-12-18",
+      "catalogCreatedAt": "2026-12-18T23:19:57.950Z",
+      "catalogUpdatedAt": "2026-12-18T23:19:57.950Z",
+      "tileCloudPercent": 75.253314,
+      "preview": "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/15/R/UN/2026/12/S2A_15RUN_20261218_1_L2A/preview.jpg",
+      "externalFloatingRoofMeasurement": null,
+      "fillChange": null,
+      "quality": "Regional image. No verified roof geometry, contents or shadow calibration."
+    },
+    {
+      "scene": "S2A_15RTP_20261218_1_L2A",
+      "acquiredAt": "2026-12-18T17:15:21.273000Z",
+      "date": "2026-12-18",
+      "catalogCreatedAt": "2026-12-18T23:28:11.903Z",
+      "catalogUpdatedAt": "2026-12-18T23:28:11.903Z",
+      "tileCloudPercent": 52.017391,
+      "preview": "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/15/R/TP/2026/12/S2A_15RTP_20261218_1_L2A/preview.jpg",
+      "externalFloatingRoofMeasurement": null,
+      "fillChange": null,
+      "quality": "Regional image. No verified roof geometry, contents or shadow calibration."
+    },
+    {
+      "scene": "S2A_15RUP_20261218_1_L2A",
+      "acquiredAt": "2026-12-18T17:15:16.775000Z",
+      "date": "2026-12-18",
+      "catalogCreatedAt": "2026-12-18T23:25:20.227Z",
+      "catalogUpdatedAt": "2026-12-18T23:25:20.227Z",
+      "tileCloudPercent": 38.800964,
+      "preview": "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/15/R/UP/2026/12/S2A_15RUP_20261218_1_L2A/preview.jpg",
+      "externalFloatingRoofMeasurement": null,
+      "fillChange": null,
+      "quality": "Regional image. No verified roof geometry, contents or shadow calibration."
+    },
+    {
+      "scene": "S2B_15RTN_20261218_0_L2A",
+      "acquiredAt": "2026-12-18T17:05:41.533000Z",
+      "date": "2026-12-18",
+      "catalogCreatedAt": "2026-12-18T21:42:47.100Z",
+      "catalogUpdatedAt": "2026-12-18T21:42:47.100Z",
+      "tileCloudPercent": 95.171911,
+      "preview": "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/15/R/TN/2026/12/S2B_15RTN_20261218_0_L2A/preview.jpg",
+      "externalFloatingRoofMeasurement": null,
+      "fillChange": null,
+      "quality": "Regional image. No verified roof geometry, contents or shadow calibration."
+    },
+    {
+      "scene": "S2B_15RUN_20261218_0_L2A",
+      "acquiredAt": "2026-12-18T17:05:38.383000Z",
+      "date": "2026-12-18",
+      "catalogCreatedAt": "2026-12-18T21:48:18.318Z",
+      "catalogUpdatedAt": "2026-12-18T21:48:18.318Z",
+      "tileCloudPercent": 80.716819,
+      "preview": "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/15/R/UN/2026/12/S2B_15RUN_20261218_0_L2A/preview.jpg",
+      "externalFloatingRoofMeasurement": null,
+      "fillChange": null,
+      "quality": "Regional image. No verified roof geometry, contents or shadow calibration."
+    },
+    {
+      "scene": "S2B_15RTP_20261218_0_L2A",
+      "acquiredAt": "2026-12-18T17:05:27.107000Z",
+      "date": "2026-12-18",
+      "catalogCreatedAt": "2026-12-18T21:47:42.354Z",
+      "catalogUpdatedAt": "2026-12-18T21:47:42.354Z",
+      "tileCloudPercent": 38.383609,
+      "preview": "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/15/R/TP/2026/12/S2B_15RTP_20261218_0_L2A/preview.jpg",
+      "externalFloatingRoofMeasurement": null,
+      "fillChange": null,
+      "quality": "Regional image. No verified roof geometry, contents or shadow calibration."
+    },
+    {
+      "scene": "S2B_15RUP_20261218_0_L2A",
+      "acquiredAt": "2026-12-18T17:05:23.739000Z",
+      "date": "2026-12-18",
+      "catalogCreatedAt": "2026-12-18T21:47:28.270Z",
+      "catalogUpdatedAt": "2026-12-18T21:47:28.270Z",
+      "tileCloudPercent": 33.320984,
+      "preview": "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/15/R/UP/2026/12/S2B_15RUP_20261218_0_L2A/preview.jpg",
+      "externalFloatingRoofMeasurement": null,
+      "fillChange": null,
+      "quality": "Regional image. No verified roof geometry, contents or shadow calibration.",
+      "file": "previews/0bbccddfc5d6e4164ba668b4ab1102206ab6e3017b1ee4d4605601714c3b1d03.jpg",
+      "previewRetrievedAt": "2026-12-20T23:15:01.440144+00:00",
+      "sha256": "0bbccddfc5d6e4164ba668b4ab1102206ab6e3017b1ee4d4605601714c3b1d03"
+    }
+  ],
+  "through": "2026-12-20",
+  "missingDates": [],
+  "limitations": [
+    "Houston area optical scenes. Tile cloud is not site quality. No storage inference.",
+    "Through filters observation dates. This retrieval is a current vintage. Do not use it for decisions before availableToStudyAt."
+  ]
+}

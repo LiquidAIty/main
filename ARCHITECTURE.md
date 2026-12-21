@@ -430,12 +430,42 @@ drawer contract is covered by `WorldViewSurface.spec.tsx`. Remove the display ho
 upstream scene exposes the equivalent, and remove the workstation branch and its route together
 if the tileset helper gains a scoped server parameter.
 
-The current `HermesLatest` source is based on Hermes Agent v0.23.3. The 0.23.0 entries
-below document the original fork baselines and their earlier proof. The refresh uses
-`persistence.bindings.handoff_head` for reset-aware Bot Chat lookup and enforces the
-saved task ceiling in upstream's new `kanban_db_default_assignee.py` owner. Upstream
-task redaction applies to the retained Team and Magnetic paths. The current source
-inventory is in [the Hermes divergence register](HermesLatest/LIQUIDAITY_PATCHES.md).
+The controlled `HermesLatest` baseline is [Hermes Agent v1.0.8](https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.8)
+at `a6a705983d77be85fa50121eb5f7768f4f6c321d`. The preceding release was v1.0.4 at
+`3158e0779add50282a6fa69e16e4eb2a26a9a623`. The older entries below and the
+[previous divergence register](HermesLatest/LIQUIDAITY_PATCHES.md) describe earlier imports.
+
+### Hermes update and preservation
+
+The 1.0.8 port uses native `bots.live_delivery.bot_chat_target` to follow the current
+conversation after a reset and the native progress-aware Webapp startup check. The Bot Mode
+probe retains the saved wire allowlist and advances the local capability epoch to 5 for
+the upstream chat-name change. A configured empty roster denies local targets. The retained
+`gateway.session_context.bound_bot_delivery` identifies an internal delivery independently
+of the new upstream `bound_turn_client`. Team and Magnetic use the existing marked-task
+rules and assignment ceiling. The controlled fork retains concurrent profile discovery,
+explicit MCP tool refresh, tool provenance, original argument retention and bounded evidence handling.
+Unsettled delivery and parent queue status come from the [native session contracts](plugin.md#main-chat-and-runtime-transport).
+
+For a release update, verify the official tag's peeled commit, back up the actual checkout,
+managed runtime, homes, secrets, application data and site, and compare the old and new clean
+archives against the live files. Keep private snapshots outside Git. Port only reviewed
+behavior. Regenerate both Gateway contracts with `scripts/gen_gateway_contracts.py` in the
+candidate and run its `--check` mode. Exercise roster denial, reset lineage, duplicate
+admission, task scope, plugin registration and startup before touching the running owner.
+Use Hermes PM for the pinned dependencies. Drain only an idle gateway through its update
+control. Keep a reversible file manifest and move retired paths aside. Preserve all profile
+homes. If a replacement fails, drain that exact owner and reverse only manifest entries
+whose installed bytes still match. Restore the earlier dependency selection and matching site
+package, then read back the saved identities, grants and work. Treat database restoration
+as a separate, specifically authorized operation.
+
+Verify the running control socket's commit and version, PM consistency, profile-specific
+registration logs and actual queue receipts. The package metadata alone does not identify
+this vendor release. A health check can succeed when an individual plugin failed to register.
+Serve the workspace through Joomla's package and Web Asset Manager on 4173. The direct Hermes
+Webapp port serves the gateway. Use the official Joomla build and installation script and
+verify the asset registry, served files and Preview before accepting the release.
 
 `HermesLatest/`, `EngraphisLatest/`, `agent-products/gods-eye-view/`,
 `agent-products/shadowbroker/`, `agent-products/kronos/`, and other imported systems are controlled
@@ -588,7 +618,8 @@ extension boundary. Focused Gateway-routing and app-server-session tests cover
 image-byte preservation and unchanged explicit text routing. Fork cost is one
 bounded protocol projection and removal of one forced-text branch; rollback
 restores those two hunks together without changing saved Cards or histories.
-The complete current overlay contract is recorded in `HermesLatest/LIQUIDAITY_PATCHES.md`.
+The older overlay contract is recorded in `HermesLatest/LIQUIDAITY_PATCHES.md`. The release
+and preservation notes above supersede its version and reset-resolution details.
 
 The protected Codex Card uses one further opt-in adapter seam:
 `HermesLatest/agent/codex_runtime.py::_codex_uses_native_instructions,_ensure_codex_session,_start_codex_thread`

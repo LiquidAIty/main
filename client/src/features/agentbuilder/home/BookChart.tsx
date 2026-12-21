@@ -1,6 +1,6 @@
 /**
  * Entity: Creative Canvas
- * Relationship: Renders a read-only price series from a pinned or latest Project Book and passes its original identity back to the Screener.
+ * Relationship: Resolves the original Project Book for read-only charts and timed presentations and preserves navigation to the Screener.
  */
 import { useEffect, useState } from 'react';
 import { PriceSparkline, readScreen, type Basket, type BookSelection, type ScreenPage } from '../../trading/AnalystPicks';
@@ -10,25 +10,28 @@ export type BookReader = {
   open:(target:BookSelection)=>void;
 };
 
+export async function readBook(reader: BookReader, bookId: string | null, signal: AbortSignal) {
+  const scope = new URLSearchParams({projectId:reader.projectId, deckId:reader.deckId,
+    cardId:reader.cardId,kind:'hedger_fundamental_screen'}).toString();
+  const id = bookId ?? (await readScreen<ScreenPage>(scope+'&limit=1',signal)).forecasts[0]?.forecastId;
+  if (!id || signal.aborted) return null;
+  const book = await readScreen<Basket>(scope+'&forecastId='+encodeURIComponent(id),signal);
+  return book.candidateBookId === id ? book : null;
+}
+
 export function BookChart({reader, bookId, symbol, interactive}: {
   reader:BookReader; bookId:string|null; symbol:string; interactive:boolean;
 }) {
   const [result, setResult] = useState<Basket|null>();
-  const scope = new URLSearchParams({projectId:reader.projectId, deckId:reader.deckId,
-    cardId:reader.cardId,kind:'hedger_fundamental_screen'}).toString();
+  const { projectId, deckId, cardId } = reader;
   useEffect(()=>{
     const controller = new AbortController();
     const { signal } = controller;
     setResult(undefined);
-    void (async()=>{
-      const id = bookId ?? (await readScreen<ScreenPage>(scope+'&limit=1',signal)).forecasts[0]?.forecastId;
-      if (!id || signal.aborted) return null;
-      const book = await readScreen<Basket>(scope+'&forecastId='+encodeURIComponent(id),signal);
-      return book.candidateBookId === id ? book : null;
-    })().then(book=>{ if (!signal.aborted) setResult(book); })
+    void readBook(reader,bookId,signal).then(book=>{ if (!signal.aborted) setResult(book); })
       .catch(()=>{ if (!signal.aborted) setResult(null); });
     return ()=>controller.abort();
-  },[scope,bookId]);
+  },[projectId,deckId,cardId,bookId]);
   const pick=result?.candidates.find(candidate=>candidate.symbol===symbol);
   const bars=pick?.history;
   const last=bars?.at(-1);

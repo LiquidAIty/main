@@ -350,6 +350,36 @@ def test_paper_orders_keep_rsi_and_frog_management_independent(monkeypatch, acti
                                                   Decimal("112.00"), duration)
 
 
+def test_market_cash_amount_is_never_converted_to_a_share_count():
+    api=Mock()
+    observer=Record(broker=Record(api=api,is_paper=True))
+    ticket=paper.Ticket("TEST",0,"buy",None,order_type="market",notional=Decimal('121.25'))
+    paper._transmit(observer,ticket,'cash-entry')
+    args=api.submit_order.call_args.kwargs['order_data'].to_request_fields()
+    assert args['notional']==121.25 and 'qty' not in args and 'limit_price' not in args
+    assert args['position_intent']=='buy_to_open' and args['type']=='market'
+    order=Record(qty=None,symbol='TEST',side='buy',type='market',time_in_force='day',
+                 limit_price=None,notional='121.25',order_class='simple')
+    paper._assert_ticket(order,ticket)
+    order.notional='122.00'
+    with pytest.raises(paper.TradingBoundaryError):
+        paper._assert_ticket(order,ticket)
+
+
+def test_paper_market_stock_sale_is_day_close_only():
+    api=Mock()
+    observer=Record(broker=Record(api=api,is_paper=True))
+    ticket=paper.Ticket("TEST",16,"sell",None,order_type="market")
+    paper._transmit(observer,ticket,"one-exit")
+    args=api.submit_order.call_args.kwargs['order_data'].to_request_fields()
+    assert args['position_intent']=='sell_to_close' and args['qty']==16
+    assert args['time_in_force']=='day' and args['type']=='market' and 'limit_price' not in args
+    observer.broker.is_paper=False
+    with pytest.raises(paper.TradingBoundaryError):
+        paper._transmit(observer,ticket,"another")
+    assert api.submit_order.call_count==1
+
+
 def test_opening_auction_preserves_equity_limit_in_installed_broker_adapter():
     broker = object.__new__(Alpaca)
     broker.api = Mock()

@@ -3,7 +3,7 @@
 # Entity: Trading
 # Relationship: Reads historical Trade Jobs and simulations, records position-management decisions as evidence, and projects actual broker observations.
 # Entity: Projects
-# Relationship: Restricts paper account snapshots to the active Trader in the installed owner's Project and deck before consulting the shared observer.
+# Relationship: Checks each paper reader's saved grant and serves the active Trader's snapshot only within the same installed Project and deck.
 
 from __future__ import annotations
 
@@ -235,12 +235,25 @@ def _account_summaries(project_id, broker):
     return {"paperAccounts": accounts or paper_accounts()}
 
 
-def read_portfolio_context(*, project_id: str, deck_id: str, card_id: str, include_broker_state: bool = False) -> dict:
+def read_portfolio_context(*, project_id: str, deck_id: str, card_id: str, include_broker_state: bool = False,
+                           shared_reader: bool = False) -> dict:
     """The same saved allocation policy and broker reader, without fetching job charts."""
     from app.python_models.portfolio_policy import allocation_view
     from app.python_models.trading_ticker_lifecycle import portfolio_reserved_capital
 
     with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
+        if shared_reader:
+            from app.python_models.trading_bot_contracts import _trader
+            cursor.execute("""SELECT 1 FROM ag_catalog.agent_cards c
+                JOIN ag_catalog.deck_card_memberships m USING(project_id,deck_id,card_id)
+                JOIN ag_catalog.agent_card_revisions r ON r.revision_id=c.current_revision_id
+                JOIN ag_catalog.card_capability_grants g ON g.revision_id=r.revision_id
+                WHERE c.project_id=%s AND c.deck_id=%s AND c.card_id=%s AND r.enabled
+                  AND r.runtime_kind='hermes' AND g.grant_kind='tool' AND g.grant_id='trading.get_state'""",
+                (project_id,deck_id,card_id))
+            if not cursor.fetchone():
+                raise TradingBoundaryError('portfolio_saved_reader_required')
+            card_id=_trader(cursor,project_id,deck_id)
         context = _allocation_context(cursor, project_id, deck_id, card_id)
         cursor.execute("""SELECT r.enabled FROM ag_catalog.agent_cards c
             JOIN ag_catalog.agent_card_revisions r ON r.revision_id=c.current_revision_id

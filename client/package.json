@@ -13,6 +13,8 @@
   },
   "dependencies": {
     "@chenglou/pretext": "0.0.5",
+    "@dagrejs/dagre": "3.1.5",
+    "@svgdotjs/svg.js": "3.2.11",
     "@xterm/addon-fit": "0.11.0",
     "@xterm/xterm": "5.5.0",
     "@xyflow/react": "12.10.1",
@@ -20,6 +22,7 @@
     "dompurify": "3.4.17",
     "lightweight-charts": "5.2.1",
     "marked": "14.0.0",
+    "mediabunny": "1.66.8",
     "monaco-editor": "0.57.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",

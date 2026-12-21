@@ -91,8 +91,8 @@ describe('Hermes Card runtime projection', () => {
       activeSubagentCount: 2,
     });
     expect(host.request.mock.calls).toEqual([
-      ['main', 'session.active_list', { profile: 'main' }],
-      ['main', 'subagent.roster', { profile: 'main' }],
+      ['main', 'session.active_list', { profile: 'main' }, 15_000],
+      ['main', 'subagent.roster', { profile: 'main' }, 15_000],
     ]);
   });
 
@@ -106,6 +106,16 @@ describe('Hermes Card runtime projection', () => {
       'session.active_list', 'subagent.roster',
     ]);
   });
+
+  it.each([['starting', 'queued'], ['resuming', 'resuming'], ['waiting', 'input']])(
+    'never counts %s as a running model', async (status, waiting) => {
+      host.request.mockResolvedValueOnce({sessions:[{ id:'blocked', status }]})
+        .mockResolvedValueOnce({sessions:[]});
+      expect(await readHermesRuntimeSnapshot('main')).toMatchObject({
+        available:true, running:false, activeModelCount:0, executingSessionIds:[], waiting,
+      });
+    },
+  );
 
   it('keeps the subagent count unknown when the roster is unavailable', async () => {
     const request = host.request.getMockImplementation()!;

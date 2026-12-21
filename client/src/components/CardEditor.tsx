@@ -1516,10 +1516,10 @@ export function CardEditor({
                       borderRadius: 999,
                       border: connection.cardId === selectedConnectedCardId
                         ? '1px solid rgba(111,224,214,.62)'
-                        : '1px solid rgba(242,166,74,.28)',
+                        : '1px solid rgba(221,167,125,.28)',
                       background: connection.cardId === selectedConnectedCardId
                         ? 'rgba(111,224,214,.14)'
-                        : 'rgba(242,166,74,.08)',
+                        : 'rgba(221,167,125,.08)',
                       color: '#F0D2A9',
                       fontSize: 10,
                       cursor: 'pointer',

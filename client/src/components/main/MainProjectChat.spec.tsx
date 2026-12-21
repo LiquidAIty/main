@@ -153,6 +153,25 @@ describe('MainProjectChat', () => {
     vi.unstubAllGlobals();
   });
 
+  it('offers recovery in place of Send and preserves the unsent draft through click and Enter', () => {
+    const review = vi.fn();
+    const send = vi.fn();
+    const { rerender } = render(<MainProjectChat messages={[]} colors={colors} onSend={send}
+      knowledgeProjectId="project-1" onReviewQueue={review} />);
+    expect(screen.queryByTestId('main-activity')).toBeNull();
+    const input = screen.getByRole('textbox', { name: 'Message' });
+    fireEvent.change(input, {target:{value:'Next question'}});
+    expect(screen.queryByRole('button',{name:'Stop'})).toBeNull();
+    expect(screen.queryByRole('button',{name:'Send'})).toBeNull();
+    fireEvent.click(screen.getByRole('button',{name:'Review Main queue'}));
+    fireEvent.keyDown(input,{key:'Enter'});
+    expect(review).toHaveBeenCalledTimes(2);
+    expect(send).not.toHaveBeenCalled();
+    rerender(<MainProjectChat messages={[]} colors={colors} onSend={send} knowledgeProjectId="project-1" />);
+    expect((input as HTMLTextAreaElement).value).toBe('Next question');
+    expect(screen.getByRole('button',{name:'Send'})).toBeTruthy();
+  });
+
   it('replaces the one circular Send control with the square Stop control for the active operation', () => {
     const onSend = vi.fn();
     const onStop = vi.fn();
@@ -188,6 +207,7 @@ describe('MainProjectChat', () => {
     );
 
     expect(screen.queryByTestId('main-chat-active-indicator')).toBeNull();
+    expect(screen.queryByTestId('main-activity')).toBeNull();
     expect(screen.queryByText('Working…')).toBeNull();
     expect((screen.getByRole('textbox', { name: 'Message' }) as HTMLTextAreaElement).disabled).toBe(false);
     expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
@@ -195,14 +215,14 @@ describe('MainProjectChat', () => {
     expect(stop).toBe(screen.getByTestId('main-chat-stop'));
     expect((stop as HTMLButtonElement).disabled).toBe(false);
     expect(stop.dataset.state).toBe('running');
-    expect((stop as HTMLButtonElement).style.background).toBe('rgb(34, 184, 199)');
+    expect((stop as HTMLButtonElement).style.background).toBe('rgb(135, 190, 211)');
     expect(stop.className).toContain('rounded-full');
     expect((stop as HTMLButtonElement).style.width).toBe('40px');
     expect((stop as HTMLButtonElement).style.height).toBe('40px');
     const square = stop.querySelector('span');
     expect(square?.style.width).toBe('10px');
     expect(square?.style.height).toBe('10px');
-    expect(square?.style.background).toBe('rgb(255, 255, 255)');
+    expect(square?.style.background).toBe('rgb(22, 37, 50)');
     expect(stop.textContent).toBe('');
     fireEvent.click(stop);
     expect(onStop).toHaveBeenCalledOnce();
@@ -231,7 +251,7 @@ describe('MainProjectChat', () => {
     button = screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement;
     expect(button.disabled).toBe(false);
     expect(button.dataset.state).toBe('selected');
-    expect(button.querySelector('svg')?.getAttribute('stroke')).toBe('#F2A64A');
+    expect(button.querySelector('svg')?.getAttribute('stroke')).toBe('#DDA77D');
 
     view.rerender(
       <MainProjectChat
@@ -245,7 +265,7 @@ describe('MainProjectChat', () => {
     );
     const stop = screen.getByRole('button', { name: 'Stop' }) as HTMLButtonElement;
     expect(stop.dataset.state).toBe('running');
-    expect(stop.style.background).toBe('rgb(34, 184, 199)');
+    expect(stop.style.background).toBe('rgb(135, 190, 211)');
     expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
     fireEvent.click(stop);
     expect(onStop).toHaveBeenCalledOnce();
@@ -263,7 +283,7 @@ describe('MainProjectChat', () => {
     button = screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement;
     expect(button.dataset.state).toBe('selected');
     expect(button.disabled).toBe(false);
-    expect(button.querySelector('svg')?.getAttribute('stroke')).toBe('#F2A64A');
+    expect(button.querySelector('svg')?.getAttribute('stroke')).toBe('#DDA77D');
 
     fireEvent.change(input, { target: { value: '' } });
     button = screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement;

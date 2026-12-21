@@ -1,5 +1,5 @@
 # Entity: Trading
-# Relationship: Reconciles authorized paper orders and retains quote-based Harvest contacts for verified Count additions in their execution records.
+# Relationship: Submits and reconciles paper limits, stock market orders by shares or dollars and exits from unassigned holdings while retaining Harvest contacts for Count additions.
 
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
@@ -12,7 +12,7 @@ import re
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 from alpaca.common.exceptions import APIError
-from alpaca.trading.requests import GetOrdersRequest, GetOrderByIdRequest, LimitOrderRequest, OptionLegRequest
+from alpaca.trading.requests import GetOrdersRequest, GetOrderByIdRequest, LimitOrderRequest, MarketOrderRequest, OptionLegRequest
 import psycopg
 from psycopg.rows import dict_row
 
@@ -31,12 +31,14 @@ _TERMINAL = {"filled", "rejected", "canceled", "cancelled", "expired", "replaced
 @dataclass(frozen=True)
 class Ticket:
     symbol: str
-    quantity: int
+    quantity: int | float
     side: str
-    limit: Decimal
+    limit: Decimal | None
     duration: str = "day"
     legs: tuple[tuple[str, int, str], ...] = ()
     protection: tuple[Decimal, Decimal] | None = None
+    order_type: str = "limit"
+    notional: Decimal | None = None
 
 
 def paper_order_enabled(project_id):
@@ -109,10 +111,12 @@ def _lookup(api, client_id):
 
 
 def _receipt(order):
+    quantity = Decimal(str(order.qty or order.filled_qty or 0))
     result = {
         "mode": "paper", "orderId": str(order.id), "clientOrderId": order.client_order_id,
         "symbol": order.symbol, "side": _enum(order.side), "positionIntent": _enum(getattr(order, "position_intent", None)),
-        "quantity": int(Decimal(order.qty)), "limitPrice": order.limit_price, "status": _enum(order.status),
+        "quantity": int(quantity) if quantity==int(quantity) else float(quantity),
+        "limitPrice": order.limit_price, "status": _enum(order.status),
         "orderType": _enum(order.type), "timeInForce": _enum(order.time_in_force),
         "stopPrice": getattr(order, "stop_price", None),
         "filledQuantity": float(order.filled_qty or 0), "averageFillPrice": order.filled_avg_price,
@@ -121,6 +125,8 @@ def _receipt(order):
     }
     if getattr(order,'commission',None) is not None:
         result['commissionUsd']=str(order.commission)
+    if getattr(order,'notional',None) is not None:
+        result['notionalUsd']=str(order.notional)
     return result
 
 
@@ -137,8 +143,11 @@ def _observed_stops(entry, closes, remaining):
 
 
 def _assert_ticket(order, ticket):
-    if (Decimal(order.qty) != ticket.quantity or Decimal(order.limit_price) != ticket.limit
-            or _enum(order.time_in_force) != ticket.duration or _enum(order.type) != "limit"):
+    actual_limit = Decimal(order.limit_price) if order.limit_price is not None else None
+    size_matches = (Decimal(str(getattr(order,'notional',None) or 0))==ticket.notional if ticket.notional is not None
+                    else Decimal(str(order.qty or 0))==Decimal(str(ticket.quantity)))
+    if (not size_matches or actual_limit != ticket.limit
+            or _enum(order.time_in_force) != ticket.duration or _enum(order.type) != ticket.order_type):
         raise TradingBoundaryError("paper_order_idempotency_conflict")
     if len(ticket.legs) > 1:
         if _enum(order.order_class) != "mleg":
@@ -218,6 +227,18 @@ def _transmit(observer, ticket, client_id, review=None):
     from lumibot.entities import Asset
 
     api = observer.broker.api
+    if ticket.order_type == "market":
+        if (not getattr(observer.broker,"is_paper",False) or ticket.legs or ticket.protection
+                or ticket.limit is not None or ticket.duration!="day" or ticket.side not in ("buy","sell")
+                or (ticket.notional is None and (ticket.quantity<=0 or ticket.side=="buy" and ticket.quantity!=1))
+                or (ticket.notional is not None and (ticket.quantity!=0 or ticket.side!="buy"
+                    or not ticket.notional.is_finite() or ticket.notional<1))):
+            raise TradingBoundaryError("paper_market_equity_terms_required")
+        api.submit_order(order_data=MarketOrderRequest(symbol=ticket.symbol, qty=ticket.quantity or None,
+            notional=float(ticket.notional) if ticket.notional is not None else None,
+            side=ticket.side, time_in_force="day", extended_hours=False, client_order_id=client_id,
+            position_intent="sell_to_close" if ticket.side=="sell" else "buy_to_open"))
+        return
     if not ticket.legs:
         params = {"client_order_id": client_id, "extended_hours": False}
         if ticket.protection:
@@ -279,6 +300,54 @@ def _send(observer, ticket, client_id, review=None):
 
 def _position_quantities(api):
     return {row.symbol: Decimal(row.qty) for row in api.get_all_positions()}
+
+
+def close_unassigned_stock(project, deck, card, execution, symbol, quantity, request_id):
+    """Sell only an exact, fully available paper holding outside managed ticker lots."""
+    from app.python_models.trading_ticker_lifecycle import _lock, _trade_authority
+    _scope(project, deck, card)
+    if not isinstance(symbol,str) or not _EQUITY.fullmatch(symbol) or type(quantity)!=int or quantity<1:
+        raise TradingBoundaryError("paper_exit_exact_stock_required")
+    try:
+        key = "liq-exit-"+uuid5(NAMESPACE_URL,json.dumps([project,deck,card,str(UUID(str(request_id)))])).hex
+    except ValueError as error:
+        raise TradingBoundaryError("paper_exit_request_id_required") from error
+    with connect_postgres(autocommit=False) as db, db.cursor(row_factory=dict_row) as cur:
+        _lock(cur,project)
+        _trade_authority(cur,project,deck,card)
+        require_evidence_card(cur,project,deck,card,"trading.close_execution")
+        _execution_reference(execution,"trading")
+        observer=_observer()
+        api=observer.broker.api
+        ticket=Ticket(symbol,quantity,"sell",None,order_type="market")
+        prior=_lookup(api,key)
+        if prior:
+            _assert_ticket(prior,ticket)
+            return _receipt(prior)
+        _account(api)
+        cur.execute("""SELECT 1 FROM ag_catalog.trading_ticker_mandates
+            WHERE project_id=%s AND symbol=%s AND status!='closed'
+            UNION ALL SELECT 1 FROM ag_catalog.trading_bot_run_contracts b
+            JOIN ag_catalog.trading_lifecycle_runs r ON r.lifecycle_run_id=b.workbench_run_id
+            WHERE b.project_id=%s AND b.state='active' AND
+            (r.broker_instrument=%s OR r.data_provenance#>>'{definition,ticker}'=%s)
+            LIMIT 1""",(project,symbol,project,symbol,symbol))
+        if cur.fetchone():
+            raise TradingBoundaryError("paper_exit_managed_position")
+        positions=api.get_all_positions()
+        held=[p for p in positions if p.symbol==symbol]
+        if (len(held)!=1 or _enum(held[0].asset_class)!="us_equity"
+                or Decimal(held[0].qty)!=quantity or Decimal(held[0].qty_available or 0)!=quantity):
+            raise TradingBoundaryError("paper_exit_position_changed")
+        for p in positions:
+            if _enum(p.asset_class)=="us_option" and Decimal(p.qty)<0:
+                contract=api.get_option_contract(p.symbol)
+                if contract.underlying_symbol==symbol and _enum(contract.type)=="call":
+                    raise TradingBoundaryError("paper_exit_shares_cover_call")
+        for order in _recent(api,"open"):
+            if symbol in _symbols(order) or _enum(getattr(order,"asset_class",None))=="us_option":
+                raise TradingBoundaryError("paper_exit_conflicting_order")
+        return _send(observer,ticket,key)
 
 
 def read_opening_order(project_id, deck_id, card_id, request_id, *, observer=None):

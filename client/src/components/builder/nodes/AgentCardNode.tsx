@@ -1,9 +1,10 @@
 // Entity: Saved Cards
-// Relationship: Renders the saved Card's rail glyph, runtime color, job title tagline, selection and active model count.
+// Relationship: Renders the saved Card's identity, selection, confirmed execution count and separate queue entry.
 // Entity: Card Topology
 // Relationship: This file renders separate blue Magnetic handles and an orange connection handle only when the saved Card has orchestration authority.
 
 import { useLayoutEffect } from 'react';
+import QueueLeaf, { type QueueLeafData } from './QueueLeaf';
 import { Handle, Position, useUpdateNodeInternals } from '@xyflow/react';
 import type { AgentCardInstance } from '../../../types/agentgraph';
 import {
@@ -27,6 +28,7 @@ type AgentCardNodeData = AgentCardInstance & {
   isFlowLinked?: boolean;
   isInspecting?: boolean;
   activeAgentCount?: number;
+  queueLeaf?: QueueLeafData;
 };
 
 export default function AgentCardNode({
@@ -50,7 +52,7 @@ export default function AgentCardNode({
     // cached bounds. Refresh both the wire endpoint and its connection hit area.
     updateNodeInternals(data.id);
   }, [data.id, bluePosition, orchestratorConnector, updateNodeInternals]);
-  const shellActive = Boolean(selected || data?.isInspecting || data?.isRuntimeActive);
+  const opened = Boolean(selected || data?.isInspecting);
   const activeAgentCount = Number.isSafeInteger(data?.activeAgentCount) && Number(data.activeAgentCount) > 0
     ? Number(data.activeAgentCount)
     : 0;
@@ -63,16 +65,10 @@ export default function AgentCardNode({
       ? 'selected'
       : 'inactive';
   const subtext = (data.professionalJob?.trim() || data.subtitle?.trim() || 'Operational agent').replace(/\s+/g, ' ');
-  const shellBorderColor = shellActive
-    ? 'rgba(55,173,170,0.6)'
-    : selected
-      ? GRAPH_THEME.accent.primaryBorder
-      : GRAPH_THEME.card.glassBorder;
-  const shellShadow = shellActive
-    ? `${GRAPH_THEME.card.glassInset}, 0 0 0 1px rgba(55,173,170,0.6), 0 14px 30px rgba(55,173,170,0.24)`
-    : selected
-      ? `${GRAPH_THEME.card.glassInset}, 0 0 0 1px ${GRAPH_THEME.accent.primaryBorder}, 0 14px 28px ${GRAPH_THEME.accent.primaryGlow}`
-      : `${GRAPH_THEME.card.glassInset}, ${GRAPH_THEME.surface.shadow}`;
+  const shellBorderColor = opened ? CALM_STATE_COLORS.selected : running ? '#87BED3' : GRAPH_THEME.card.glassBorder;
+  const shellShadow = running
+    ? `${GRAPH_THEME.card.glassInset}, 0 0 0 1px rgba(55,173,170,0.42), 0 10px 24px rgba(135,190,211,0.19)`
+    : `${GRAPH_THEME.card.glassInset}, ${GRAPH_THEME.surface.shadow}`;
 
   return (
     <div
@@ -217,6 +213,7 @@ export default function AgentCardNode({
           {subtext}
         </div>
       </div>
+      <QueueLeaf item={data.queueLeaf} />
       {icon && <div
         aria-hidden="true"
         data-card-ui-icon={icon}

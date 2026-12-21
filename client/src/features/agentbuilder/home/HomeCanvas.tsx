@@ -1,6 +1,6 @@
 /**
  * Entity: Creative Canvas
- * Relationship: Edits Home frames with a pointer palette and scopes slide navigation to the chosen report.
+ * Relationship: Edits and presents Project reports, including timed video previews, SVG drawings, diagrams and nested slides.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type DragEvent, type KeyboardEvent } from 'react';
 import { ReactFlow, type ReactFlowInstance, type Viewport } from '@xyflow/react';
@@ -11,12 +11,14 @@ import { GRAPH_THEME } from '../../../components/graph/graphVisualTokens';
 import { applicationApiUrl, applicationFetch } from '../../../lib/applicationApi';
 import DOMPurify from 'dompurify';
 import { BookChart, type BookReader } from './BookChart';
+import MarketStory from './MarketStory';
+import { safeSvg, diagramSvg, type Story } from './storyRenderer';
 
-type Frame = { inPresentation?: boolean; id: string; parentId: string | null; name: string; x: number; y: number; width: number; height: number; rotation: number };
-type CanvasObject = { id: string; type: 'text' | 'image' | 'pdf' | 'svg' | 'book'; symbol?:string; bookId?:string|null; pageKey: string; frameId: string | null; x: number; y: number; width: number; height: number; rotation: number; font: string; fontSize: number; color: string; bold: boolean; italic: boolean; align: 'left' | 'center' | 'right'; mediaName?: string };
+export type Frame = { seconds?: number; caption?: string; transition?: 'turn' | 'cut' | 'fade'; inPresentation?: boolean; id: string; parentId: string | null; name: string; x: number; y: number; width: number; height: number; rotation: number };
+export type CanvasObject = { id: string; type: 'text' | 'image' | 'pdf' | 'svg' | 'diagram' | 'book'; symbol?:string; bookId?:string|null; pageKey: string; frameId: string | null; x: number; y: number; width: number; height: number; rotation: number; font: string; fontSize: number; color: string; bold: boolean; italic: boolean; align: 'left' | 'center' | 'right'; mediaName?: string };
 type CanvasWire = { id: string; source: string; target: string; color: 'blue' | 'orange'; order?: number; relationshipPageKey?: string };
 type Layout = { frames: Frame[]; objects: CanvasObject[]; wires: CanvasWire[] };
-type CanvasPage = { text: string; html: string; baseRevision: number | null; dirty?: boolean; saving?: boolean; error?: string };
+export type CanvasPage = { text: string; html: string; baseRevision: number | null; dirty?: boolean; saving?: boolean; error?: string };
 type Camera = Viewport & { angle: number };
 type Point = { x: number; y: number };
 function turn(p: Point, degrees: number): Point {
@@ -24,7 +26,7 @@ function turn(p: Point, degrees: number): Point {
   return { x: p.x * Math.cos(a) - p.y * Math.sin(a), y: p.x * Math.sin(a) + p.y * Math.cos(a) };
 }
 type Selection = { type: 'frame' | 'object' | 'wire'; id: string } | null;
-type Wand = 'select' | 'bracket' | 'text' | 'image' | 'pdf' | 'svg' | 'shape' | 'blue-wire' | 'orange-wire';
+type Wand = 'select' | 'bracket' | 'text' | 'image' | 'pdf' | 'svg' | 'diagram' | 'shape' | 'blue-wire' | 'orange-wire';
 type ShapeKind = 'rectangle' | 'circle' | 'line';
 type Gesture = { kind: 'draw-frame' | 'move' | 'resize' | 'rotate'; start: { x: number; y: number }; selection: Selection; layout: Layout; corner?: string };
 const MIN_ZOOM = .002;
@@ -37,6 +39,7 @@ const TOOLS: Array<{ wand: Wand; label: string }> = [
   { wand: 'image', label: 'Image' },
   { wand: 'pdf', label: 'PDF' },
   { wand: 'svg', label: 'SVG drawing' },
+  { wand: 'diagram', label: 'Diagram' },
   { wand: 'shape', label: 'Shape' },
   { wand: 'blue-wire', label: 'Blue reading wire' },
   { wand: 'orange-wire', label: 'Orange relationship wire' },
@@ -85,6 +88,7 @@ function ToolGlyph({ wand }: { wand: Wand }) {
     image: <><rect x="3.5" y="4.5" width="17" height="15" rx="2" {...common} /><circle cx="9" cy="10" r="1.4" {...common} /><path d="m5 17 5-5 3 3 2-2 4 4" {...common} /></>,
     pdf: <><path d="M6 3.5h8l4 4v13H6zM14 3.5v4h4" {...common} /><path d="M8.5 16v-5h2a1.5 1.5 0 0 1 0 3h-2m5-3v5m0-5h1a2.5 2.5 0 0 1 0 5h-1" {...common} /></>,
     svg: <><path d="M4 17c3-9 5-9 8 0s5 9 8-1" {...common} /><circle cx="4" cy="17" r="1.4" {...common} /><circle cx="20" cy="16" r="1.4" {...common} /></>,
+    diagram: <path d="M9 3h6v5H9zM3 16h6v5H3zm12 0h6v5h-6zM12 8v4m-6 4v-4h12v4" {...common}/>,
     shape: <><rect x="3.5" y="4" width="8" height="7" rx="1" {...common} /><circle cx="16.5" cy="15.5" r="4" {...common} /></>,
     'blue-wire': <><path d="M5 12c3-7 11-7 14 0-3 7-11 7-14 0Z" {...common} /><circle cx="5" cy="12" r="1.5" fill={stroke} /><circle cx="19" cy="12" r="1.5" fill={stroke} /></>,
     'orange-wire': <><path d="M5 12h14" {...common} /><circle cx="5" cy="12" r="2" fill={stroke} /><circle cx="12" cy="12" r="2" fill="#33281b" stroke={stroke} /><circle cx="19" cy="12" r="2" fill={stroke} /></>,
@@ -120,19 +124,6 @@ function frameAtPoint(point:{x:number;y:number},frames:Frame[]):string|null {
   return [...frames].filter(frame=>{const local=positionInParent(point,frame.id,frames);return local.x>=0&&local.y>=0&&local.x<=frame.width&&local.y<=frame.height})
     .sort((a,b)=>a.width*a.height-b.width*b.height)[0]?.id??null;
 }
-function safeSvg(source: string): string {
-  const doc = new DOMParser().parseFromString(source, 'image/svg+xml');
-  const allowed = new Set(['svg','g','path','rect','circle','ellipse','line','polyline','polygon','text','tspan']);
-  const attrs = new Set(['viewBox','width','height','x','y','x1','x2','y1','y2','cx','cy','r','rx','ry','d','points','fill','stroke','stroke-width','stroke-linecap','stroke-linejoin','font-size','font-family','font-weight','text-anchor','transform','opacity']);
-  if (doc.querySelector('parsererror') || doc.documentElement.localName !== 'svg') return '';
-  const all=[...doc.querySelectorAll('*')];
-  for (const node of all) {
-    if (!allowed.has(node.localName)) { node.remove(); continue; }
-    for (const attr of [...node.attributes]) if (!attrs.has(attr.name) || /url\s*\(|javascript:|data:/i.test(attr.value)) node.removeAttribute(attr.name);
-  }
-  doc.documentElement.setAttribute('xmlns','http://www.w3.org/2000/svg');
-  return new XMLSerializer().serializeToString(doc.documentElement);
-}
 
 export default function HomeCanvas({ projectId, active=true, homeVisit=0, bookReader, placement, onPlaced }: {
   homeVisit?:number;
@@ -158,6 +149,8 @@ export default function HomeCanvas({ projectId, active=true, homeVisit=0, bookRe
   const [toolsOpen,setToolsOpen]=useState(false);
   const [panHeld,setPanHeld]=useState(false);
   const [presenting,setPresenting]=useState(false);
+  const [story,setStory]=useState<Story|null>(null);
+  useEffect(()=>{if(!active)setStory(null)},[active]);
   const reading=useRef<{id:string;top:number;bottom:number}|null>(null);
   const [readingId,setReadingId]=useState('');
   const focusedItem=useRef<{id:string;fitWhole:boolean}|null>(null);
@@ -255,7 +248,7 @@ export default function HomeCanvas({ projectId, active=true, homeVisit=0, bookRe
       if(signal.aborted)return;
       const next:Layout=data.layout;
       setLayout(next);setRevision(data.revision);setSaveStatus('saved');
-      const queue=next.objects.filter(o=>o.type==='text'||o.type==='svg').map(o=>({key:o.pageKey,preview:o.type==='text'}));
+      const queue=next.objects.filter(o=>o.type==='text'||o.type==='svg'||o.type==='diagram').map(o=>({key:o.pageKey,preview:o.type==='text'}));
       for(const wire of next.wires)if(wire.relationshipPageKey)queue.push({key:wire.relationshipPageKey,preview:false});
       // Bound concurrent Wiki requests even on a large Project. Selection never owns content.
       const read=async()=>{
@@ -434,6 +427,7 @@ export default function HomeCanvas({ projectId, active=true, homeVisit=0, bookRe
     const object=currentLayout.current.objects.find(o=>o.pageKey===key);
     const text=object?.type==='svg'?safeSvg(page.text):page.text;
     if(object?.type==='svg'&&!text){updatePage(key,{error:'Invalid SVG. This drawing has not been saved.'});return}
+    if(object?.type==='diagram'&&!diagramSvg(text)){updatePage(key,{error:'Check diagram labels and connections. This drawing has not been saved.'});return}
     updatePage(key,{saving:true,error:''});
     try{
       const baseRevision=await savePage(key,text,page.baseRevision);
@@ -563,6 +557,7 @@ export default function HomeCanvas({ projectId, active=true, homeVisit=0, bookRe
     if(wand==='text')placeObject('text',p,frame);
     else if(wand==='image'||wand==='pdf'){uploadPoint.current=p;uploadInput.current?.click()}
     else if(wand==='svg'||wand==='shape')placeObject('svg',p,frame,undefined,wand==='shape'?SHAPE_SVGS[shapeKind]:undefined);
+    else if(wand==='diagram')placeObject('diagram',p,frame);
   };
   const setObject=(id:string,update:Partial<CanvasObject>)=>{const objects=layout.objects.map(o=>o.id===id?{...o,...update}:o);changed({...layout,objects})};
   const setFrame=(id:string,update:Partial<Frame>)=>changed({...layout,frames:layout.frames.map(f=>f.id===id?{...f,...update}:f)});
@@ -909,7 +904,7 @@ export default function HomeCanvas({ projectId, active=true, homeVisit=0, bookRe
         const world=objectWorld(object,layout.frames),p=project(world),chosen=editing&&selection?.type==='object'&&selection.id===object.id;
         const readingObject=!editing&&!!readingId&&(object.id===readingId||object.frameId===readingId)
           &&(object.type==='text'||object.width*viewport.zoom>120);
-        const page=pages[object.pageKey],svg=object.type==='svg'&&page?.text?safeSvg(page.text):'';
+        const page=pages[object.pageKey],svg=page?.text?(object.type==='svg'?safeSvg(page.text):object.type==='diagram'?diagramSvg(page.text):''):'';
         const container=layout.frames.find(f=>f.id===object.frameId);
         const sheet=readingObject&&object.type==='svg'&&container&&object.x===0&&object.y===0&&object.width===container.width&&object.height===container.height;
         const reveal=container?.parentId&&!editing?Math.max(0,Math.min(1,(container.width*viewport.zoom-47)/105)):1;
@@ -924,7 +919,7 @@ export default function HomeCanvas({ projectId, active=true, homeVisit=0, bookRe
           else if(wand!=='bracket')onPaperClick(e);
         }} onDoubleClick={e=>{
           if(!editing||(e.target as HTMLElement).closest('a,textarea'))return;
-          if(object.type==='text'||object.type==='svg')editObject(object);else focusItem(object);
+          if(object.type==='text'||object.type==='svg'||object.type==='diagram')editObject(object);else focusItem(object);
         }}>
           {object.type==='text'?editingText===object.id?
             <textarea ref={textEditor} aria-label="Edit canvas text" autoFocus value={pageText} onChange={e=>setPageText(e.target.value)}
@@ -995,6 +990,12 @@ export default function HomeCanvas({ projectId, active=true, homeVisit=0, bookRe
         </svg>
         {editing?'Done':'Edit'}
       </button>}
+      {active && (selectedTour || covers.length===1) && <button type="button" className="home-present"
+        disabled={dirty||saving||wikiDirty||wikiSaving||revision===null}
+        title="Preview timed slides and export a video" onClick={()=>{
+          const frames=publicationSlides((selectedTour??covers[0]).id);
+          if(frames.length)setStory({frames,objects:layout.objects,pages,reader:bookReader,mediaUrl});
+        }}>Video</button>}
       {editing&&<button type="button" aria-label="Canvas tools" aria-expanded={!!palette}
         className="home-present" title="Right-click the canvas for tools (Shift+F10)"
         onClick={e=>{const box=e.currentTarget.getBoundingClientRect();if(palette)setPalette(null);else openPalette(box.left,box.bottom+6)}}>
@@ -1016,6 +1017,7 @@ export default function HomeCanvas({ projectId, active=true, homeVisit=0, bookRe
         <svg viewBox="0 0 20 20" width="17" height="17" stroke="currentColor" fill="none" strokeWidth="1.5"><path d="M2 5h16M2 10h16M2 15h16"/><path strokeWidth="4" d="M6 3v4m8 1v4m-6 1v4"/></svg>
       </button>}
     </div>
+    {active && story && <MarketStory story={story} close={()=>setStory(null)}/>}
     {editing&&palette&&<div className="home-tools" ref={paletteRef}
       style={{left:`clamp(8px,${palette.x}px,100% - 126px)`,top:`clamp(8px,${palette.y}px,100% - 172px)`}}
       onBlur={e=>{if(e.relatedTarget&&!e.currentTarget.contains(e.relatedTarget as Node)&&!(e.relatedTarget as Element).closest('[aria-label="Canvas tools"]'))setPalette(null)}}>
@@ -1174,8 +1176,9 @@ export default function HomeCanvas({ projectId, active=true, homeVisit=0, bookRe
           <div style={{fontSize:10,color:GRAPH_THEME.drawer.inputMuted,overflowWrap:'anywhere'}}>{selectedObject.mediaName||'PDF'}</div>
           <a href={mediaUrl(selectedObject.id)} target="_blank" rel="noreferrer" style={{color:'#cbd1d8',fontSize:11}}>Open original PDF</a>
         </div>:null}
-        {selectedObject?.type==='svg'?<div style={{display:'grid',gap:8}}>
-          <label style={propertyLabelStyle}>SVG drawing<textarea rows={7} value={pageText} disabled={!activePage} onChange={e=>setPageText(e.target.value)} style={{...propertyInputStyle,minHeight:120,resize:'vertical',fontFamily:'monospace'}}/></label>
+        {selectedObject?.type==='svg'||selectedObject?.type==='diagram'?<div style={{display:'grid',gap:8}}>
+          <label style={propertyLabelStyle}>{selectedObject.type==='diagram'?'Diagram · node labels and index pairs':'SVG drawing'}<textarea
+            placeholder={selectedObject.type==='diagram'?'{"nodes":["A","B"],"edges":[[0,1]]}':undefined} rows={7} value={pageText} disabled={!activePage} onChange={e=>setPageText(e.target.value)} style={{...propertyInputStyle,minHeight:120,resize:'vertical',fontFamily:'monospace'}}/></label>
         </div>:null}
         {selectedObject&&<details key={selectedObject.id} style={{fontSize:12,color:'#cbd1d8'}}>
           <summary style={{cursor:'pointer',padding:'4px 0'}}>Arrange</summary>
@@ -1193,6 +1196,16 @@ export default function HomeCanvas({ projectId, active=true, homeVisit=0, bookRe
         </details>}
         {selectedFrame?<div style={{display:'grid',gap:10}}>
           <label style={propertyLabelStyle}>Name<input value={selectedFrame.name} onChange={e=>setFrame(selectedFrame.id,{name:e.target.value})} style={propertyInputStyle}/></label>
+          <label style={propertyLabelStyle}>Video caption<textarea rows={3} maxLength={180} style={propertyInputStyle}
+            value={selectedFrame.caption??''} onChange={e=>setFrame(selectedFrame.id,{caption:e.target.value})}/></label>
+          <label style={propertyLabelStyle}>Duration · {selectedFrame.seconds??6} s
+            <input type="range" min={2} max={30} step={1} value={selectedFrame.seconds??6}
+              onChange={e=>setFrame(selectedFrame.id,{seconds:Number(e.target.value)})}/></label>
+          <label style={propertyLabelStyle}>Transition
+            <select style={propertyInputStyle} value={selectedFrame.transition??'turn'}
+              onChange={e=>setFrame(selectedFrame.id,{transition:e.target.value as Frame['transition']})}>
+              <option value="turn">3D page turn</option><option value="fade">Fade</option><option value="cut">Cut</option>
+            </select></label>
           <label style={propertyLabelStyle}>Parent bracket
             <select value={selectedFrame.parentId||''} onChange={e=>moveFrameToParent(selectedFrame.id,e.target.value||null)} style={propertyInputStyle}>
               <option value="">Paper</option>{layout.frames.filter(frame=>frame.id!==selectedFrame.id).map(frame=><option key={frame.id} value={frame.id}>{frame.name||'Bracket '+frame.id.slice(0,5)}</option>)}

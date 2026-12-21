@@ -320,6 +320,45 @@ def test_coverage_cannot_promote_unverified_or_mixed_pages(monkeypatch, problem)
     assert error and health["status"] == "unverified"
 
 
+def test_builder_sets_use_only_present_declared_members_and_do_not_imply_edit_access():
+    base = "apps/python-models/app/python_models/"
+    rows = [{"feature": "Trading", "filePath": base + name + ".py"} for name in
+            ("forecast_components", "forecast_estimators", "trading_backtest", "trading_paper_orders")]
+    rows += [{"feature": "Creative Canvas", "filePath": "client/Home.tsx"},
+             {"feature": "Credentials", "filePath": "other/forecast_estimators.py"}]
+    groups = codegraph_reference_reads.builder_code_sets(rows)
+    assert groups["Forecast models"] == [base + "forecast_estimators.py"]
+    assert groups["Agent interfaces"] == groups["Home publications"] == ["client/Home.tsx"]
+    assert groups["Backtests"] == [base + "trading_backtest.py"]
+    assert not any("paper_orders" in path for group in groups.values() for path in group)
+    assert codegraph_reference_reads.builder_code_sets([]) == {}
+
+
+def test_backtest_features_keep_source_paths_scoped_and_use_original_work_subjects(monkeypatch):
+    from unittest.mock import MagicMock
+    from app.python_models import postgres, quant_works
+
+    db = MagicMock()
+    cursor = db.__enter__.return_value.cursor.return_value.__enter__.return_value
+    ticker = {"authority":"knowgraph", "entityId":"saved-ticker"}
+    bot = {"authority":"thinkgraph", "entityId":"saved-bot"}
+    cursor.fetchall.return_value = [
+        ("one", "Strategy", "rule", "engine", ticker, bot, "work", "SYM", "study", "2026-01-01"),
+        ("two", "Strategy", "rule", "engine", None, bot, "wrong", "SYM", "study", "2026-01-01"),
+    ]
+    monkeypatch.setattr(postgres, "connect_postgres", lambda **kw: db)
+    monkeypatch.setattr(quant_works, "_source", lambda *args: (["present.py","missing.py"], []))
+    features, more = codegraph_reference_reads._backtested_bots(
+        {"projectId":"project", "deckId":"deck"}, {"present.py"})
+    assert not more and len(features) == 1
+    query, args = cursor.execute.call_args.args
+    assert "completed" in query and args == ("project","deck",quant_works.ORIGIN)
+    props = features[0]["properties"]
+    assert props["memberFilePaths"] == ["present.py"]
+    assert props["backtests"][0]["ticker"] == ticker and props["backtests"][0]["bot"] == bot
+    assert props["backtests"][0]["work"] == "work"
+
+
 def test_exact_file_membership_and_annotation_coverage_are_separate(monkeypatch, tmp_path):
     monkeypatch.setattr(codegraph_reference_reads, "_REPO_ROOT", tmp_path)
     paths = ["client/a.ts", "client/b.ts"]

@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="820" viewBox="0 0 1440 820" role="img" aria-labelledby="title desc">
+  <title id="title">LiquidAIty and CodeForest connector</title>
+  <desc id="desc">An authenticated user selects an approved repository, reviews evidence, and may send a request only to a locally approved coding thread.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#101720"/>
+      <stop offset="1" stop-color="#080b10"/>
+    </linearGradient>
+    <style>
+      .sans{font-family:Inter,Segoe UI,Arial,sans-serif}
+      .title{font-size:48px;font-weight:650;fill:#f4f3ef}
+      .sub{font-size:21px;fill:#aeb8c2}
+      .kicker{font-size:14px;font-weight:700;letter-spacing:2px;fill:#e9a978}
+      .head{font-size:24px;font-weight:650;fill:#eef2f5}
+      .body{font-size:17px;fill:#aeb8c2}
+      .tiny{font-size:14px;fill:#84919d}
+      .box{fill:#151e27;stroke:#35434e;stroke-width:1.5}
+      .arrow{stroke:#e9a978;stroke-width:4;fill:none}
+      .cyan{stroke:#53c3d1;stroke-width:4;fill:none}
+    </style>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#e9a978"/>
+    </marker>
+    <marker id="arrowCyan" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#53c3d1"/>
+    </marker>
+  </defs>
+  <rect width="1440" height="820" rx="30" fill="url(#bg)"/>
+  <text class="sans kicker" x="82" y="88">OPTIONAL SOFTWARE REVIEW CONNECTOR</text>
+  <text class="sans title" x="82" y="150">LiquidAIty + CodeForest</text>
+  <text class="sans sub" x="82" y="194">Project context and repository review, with local authority kept visible.</text>
+
+  <rect class="box" x="84" y="292" width="272" height="232" rx="22"/>
+  <text class="sans head" x="116" y="342">1 / Select</text>
+  <text class="sans body" x="116" y="385">Authenticated account</text>
+  <text class="sans body" x="116" y="414">+ exact granted repository</text>
+  <text class="sans tiny" x="116" y="464">No destination from prompt text</text>
+  <text class="sans tiny" x="116" y="488">No generic repository access</text>
+
+  <path class="arrow" d="M356 408 H420" marker-end="url(#arrow)"/>
+
+  <rect class="box" x="440" y="292" width="272" height="232" rx="22"/>
+  <text class="sans head" x="472" y="342">2 / Inspect</text>
+  <text class="sans body" x="472" y="385">Repository status</text>
+  <text class="sans body" x="472" y="414">Structure, changes, evidence</text>
+  <text class="sans tiny" x="472" y="464">Reads stay within saved scope</text>
+  <text class="sans tiny" x="472" y="488">Unknown results remain unknown</text>
+
+  <path class="cyan" d="M712 408 H776" marker-end="url(#arrowCyan)"/>
+
+  <rect class="box" x="796" y="292" width="272" height="232" rx="22"/>
+  <text class="sans head" x="828" y="342">3 / Decide</text>
+  <text class="sans body" x="828" y="385">Review before requesting</text>
+  <text class="sans body" x="828" y="414">local coding work</text>
+  <text class="sans tiny" x="828" y="464">Visible repository and thread</text>
+  <text class="sans tiny" x="828" y="488">Local approval where required</text>
+
+  <path class="arrow" d="M1068 408 H1132" marker-end="url(#arrow)"/>
+
+  <rect class="box" x="1152" y="292" width="204" height="232" rx="22"/>
+  <text class="sans head" x="1182" y="342">4 / Return</text>
+  <text class="sans body" x="1182" y="385">Attributed coder</text>
+  <text class="sans body" x="1182" y="414">response + evidence</text>
+  <text class="sans tiny" x="1182" y="464">No silent deployment</text>
+  <text class="sans tiny" x="1182" y="488">No hidden second runtime</text>
+
+  <rect x="84" y="596" width="1272" height="138" rx="20" fill="#101821" stroke="#263641"/>
+  <circle cx="126" cy="642" r="7" fill="#53c3d1"/>
+  <text class="sans head" x="152" y="650">What stays under human control</text>
+  <text class="sans body" x="126" y="690">Project selection</text>
+  <text class="sans body" x="422" y="690">Repository grants</text>
+  <text class="sans body" x="716" y="690">Coding-thread approval</text>
+  <text class="sans body" x="1080" y="690">Test and merge decisions</text>
+</svg>

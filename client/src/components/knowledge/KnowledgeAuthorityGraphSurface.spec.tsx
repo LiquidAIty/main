@@ -72,7 +72,25 @@ it('sends every enabled Entity into a chronological 3D funnel without requiring 
   expect(renderer.setData.mock.lastCall?.[0].nodes).toHaveLength(140);
 });
 
-it('keeps the Code layer and its markers in 2D while retaining shared Entities in 3D', async () => {
+it('hides and restores 3D agent homes without removing the knowledge scene', async () => {
+  mountGraph();
+  render(<JoinedKnowledgeGraphSurface projections={{thinkgraph,knowgraph}} agents={{
+    cards:[{cardId:'bus',profile:'magnetic',title:'Magnetic',hasTaskHistory:false}],
+    magneticCardId:'bus',blueWorkers:[],cardTitlesByProfile:{magnetic:'Magnetic'},
+  }}/>);
+  fireEvent.click(screen.getByRole('button',{name:'3D'}));
+  fireEvent.click(screen.getByRole('button',{name:'Open graph settings'}));
+  const toggle=screen.getByRole('checkbox',{name:'Agents'});
+  await waitFor(()=>expect(depthViewSpy.mock.lastCall?.[0].activityHomes).toHaveLength(1));
+  fireEvent.click(toggle);
+  expect(depthViewSpy.mock.lastCall?.[0].activityHomes).toHaveLength(0);
+  expect(document.querySelector('.magnetic-graph-core')).toBeNull();
+  expect(depthViewSpy.mock.lastCall?.[0].scene.nodes).toHaveLength(2);
+  fireEvent.click(toggle);
+  expect(depthViewSpy.mock.lastCall?.[0].activityHomes).toHaveLength(1);
+});
+
+it('keeps independent Code features and the Entity shortcut across 2D and 3D', async () => {
   const { renderer } = mountGraph();
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => window.setTimeout(() => callback(performance.now()), 0));
   vi.stubGlobal('cancelAnimationFrame', (id: number) => window.clearTimeout(id));
@@ -91,14 +109,17 @@ it('keeps the Code layer and its markers in 2D while retaining shared Entities i
     expect.objectContaining({ id: 'thinkgraph:a', material_code_present: true }),
     expect.objectContaining({ id: 'codegraph:code-only' }),
   ])));
-  expect(nodes().some(node => node.id === 'codegraph:shared-code')).toBe(false);
+  expect(nodes().some(node => node.id === 'codegraph:shared-code')).toBe(true);
 
   fireEvent.click(screen.getByRole('button', { name: '3D' }));
   await waitFor(() => {
     const scene = depthViewSpy.mock.lastCall?.[0].scene;
     expect(scene?.nodes.some((node: { id: string }) => node.id === 'thinkgraph:a')).toBe(true);
-    expect(scene?.nodes.some((node: { id: string; material_code_present?: boolean }) =>
-      node.id.startsWith('codegraph:') || node.material_code_present)).toBe(false);
+    expect(scene?.nodes).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'thinkgraph:a', material_code_present: true }),
+      expect.objectContaining({ id: 'codegraph:code-only' }),
+    ]));
+    expect(scene?.nodes.some((node: {id:string}) => node.id === 'codegraph:shared-code')).toBe(true);
   });
 
   fireEvent.click(screen.getByRole('button', { name: '2D' }));

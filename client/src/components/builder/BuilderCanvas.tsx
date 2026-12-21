@@ -27,6 +27,7 @@ import {
 } from '@xyflow/react';
 
 import '@xyflow/react/dist/style.css';
+import type { QueueLeafData } from './nodes/QueueLeaf';
 
 import type {
   AgentCardInstance,
@@ -125,6 +126,7 @@ export function toFlowNodes(
   inspectMode: boolean,
   activeCardIds: Set<string>,
   activeAgentCounts: Record<string, number> = {},
+  queues?: Record<string, QueueLeafData>,
 ): Node[] {
   const bus = document.nodes.find((node) => node.runtime.kind === 'hermes' && node.runtime.mode === 'magentic_one');
   const neighborsByNode = buildUndirectedNeighborMap(
@@ -154,6 +156,7 @@ export function toFlowNodes(
         busX: bus?.position.x,
         isRuntimeActive: activeCardIds.has(node.id),
         activeAgentCount: activeAgentCounts[node.id] ?? 0,
+        queueLeaf: queues?.[node.id],
         isInspecting: inspectMode && selectedCardId === node.id,
       },
       selected: node.id === selectedCardId,
@@ -525,6 +528,7 @@ export default function BuilderCanvas({
   onDeleteSelectedCard,
   activeCardIds = [],
   activeAgentCounts = {},
+  queues,
   activeEdgeIds = [],
   inspectMode = false,
   focusZone = null,
@@ -541,6 +545,7 @@ export default function BuilderCanvas({
   onDeleteSelectedCard?: () => void;
   activeCardIds?: string[];
   activeAgentCounts?: Record<string, number>;
+  queues?: Record<string, QueueLeafData>;
   activeEdgeIds?: string[];
   inspectMode?: boolean;
   // Camera focus zone from the left rail (camera-only): pan/zoom to fit the
@@ -563,8 +568,9 @@ export default function BuilderCanvas({
         inspectMode,
         activeCardIdSet,
         activeAgentCounts,
+        queues,
       ),
-    [activeAgentCounts, activeCardIdSet, document, hoveredCardId, inspectMode, selectedCardId],
+    [activeAgentCounts, activeCardIdSet, document, hoveredCardId, inspectMode, selectedCardId, queues],
   );
   const flowEdges = useMemo(
     () =>

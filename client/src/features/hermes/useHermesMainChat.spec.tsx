@@ -71,6 +71,38 @@ describe('Hermes Main chat binding', () => {
     host.request.mockReset();
   });
 
+  it('keeps a blocked queue distinct from a running execution and resumes only on native confirmation', async () => {
+    const ref = {profile_id:'main', session_id:'attached'};
+    const old = {ref, admission_id:'old', sequence:1, status:'unknown', execution_generation:7, text:'First'};
+    const next = {ref, admission_id:'next', sequence:2, status:'queued', execution_generation:null, text:'Next'};
+    host.request.mockImplementation(async (method: string) => {
+      if (method === 'session.list') return {sessions:[{id:'attached'}]};
+      if (method === 'session.resume') return {session_id:'attached',messages:[],running:false,pending:[old],execution_generation:7};
+      if (method === 'prompt.submit') return next;
+      throw new Error('Unexpected read ' + method);
+    });
+    const {result} = renderHook(() => useHermesMainChat('isolated-chat-fixture','main','Main'));
+    await waitFor(() => expect(result.current.activity.queue?.pending).toHaveLength(1));
+    await act(async () => { await result.current.send('Next'); });
+    act(() => host.handlers.get('session.info')?.({session_id:'attached',payload:{
+      execution_generation:7, running:false, pending:[old,next],
+    }}));
+    expect(result.current.activity.queue?.pending.map(p=>p.status)).toEqual(['unknown','queued']);
+    expect(result.current.busy).toBe(false);
+    act(() => host.handlers.get('session.info')?.({session_id:'another',payload:{
+      execution_generation:8, running:true, pending:[],
+    }}));
+    expect(result.current.busy).toBe(false);
+    act(() => host.handlers.get('session.info')?.({session_id:'attached',payload:{
+      execution_generation:8, running:true, pending:[{...next, status:'started', execution_generation:8}],
+    }}));
+    expect(result.current.busy).toBe(true);
+    act(() => host.stateHandlers.forEach(h=>h('closed')));
+    expect(result.current.busy).toBe(false);
+    expect(result.current.activity.phase).toBe('disconnected');
+    expect(host.request.mock.calls.filter(([m])=>m==='prompt.submit')).toHaveLength(1);
+  });
+
   it('submits literal punctuation and entity-like pasted text unchanged at the Hermes boundary', async () => {
     const pasted = "KnowGraph's report says 'keep it literal'; &amp; stays text, and &#39; is not rewritten.";
     host.request.mockImplementation(async (method: string) => {

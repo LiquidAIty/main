@@ -1,6 +1,6 @@
 /**
  * Entity: CodeGraph
- * Relationship: Validates CBM projections, scopes coverage to exact files and derives authored membership without duplicating identity.
+ * Relationship: Validates CBM projections and resolves authored features or Builder sets against exact source files.
  *
  * Entity: Project Knowledge Graph
  * Relationship: This file supplies the shared graph workspace with fail-closed Code view parsing, stable expansion merges, and presentation-only Feature filtering.
@@ -254,18 +254,25 @@ export function codeGraphFeatures(projection: GraphProjectionV1): GraphProjectio
 }
 
 
+export function codeFeatureIncludes(feature: GraphProjectionNode | undefined, file: GraphProjectionNode): boolean {
+  if (!feature || file.properties?.recordKind !== 'file') return false;
+  const props = feature.properties;
+  if (props?.sourceAuthority === 'builder-code-set' || props?.sourceAuthority === 'quant-backtest-work') {
+    return Array.isArray(props.memberFilePaths) && props.memberFilePaths.includes(file.properties.filePath);
+  }
+  return Array.isArray(file.properties.features) && file.properties.features.includes(props?.featureName);
+}
+
 export function codeGraphCategoryProjection(
   projection: GraphProjectionV1,
   featureIds: readonly string[],
 ): GraphProjectionV1 {
   const selectedIds = new Set(featureIds);
-  const categories = new Set(projection.nodes.filter(node => codeNodeKind(node) === 'feature'
-    && selectedIds.has(node.id)).map(node => node.properties?.featureName));
+  const categories = projection.nodes.filter(node => codeNodeKind(node) === 'feature' && selectedIds.has(node.id));
   const files = new Map(projection.nodes
     .filter(node => codeNodeKind(node) === 'file').map(node => [node.id, node]));
   const selectedFiles = new Set([...files.values()].filter(node =>
-    Array.isArray(node.properties?.features)
-    && node.properties.features.some(name => categories.has(name))).map(node => node.id));
+    categories.some(feature => codeFeatureIncludes(feature,node))).map(node => node.id));
   // Keep declared categories for the Entity overview; files are revealed on expansion.
   const structuralEdges = projection.edges.filter(edge =>
     ['CALLS', 'IMPORTS'].includes(edge.predicate)

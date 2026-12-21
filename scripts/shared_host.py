@@ -2,7 +2,7 @@
 # Entity: Application Startup
 # Relationship: Validates the exact MCP interpreter, checkout, current content hash and idle state before replacing a stale host.
 # Entity: MCP Host
-# Relationship: Launches only the existing authenticated Streamable HTTP entry point and validates its resource and challenge.
+# Relationship: Starts shared services without opening a Windows console and validates the authenticated Streamable HTTP resource and challenge.
 
 from __future__ import annotations
 
@@ -51,7 +51,11 @@ def single(name):
 def spawn(argv,cwd=ROOT,extra=None):
     options = {'start_new_session':True}
     if os.name=='nt':
-        options={'creationflags':subprocess.CREATE_NEW_PROCESS_GROUP|subprocess.DETACHED_PROCESS}
+        startup=subprocess.STARTUPINFO()
+        startup.dwFlags|=subprocess.STARTF_USESHOWWINDOW
+        startup.wShowWindow=subprocess.SW_HIDE
+        options={'creationflags':subprocess.CREATE_NEW_PROCESS_GROUP|subprocess.CREATE_NO_WINDOW,
+                 'startupinfo':startup}
     return subprocess.Popen([str(arg) for arg in argv],cwd=str(cwd),env={**os.environ,**(extra or {})},
                             stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
                             close_fds=True,**options)

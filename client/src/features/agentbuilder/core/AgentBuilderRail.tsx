@@ -8,6 +8,7 @@ import type { ProfessionalIcon } from '../rail/railVisibility';
 import { useId, useState, type ReactNode } from 'react';
 
 import {
+  AGENT_CONTROL_COLORS,
   CALM_STATE_COLORS,
   SOLARPUNK_PALETTE,
   type CalmState,
@@ -89,7 +90,7 @@ const professionalPaths = {
 export function agentGlyphFilter(icon: ProfessionalIcon | null | undefined, state: CalmState): string | undefined {
   if (icon !== 'worldview') return state === 'inactive' ? 'grayscale(1)' : undefined;
   if (state === 'inactive') return 'grayscale(1) brightness(1.20) contrast(1.16)';
-  if (state === 'selected') return 'grayscale(1) sepia(1) saturate(5) hue-rotate(-25deg) brightness(1.12) drop-shadow(0 0 3px #F2A64A)';
+  if (state === 'selected') return 'grayscale(1) sepia(1) saturate(1.8) hue-rotate(-25deg) brightness(1.03) drop-shadow(0 0 2px #DDA77D)';
   return 'grayscale(1) sepia(1) saturate(5) hue-rotate(145deg) brightness(1.4) drop-shadow(0 0 3px #22B8C7)';
 }
 
@@ -340,7 +341,7 @@ export default function AgentBuilderRail({
           }
         }}
         className="p-2 rounded"
-        style={{ color: CALM_STATE_COLORS[agentsState] }}
+        style={{ color: AGENT_CONTROL_COLORS[agentsState] }}
         {...focusHandlers('canvas')}
       >
         <HexPlusIcon />

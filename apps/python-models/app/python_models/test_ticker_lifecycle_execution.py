@@ -96,7 +96,7 @@ class PaperBroker:
         intent = ticket.legs[0][2] if len(ticket.legs) == 1 else None
         order = Record(id=uuid4(), client_order_id=client_id, symbol=symbol,
             qty=str(ticket.quantity), filled_qty='0', filled_avg_price=None, side=ticket.side,
-            position_intent=intent, limit_price=str(ticket.limit), status='new', type='limit',
+            position_intent=intent, notional=ticket.notional, limit_price=str(ticket.limit) if ticket.limit is not None else None, status='new', type=ticket.order_type,
             order_class='mleg' if len(ticket.legs) > 1 else 'simple', time_in_force=ticket.duration,
             legs=[], submitted_at=self.now, filled_at=None,
             asset_class='us_option' if ticket.legs else 'us_equity')
@@ -169,7 +169,7 @@ class PaperBroker:
 def desk(scope, mandate_schema, monkeypatch):
     names, params, trader_revision, connect = scope
     project = names['project_id']
-    grants = (lifecycle.ADD, lifecycle.READ, lifecycle.ADVANCE, lifecycle.EXIT, 'trading.options_candidates')
+    grants = (lifecycle.ADD, lifecycle.READ, lifecycle.ADVANCE, lifecycle.EXIT, 'trading.options_candidates','trading.close_execution')
     with psycopg.connect(**params, autocommit=True) as owner:
         # Custody/settlement cases exercise full-downside, cash-funded positions. The 2% admission cases
         # below set the same saved property to 2 and must reject those expensive packages.
@@ -237,6 +237,166 @@ def desk(scope, mandate_schema, monkeypatch):
 def mandate(symbol='TEST', direction='long'):
     return dict(symbol=symbol, thesis='Labeled paper portfolio fixture', evidence=['fixture://investment-thesis'],
                 direction=direction)
+
+
+def test_adopt_exact_paper_holding_without_buying_or_selling_at_handoff(desk,monkeypatch):
+    monkeypatch.setattr(lifecycle,'_automatic_policy',lambda *args:True)
+    monkeypatch.setattr(lifecycle,'_selected_winner',lambda *args:dict(oneShare=True,
+        optimizationSource=dict(studyId=str(uuid4())),backtestWork=dict(botName='Test',realizedUsd=100),
+        projectId='test',deckId='deck',executionEngine='test',marketFeed='sip',costs={'feeBpsPerSide':5}))
+    desk.broker.positions['TEST']=16
+    req=dict(action='qualify',symbol='TEST',cashBasket=[dict(symbol='TEST',strategy=SWING_BOT,adoptQuantity=15)])
+    desk.request('quant',lifecycle.ADVANCE,req,error=True)
+    req['cashBasket'][0]['adoptQuantity']=16
+    assert desk.request('quant',lifecycle.ADVANCE,req)['managedShares']=={'TEST':16}
+    lifecycle.monitor_tickers(desk.scope[0]['project_id'])
+    view=desk.request('trader',lifecycle.READ,{'symbol':'TEST'})
+    a=view['assignments'][-1]
+    assert a['openQuantity']==16 and a['filledQuantity']==0 and not a['entryOrder']
+    assert a['stockTransfer']['kind']=='existing_paper_position'
+    assert not desk.broker.submitted
+
+
+def test_automatic_tracking_share_once_on_first_registration(desk,monkeypatch):
+    monkeypatch.setattr(lifecycle,'_automatic_policy',lambda *args:True)
+    project=desk.scope[0]['project_id']
+    for _ in range(2):
+        desk.request('analyst',lifecycle.ADD,mandate())
+        lifecycle.monitor_tickers(project)
+    assert len(desk.broker.submitted)==1
+    ticket=desk.broker.submitted[0][1]
+    assert ticket.quantity==1 and ticket.side=='buy' and ticket.order_type=='market'
+
+
+def test_quant_cash_basket_waits_for_sales_splits_once_and_exits_fractional_position(desk,monkeypatch):
+    monkeypatch.setattr(lifecycle,'_automatic_policy',lambda *args:True)
+    monkeypatch.setattr(lifecycle,'_selected_winner',lambda *args:dict(oneShare=True,
+        optimizationSource=dict(studyId=str(uuid4())),backtestWork=dict(botName='Test',realizedUsd=100),
+        projectId='test',deckId='deck',executionEngine='test',marketFeed='sip',costs={'feeBpsPerSide':5}))
+    monkeypatch.setattr(lifecycle,'_daily_native_signal',lambda a,symbol,phase:phase=='exit')
+    asset=desk.broker.get_asset
+    def fractional(symbol):
+        value=asset(symbol)
+        value.fractionable=True
+        return value
+    monkeypatch.setattr(desk.broker,'get_asset',fractional)
+    project=desk.scope[0]['project_id']
+    b=desk.broker
+    prior='liq-exit-'+uuid4().hex
+    b.positions['AAA']=1
+    b.cash=Decimal('99900')
+    b.transmit(None,paper.Ticket('AAA',1,'sell',None,order_type='market'),prior)
+    req=dict(symbol='AAA',action='qualify',cashBasket=[dict(symbol=s,strategy=SWING_BOT) for s in ('AAA','BBB')])
+    desk.request('trader',lifecycle.ADVANCE,req,error=True)
+    desk.request('quant',lifecycle.ADVANCE,req)
+    assert desk.request('quant',lifecycle.ADVANCE,req)['alreadyQueued']
+    lifecycle.monitor_tickers(project)
+    assert len(b.submitted)==1
+    b.fill(prior,1,100)
+    lifecycle.monitor_tickers(project)
+    assert len(b.submitted)==2
+    key,ticket=b.submitted[-1]
+    assert ticket.notional==Decimal('50000') and ticket.side=='buy'
+    order=b.orders[key]
+    order.qty=None
+    order.filled_qty='125.125'
+    order.filled_avg_price='399.60'
+    order.status='filled'
+    b.positions[ticket.symbol]=Decimal('125.125')
+    b.cash=Decimal('50000')
+    lifecycle.monitor_tickers(project)
+    sales=[t for k,t in b.submitted if t.side=='sell' and k!=prior]
+    assert len(sales)==1 and sales[0].quantity==125.125
+    sale=b.orders[b.submitted[-1][0]]
+    sale.filled_qty='125.125'
+    sale.filled_avg_price='400'
+    sale.filled_at=b.now
+    sale.status='filled'
+    b.positions[ticket.symbol]=0
+    b.cash=Decimal('100050')
+    lifecycle.monitor_tickers(project)
+    view=desk.request('trader',lifecycle.READ,{'symbol':ticket.symbol})
+    last=view['assignments'][-1]
+    assert last['previousAssignmentId']==view['assignments'][-2]['assignmentId']
+    assert last['status']=='waiting_for_entry' and not last['entryOrder']
+    assert all(k!=lifecycle._intent_key(last,'entry') for k,t in b.submitted)
+    monkeypatch.setattr(lifecycle,'_now',lambda:b.now+timedelta(days=1))
+    monkeypatch.setattr(lifecycle,'_daily_native_signal',lambda a,symbol,phase:phase=='entry')
+    for order in b.orders.values():
+        if order.status=='new':
+            order.status='filled'
+            order.filled_qty='10.5'
+            order.filled_avg_price='100'
+            b.positions[order.symbol]=Decimal('10.5')
+    # The other leg may reconcile after this symbol on the first pass. Its cash remains reserved until then.
+    lifecycle.monitor_tickers(project)
+    lifecycle.monitor_tickers(project)
+    result=lifecycle.ticker_status(project,'deck','trader',ticket.symbol)['assignments'][-1]
+    assert result==desk.request('trader',lifecycle.READ,{'symbol':ticket.symbol})['assignments'][-1]
+    assert not result.get('error'),result.get('error')
+    assert result.get('entryOrder'),(result.get('status'),result.get('lastDecision'),[(t.symbol,t.side) for _,t in b.submitted])
+    assert len([k for k,t in b.submitted if k==lifecycle._intent_key(last,'entry')])==1
+
+
+def test_trader_unassigned_paper_exit_requires_exact_free_shares_and_reuses_receipt(desk,monkeypatch):
+    monkeypatch.setattr(paper,'connect_postgres',desk.connect)
+    desk.broker.positions['TEST']=16
+    args=dict(symbol='TEST',quantity=16,requestId=str(uuid4()),orderType='market')
+    op='trading.close_execution'
+    desk.request('quant',op,args,error=True)
+    desk.request('trader',op,{**args,'quantity':17},error=True)
+    desk.request('trader',op,{**args,'quantity':15},error=True)
+    assert not desk.broker.submitted
+    first=desk.request('trader',op,args)
+    assert first['side']=='sell' and first['orderType']=='market' and first['quantity']==16
+    assert desk.request('trader',op,args)['orderId']==first['orderId']
+    desk.request('trader',op,{**args,'requestId':str(uuid4())},error=True)
+    assert len(desk.broker.submitted)==1
+
+
+def test_selected_paper_winner_waits_for_open_then_monitor_submits_once(desk,monkeypatch):
+    from app.python_models.trading_contract import TradingBoundaryError
+    study=str(uuid4())
+    def winner(cur,project,deck,card,symbol,strategy):
+        if strategy!=SWING_BOT:
+            raise TradingBoundaryError('ticker_selected_work_is_not_realized_winner')
+        return dict(oneShare=True,optimizationSource=dict(studyId=study,solutionId='original'),
+                    backtestWork=dict(botName='Turtle',workId=study,independentlyValidated=False),
+                    costs=dict(feeBpsPerSide=5))
+    monkeypatch.setattr(lifecycle,'_selected_winner',winner)
+    request=dict(symbol='TEST',action='qualify',strategy=SWING_BOT,allocatedBudgetUsd=10000.,
+                 exitPlan={'kind':'native_exit'})
+    desk.request('quant',lifecycle.ADVANCE,{**request,'strategy':'wrong'},error=True)
+    desk.request('trader',lifecycle.ADVANCE,request,error=True)
+    assert not desk.request('quant',lifecycle.READ,{})['tickers']
+    a=desk.request('quant',lifecycle.ADVANCE,request)
+    assert a['status']=='awaiting_trader' and not a['backtestWork']['independentlyValidated']
+    assert desk.request('quant',lifecycle.ADVANCE,request)['assignmentId']==a['assignmentId']
+    desk.request('quant',lifecycle.ADVANCE,{**request,'allocatedBudgetUsd':2000},error=True)
+    project=desk.scope[0]['project_id']
+    opening=desk.broker.now+timedelta(days=1)
+    clock=Record(is_open=False,next_open=opening)
+    monkeypatch.setattr(desk.broker,'get_clock',lambda:clock)
+    monkeypatch.setattr(lifecycle,'_daily_native_signal',lambda a,symbol,phase:phase=='entry')
+    lifecycle.monitor_tickers(project)
+    assert not desk.broker.submitted
+    approval=dict(action='execute',symbol='TEST',assignmentId=a['assignmentId'],allocatedBudgetUsd=10000.)
+    desk.request('trader',lifecycle.ADVANCE,approval)
+    lifecycle.monitor_tickers(project)
+    listing=desk.request('trader',lifecycle.READ,{})
+    queued=listing['tickers'][0]['oneShare'][0]
+    assert listing['maxPlanLossPercent']==100 and queued['assignmentId']==a['assignmentId']
+    assert queued['nextOpen']==opening.isoformat() and queued['lastDecision']=='exchange_closed'
+    assert not desk.broker.submitted
+    clock.is_open=True
+    lifecycle.monitor_tickers(project)
+    assert not desk.broker.submitted
+    monkeypatch.setattr(lifecycle,'_now',lambda:opening)
+    lifecycle.monitor_tickers(project)
+    lifecycle.monitor_tickers(project)
+    sent=desk.request('trader',lifecycle.READ,{'symbol':'TEST'})['assignments'][-1]
+    assert len(desk.broker.submitted)==1 and sent['entryOrder']['quantity']==1
+    assert 'nextOpen' not in sent and sent.get('lastDecision')!='exchange_closed'
 
 
 def test_one_share_requires_exact_trader_release_and_native_signal_then_exits(desk,monkeypatch):

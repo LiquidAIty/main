@@ -76,7 +76,7 @@ async def test_discovered_bot_target_follows_reset_and_admits_once(bot, monkeypa
     from gateway.session_mutations import mutate_session
     from gateway.session_bot import deliver
     from persistence.core.errors import AuthorityRefusal
-    from tools.bot_live_delivery import find_canonical_live_owner
+    from bots.live_delivery import find_canonical_live_owner
 
     authority, db = bot.authority, bot.authority.persistence
     authority._schedule = lambda _ref: None  # Exercise admission, not model inference.

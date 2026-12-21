@@ -1,5 +1,5 @@
 # Entity: Trading
-# Relationship: Owns scoped ticker mandates, frozen Quant selections, Trader approvals, lot reservations and restartable paper execution.
+# Relationship: Binds Quant's selected Works and first ticker registrations to Trader's restartable paper monitor, cash allocations and lot reservations.
 
 import json
 from datetime import datetime, timedelta, timezone
@@ -206,7 +206,8 @@ def _account_commitment(allocated,positions,orders,api,exclude=None):
             handled_orders.add(entry_key)
             handled_orders.update(r['clientOrderId'] for r in a.get('exitOrders',[]))
         elif a['sleeve'] in ('core','swing') and not own and (a.get('prepared') or {}).get('stage')=='entry' and entry_key not in working:
-            local_pending+=limit_ticket['quantity']*_amount(limit_ticket['limit'])
+            local_pending+=(_amount(a['reservedCashUsd']) if a.get('automaticEntry')
+                            else limit_ticket['quantity']*_amount(limit_ticket['limit']))
         elif a['sleeve'] in ('scalp','intraday'):
             scalp_orders=a.get('scalpOrders',[])
             entry_ids={r['clientOrderId'] for r in scalp_orders if r.get('stage') in ('opening-scalp','scalp-add')}
@@ -258,6 +259,9 @@ def _account_commitment(allocated,positions,orders,api,exclude=None):
                 covered[contract.underlying_symbol]=covered.get(contract.underlying_symbol,0)+(Decimal(order.qty)-Decimal(order.filled_qty or 0))*_amount(contract.size)
                 if covered[contract.underlying_symbol]>max(0,Decimal(book[contract.underlying_symbol].qty) if contract.underlying_symbol in book else 0):
                     raise TradingBoundaryError('ticker_broker_option_coverage_unverified')
+            continue
+        if getattr(order,'notional',None) is not None and paper._enum(order.side)=='buy':
+            broker_pending+=_amount(order.notional)
             continue
         remaining=max(Decimal(0),Decimal(order.qty)-Decimal(order.filled_qty or 0))
         key=(order.symbol,paper._enum(order.side))
@@ -415,13 +419,13 @@ def _reserved_lots(allocated,exclude=None):
 def _sync_core(row):
     """Designate physical stock once a qualified swing fills its first complete option block."""
     allocated={p['lotId']:p['quantity'] for p in row['mandate'].get('coreLots',[])}
-    separate={a['assignmentId'] for a in row['assignments'] if a.get('oneShare')}
+    separate={a['assignmentId'] for a in row['assignments'] if a.get('oneShare') or a.get('automaticEntry')}
     lots=[lot for lot in _lots(row) if lot['lotId'] not in separate]
     by_id={x['lotId']:x for x in lots}
     kept={key:min(count,by_id[key]['quantity']) for key,count in allocated.items() if key in by_id}
     if row['mandate']['direction']=='long' and row['status']=='monitoring':
         starters={x['assignmentId'] for x in row['assignments'] if x['strategy'] in ('initializer','core_replacement')}
-        swings={x['assignmentId'] for x in row['assignments'] if x['sleeve']=='swing' and x['filledQuantity']>0 and not x.get('oneShare')}
+        swings={x['assignmentId'] for x in row['assignments'] if x['sleeve']=='swing' and x['filledQuantity']>0 and x['assignmentId'] not in separate}
         acquired=[x for x in lots if x['lotId'] in starters|swings]
         requested=int(row['mandate'].get('designatedBlocks',0))
         if swings and sum(x['quantity'] for x in acquired)>=100:
@@ -512,7 +516,7 @@ def _holdings(cursor,project,row,api,exclude=None,*,include_cash=True,account=No
     working=paper._recent(api,'open')
     live_ids={o.client_order_id for o in working}
     excluded=next((_intent_key(a,'entry') for _,a in allocated if a['assignmentId']==exclude),None)
-    pending_buys=sum(max(0,Decimal(o.qty)-Decimal(o.filled_qty or 0)) for o in working
+    pending_buys=sum(max(0,Decimal(o.qty or 0)-Decimal(o.filled_qty or 0)) for o in working
                      if o.symbol==row['symbol'] and paper._enum(o.side)=='buy' and o.client_order_id!=excluded)
     for symbol,other in allocated:
         prepared=other.get('prepared') or {}
@@ -526,13 +530,13 @@ def _holdings(cursor,project,row,api,exclude=None,*,include_cash=True,account=No
                            and (a.get('entryOrder') or a.get('prepared')))
     sell_pending=sum((max(Decimal(0),Decimal(o.qty)-Decimal(o.filled_qty or 0)) for o in working
                       if o.symbol==row['symbol'] and paper._enum(o.side)=='sell'),Decimal(0))
-    available=max(Decimal(0),total-reserved-sell_pending)
+    available=max(Decimal(0),total-_amount(reserved)-sell_pending)
     local_ids={a['assignmentId'] for a in row['assignments']}
     reserved_by_lot=_reserved_lots(allocated,exclude)
     foreign_owned=sum(max(0,a['openQuantity']-reserved_by_lot.get(a['assignmentId'],0))
                       for s,a in allocated if s==row['symbol'] and a['sleeve'] in ('core','swing')
                       and a['assignmentId'] not in local_ids and a.get('side','buy')=='buy')
-    available=max(Decimal(0),available-foreign_owned)
+    available=max(Decimal(0),available-_amount(foreign_owned))
     intraday=sum(a['openQuantity'] for s,a in allocated if s==row['symbol'] and a['sleeve']=='intraday' and a.get('side')=='buy')
     available=max(Decimal(0),available-intraday)
     # Unmanaged short calls on this underlying may already encumber its shares.
@@ -562,7 +566,8 @@ def _holdings(cursor,project,row,api,exclude=None,*,include_cash=True,account=No
     reserved_lots=reserved_by_lot
     core={p['lotId']:p['quantity'] for p in row['mandate'].get('coreLots',[])} if row['status']=='monitoring' else {}
     designated=sum(core.values())
-    own_single=sum(a['openQuantity'] for a in row['assignments'] if a.get('oneShare') and a.get('accountId')==str(account.id))
+    own_single=sum((_amount(a['openQuantity']) for a in row['assignments']
+                    if (a.get('oneShare') or a.get('automaticEntry')) and a.get('accountId')==str(account.id)),Decimal(0))
     minimum=max(designated,1) if row['status']=='monitoring' and row['mandate']['direction']=='long' and total>own_single else designated
     covered_core=sum(min(n,reserved_lots.get(key,0)) for key,n in core.items())
     if not core and reserved>=total and total>0:
@@ -749,12 +754,46 @@ def ticker_holdings(project,deck,card,symbol):
 
 def list_tickers(project,deck,card):
     with connect_postgres() as db,db.cursor(row_factory=dict_row) as cur:
-        require_evidence_card(cur,project,deck,card,READ)
+        role=require_evidence_card(cur,project,deck,card,READ)['runtime_profile']
         cur.execute("""SELECT ticker_id::text AS "tickerId",symbol,status,trader_card_id AS "traderCardId",
+            (SELECT jsonb_agg(jsonb_build_object('assignmentId',a->'assignmentId','strategy',a->'strategy',
+                'status',a->'status','budgetUsd',a->'budgetUsd','nextOpen',a->'nextOpen','lastDecision',a->'lastDecision',
+                'error',a->'error','filledQuantity',a->'filledQuantity','openQuantity',a->'openQuantity',
+                'entryStatus',a#>'{entryOrder,status}','botName',a#>'{backtestWork,botName}'))
+             FROM jsonb_array_elements(assignments) a WHERE a->>'automaticEntry'='true'
+                AND a->>'status' NOT IN ('withdrawn','closed','no_fill')) AS "marketOrders",
             mandate->>'direction' AS direction,mandate->'pipeline'->>'status' AS "qualificationStatus",
+            (SELECT jsonb_agg(jsonb_build_object('assignmentId',a->'assignmentId','strategy',a->'strategy',
+                'budgetUsd',a->'budgetUsd','status',a->'status','nextOpen',a->'nextOpen',
+                'lastDecision',a->'lastDecision','error',a->'error','backtestWork',a->'backtestWork'))
+             FROM jsonb_array_elements(assignments) a WHERE a->>'oneShare'='true'
+                AND a->>'status' NOT IN ('withdrawn','closed','no_fill')) AS "oneShare",
             jsonb_array_length(assignments) AS "assignmentCount",updated_at AS "updatedAt"
             FROM ag_catalog.trading_ticker_mandates WHERE project_id=%s AND deck_id=%s ORDER BY symbol""",(project,deck))
-        return dict(tickers=_json(cur.fetchall()))
+        result=dict(tickers=_json(cur.fetchall()))
+        if role=='trading':
+            policy=_portfolio_settings(cur,project,deck,card)
+            result['maxPlanLossPercent']=policy.get('maxPlanLossPercent')
+        return result
+
+
+def _register(cur,project,deck,card,role,source,symbol,thesis,evidence,direction):
+    trader=_trader(cur,project,deck)
+    ticker_id=_id(project,deck,symbol)
+    mandate=dict(thesis=thesis.strip(),evidence=evidence,direction=direction,defaultMaximumBlocks=1,submittedBy=card,sourceExecution=source,
+                 pipeline=dict(status='awaiting_quant',qualificationRunIds=[]))
+    items=[]
+    if direction=='long':
+        starter=_assignment(ticker_id,'initializer','core',None,None,{'kind':'ticker_exit'})
+        if role=='quant-analyst':
+            starter.update(status='awaiting_budget',qualifiedBy=card,qualificationSource=source,
+                           riskAdmission={'status':'unavailable','reason':'trading_explicit_assignment_budget_required'})
+        items.append(starter)
+    cur.execute('''INSERT INTO ag_catalog.trading_ticker_mandates
+        (ticker_id,project_id,deck_id,trader_card_id,symbol,mandate,assignments,status)
+        VALUES (%s,%s,%s,%s,%s,%s,%s,'monitoring') RETURNING *''',
+        (ticker_id,project,deck,trader,symbol,Jsonb(mandate),Jsonb(items)))
+    return cur.fetchone()
 
 
 def add_ticker(project,deck,card,execution,symbol,thesis,evidence,direction):
@@ -769,22 +808,18 @@ def add_ticker(project,deck,card,execution,symbol,thesis,evidence,direction):
         _lock(cur,project)
         row=_row(cur,project,deck,symbol)
         if not row:
-            trader=_trader(cur,project,deck)
-            ticker_id=_id(project,deck,symbol)
-            mandate=dict(thesis=thesis.strip(),evidence=evidence,direction=direction,defaultMaximumBlocks=1,submittedBy=card,sourceExecution=source,
-                         pipeline=dict(status='awaiting_quant',qualificationRunIds=[]))
-            items=[]
-            if direction=='long':
-                starter=_assignment(ticker_id,'initializer','core',None,None,{'kind':'ticker_exit'})
-                if authority['runtime_profile']=='quant-analyst':
-                    starter.update(status='awaiting_budget',qualifiedBy=card,qualificationSource=source,
-                                   riskAdmission={'status':'unavailable','reason':'trading_explicit_assignment_budget_required'})
-                items.append(starter)
-            cur.execute('''INSERT INTO ag_catalog.trading_ticker_mandates
-                (ticker_id,project_id,deck_id,trader_card_id,symbol,mandate,assignments,status)
-                VALUES (%s,%s,%s,%s,%s,%s,%s,'monitoring') RETURNING *''',
-                (ticker_id,project,deck,trader,symbol,Jsonb(mandate),Jsonb(items)))
-            row=cur.fetchone()
+            row=_register(cur,project,deck,card,authority['runtime_profile'],source,symbol,thesis,evidence,direction)
+            if direction=='long' and _automatic_policy(cur,project,deck,row['trader_card_id']):
+                _trade_authority(cur,project,deck,row['trader_card_id'])
+                api=paper._observer().broker.api
+                account=paper._account(api)
+                starter=row['assignments'][0]
+                if paper._position_quantities(api).get(symbol) or any(symbol in paper._symbols(o) for o in paper._recent(api,'open')):
+                    starter.update(status='withdrawn',lastDecision='already_held_or_pending')
+                    row['mandate']['pipeline']['status']='already_held_or_pending'
+                else:
+                    _queue_market(starter,row,account,api.get_clock(),source)
+                _save(cur,row)
         elif (row['mandate']['direction'],row['mandate']['thesis'],row['mandate']['evidence'])!=(direction,thesis.strip(),evidence):
             raise TradingBoundaryError('ticker_existing_mandate_conflict')
         return _view(cur,project,row,observe=False)
@@ -799,6 +834,231 @@ def equity_quote(symbol,stale_seconds):
             or not q.latestQuoteBid or not q.latestQuoteAsk or not 0<q.latestQuoteBid<=q.latestQuoteAsk):
         raise TradingBoundaryError('ticker_executable_equity_quote_unavailable')
     return _amount(q.latestQuoteBid),_amount(q.latestQuoteAsk)
+
+
+def _automatic_policy(cursor, project, deck, trader):
+    if not paper.paper_order_enabled(project):
+        return False
+    policy=_portfolio_settings(cursor,project,deck,trader)
+    return (policy.get('strategyParameters') or {}).get('automaticPaperEntries') is True
+
+
+def _queue_market(a,row,account,clock,source,*,basket=None):
+    a.update(automaticEntry=True,accountId=str(account.id),side='buy',quantity=0 if basket else 1,
+             status='waiting_for_entry',executionAuthority=dict(runtime='lumibot',profile='trading',
+             cardId=row['trader_card_id']),orderInstruction=source,riskAdmission={'status':'waiting'})
+    if basket:
+        a['cashBasket']=basket
+    if not clock.is_open:
+        a.update(lastDecision='exchange_closed',nextOpen=clock.next_open.isoformat())
+    row['mandate']['pipeline']['status']='waiting_for_entry'
+
+
+def _queue_cash_basket(cur,project,deck,card,source,symbol,basket):
+    """Bind one explicit Quant allocation to the selected Works. Funding follows broker settlement."""
+    pairs={_symbol(v['symbol']):v['strategy'] for v in basket}
+    if not pairs or len(pairs)!=len(basket) or _symbol(symbol) not in pairs:
+        raise TradingBoundaryError('ticker_exact_basket_required')
+    trader=_trader(cur,project,deck)
+    _trade_authority(cur,project,deck,trader)
+    require_evidence_card(cur,project,deck,card,ADD)
+    if not _automatic_policy(cur,project,deck,trader):
+        raise TradingBoundaryError('ticker_automatic_paper_not_enabled')
+    adopt={_symbol(v['symbol']):v['adoptQuantity'] for v in basket if 'adoptQuantity' in v}
+    batch=_id(project,deck,card,sorted(pairs.items()),sorted(adopt.items()))
+    prior=[(s,a) for s,a in _mandates(cur,project) if (a.get('cashBasket') or {}).get('id')==batch]
+    if prior:
+        if {s for s,a in prior}!=set(pairs):
+            raise TradingBoundaryError('ticker_existing_basket_incomplete')
+        return dict(paperOnly=True,symbols=sorted(pairs),alreadyQueued=True)
+    api=paper._observer().broker.api
+    account=paper._account(api)
+    clock=api.get_clock()
+    exits={}
+    for o in paper._recent(api,'open'):
+        if (o.symbol not in pairs or paper._enum(o.side)!='sell' or not o.client_order_id.startswith('liq-exit-')
+                or o.symbol in exits):
+            raise TradingBoundaryError('ticker_conflicting_working_order')
+        exits[o.symbol]=o.client_order_id
+    held={}
+    for p in api.get_all_positions():
+        if p.symbol in adopt and p.symbol not in exits and paper._enum(p.asset_class)=='us_equity':
+            if (type(adopt[p.symbol])!=int or adopt[p.symbol]<=0 or Decimal(p.qty)!=adopt[p.symbol]
+                    or Decimal(p.qty_available or 0)!=adopt[p.symbol]):
+                raise TradingBoundaryError('ticker_existing_holding_changed')
+            held[p.symbol]=p
+        elif p.symbol not in exits or Decimal(p.qty)<=0:
+            raise TradingBoundaryError('ticker_existing_unassigned_exposure')
+    if set(held)!=set(adopt):
+        raise TradingBoundaryError('ticker_exact_existing_shares_required')
+    allocation=dict(id=batch,symbols=sorted(pairs),sales=exits)
+    for ticker,strategy in pairs.items():
+        row=_row(cur,project,deck,ticker)
+        if row and (row['status']!='closed' or row['trader_card_id']!=trader
+                or row['mandate']['direction']!='long' or any(
+                    a['status']!='withdrawn' or a.get('entryOrder') or a.get('prepared') or a.get('filledQuantity')
+                    or a.get('cashBasket') for a in row['assignments'])):
+            raise TradingBoundaryError('ticker_existing_mandate_conflict')
+        evidence=_selected_winner(cur,project,deck,card,ticker,strategy)
+        work=evidence['backtestWork']
+        thesis=f"{work['botName']} · swing allocation by realized profit"
+        if not row:
+            row=_register(cur,project,deck,card,'quant-analyst',source,ticker,thesis,[work],'long')
+            row['assignments']=[]
+        else:
+            row['status']='monitoring'
+            row['mandate']=dict(thesis=thesis,evidence=[work],direction='long',defaultMaximumBlocks=1,
+                submittedBy=card,sourceExecution=source,previousMandate=row['mandate'],pipeline={})
+        study=evidence['optimizationSource']['studyId']
+        a=_assignment(row['ticker_id'],strategy,'swing',study,None,{'kind':'native_exit'})
+        evidence.pop('oneShare')
+        a.update(**evidence,qualifiedBy=card,qualificationSource=source)
+        _queue_market(a,row,account,clock,source,basket=allocation)
+        if ticker in held:
+            p=held[ticker]
+            qty=adopt[ticker]
+            a.update(status='open',quantity=qty,openQuantity=qty,budgetUsd=float(_position_capital(p)),
+                     lastDecision='existing_position_managed',
+                     stockTransfer=dict(kind='existing_paper_position',quantity=qty,
+                         price=str(p.avg_entry_price),observedAt=_now().isoformat()))
+            row['mandate']['pipeline']['status']='open'
+        row['assignments'].append(a)
+        row['mandate']['pipeline']['qualificationRunIds']=[study]
+        _save(cur,row)
+    return dict(paperOnly=True,symbols=sorted(pairs),status='waiting_for_entry',afterSales=sorted(exits),
+                managedShares=adopt,nextOpen=None if clock.is_open else clock.next_open.isoformat())
+
+
+def _prepare_market(cur,project,deck,row,a,api,closing):
+    symbol=row['symbol']
+    account=paper._account(api)
+    if a.get('accountId')!=str(account.id) or not _automatic_policy(cur,project,deck,row['trader_card_id']):
+        raise TradingBoundaryError('ticker_paper_account_or_instruction_changed')
+    working=paper._recent(api,'open')
+    holdings=api.get_all_positions()
+    held=next((p for p in holdings if p.symbol==symbol),None)
+    asset=api.get_asset(symbol)
+    if not asset.tradable or paper._enum(asset.asset_class)!='us_equity':
+        raise TradingBoundaryError('paper_order_requires_tradable_equity')
+    notional=None
+    basket=a.get('cashBasket')
+    if closing:
+        qty=a['openQuantity']
+        if (not held or Decimal(held.qty_available or 0)<_amount(qty) or qty<=0
+                or any(symbol in paper._symbols(o) for o in working)):
+            raise TradingBoundaryError('paper_order_position_quantity_unavailable')
+        if any(paper._enum(p.asset_class)=='us_option' and Decimal(p.qty)<0
+               and api.get_option_contract(p.symbol).underlying_symbol==symbol for p in holdings):
+            raise TradingBoundaryError('ticker_stock_exit_would_break_option_coverage')
+    else:
+        if basket:
+            for sold,key in basket['sales'].items():
+                receipt=paper._lookup(api,key)
+                if (not receipt or receipt.symbol!=sold or paper._enum(receipt.side)!='sell'
+                        or paper._enum(receipt.status)!='filled'):
+                    raise TradingBoundaryError('ticker_waiting_for_prior_sale')
+        if held or any(symbol in paper._symbols(o) for o in working):
+            raise TradingBoundaryError('ticker_existing_or_pending_initial_share')
+        settings=_portfolio_settings(cur,project,deck,row['trader_card_id'])
+        free=available_paper_cash(cur,api,project=project,exclude_assignment=a['assignmentId'],account=account,
+                                  working=working,account_ceiling=paper_account_limit(settings))
+        if basket:
+            if not asset.fractionable or working:
+                raise TradingBoundaryError('ticker_waiting_for_cash_or_fractionable_stock')
+            remaining=[x for _,x in _mandates(cur,project) if (x.get('cashBasket') or {}).get('id')==basket['id']
+                       and not x.get('entryOrder') and not x.get('stockTransfer')]
+            if not remaining or any(x.get('prepared') and x['assignmentId']!=a['assignmentId'] for x in remaining):
+                raise TradingBoundaryError('ticker_waiting_for_prior_order')
+            # Reprice only unfunded entries and use no anticipated sale proceeds.
+            _,ask=equity_quote(symbol,settings['staleDataSeconds'])
+            weights={x['assignmentId']:_amount(x['backtestWork']['realizedUsd']).sqrt()
+                     for x in remaining if not x.get('previousAssignmentId')}
+            if a.get('previousAssignmentId'):
+                target=min(free,_amount(a['reentryBudgetUsd']))
+            else:
+                target=free*weights[a['assignmentId']]/sum(weights.values())
+            notional=max(ask*Decimal('1.02'),target).quantize(Decimal('.01'),rounding='ROUND_DOWN')
+            if notional>free:
+                if ask>free:
+                    raise TradingBoundaryError('ticker_one_share_cash_unavailable')
+                notional=free.quantize(Decimal('.01'),rounding='ROUND_DOWN')
+            if notional<1:
+                raise TradingBoundaryError('ticker_authorized_capital_insufficient')
+            qty=0
+            cost=notional
+        else:
+            qty=1
+            _,cost=equity_quote(symbol,settings['staleDataSeconds'])
+            if cost>free:
+                raise TradingBoundaryError('ticker_authorized_capital_insufficient')
+        a.update(budgetUsd=float(cost),reservedCashUsd=float(cost),cashPerUnit=float(cost),
+                 riskAdmission=dict(status='admitted',basis='paper_cash',plannedStressLossUsd=float(cost)))
+    stage='exit' if closing else 'entry'
+    suffix='exit'+str(len(a['exitOrders'])) if closing else 'entry'
+    ticket=dict(symbol=symbol,quantity=qty,side='sell' if closing else 'buy',limit=None,duration='day',
+                legs=[],orderType='market',notional=str(notional) if notional is not None else None)
+    a.update(status='closing' if closing else 'working',prepared=dict(stage=stage,clientOrderId=_intent_key(a,suffix),
+             review=None,ticket=ticket,preparedAt=_now().isoformat()))
+
+
+def _selected_winner(cursor, project, deck, card, symbol, strategy):
+    """Pin the selected Work to its own daily study, never to a similarly named optimization."""
+    from app.python_models.quant_work_view import _selections, ranked
+    from app.python_models.quant_works import ORIGIN
+    from app.python_models.quant_pine import ENGINE
+    from app.python_models.workbench_bots import BotSettings
+
+    selected = _selections(cursor, project, deck)
+    cursor.execute("""SELECT record_id::text AS id, details->'result' AS result,
+        details->'subjectRef' AS ticker, details->'botRef' AS bot
+        FROM ag_catalog.agent_records WHERE project_id=%s AND deck_id=%s AND card_id=%s
+          AND record_kind='subject_work' AND details->>'origin'=%s
+          AND details#>>'{result,ticker}'=%s AND details#>>'{result,category}'='original'
+          AND details#>>'{result,status}'='completed' AND details#>>'{result,timeframe}'='1Day'""",
+        (project, deck, card, ORIGIN, symbol))
+    works = cursor.fetchall()
+    picks = [w for w in works if w['result']['bot']==strategy and
+             selected.get((w['ticker']['entityId'],w['bot']['entityId']))==w['id']]
+    if len(picks)!=1:
+        raise TradingBoundaryError('ticker_exact_selected_work_required')
+    pick = picks[0]
+    r = pick['result']
+    cohort = [dict(w['result'], workId=w['id']) for w in works
+              if w['ticker']==pick['ticker'] and w['result']['comparable']==r['comparable']]
+    leaders = ranked(cohort, by_bot=False, metric='realized', top='winner')['groups']
+    if not leaders or leaders[0]['works'][0]['workId']!=pick['id']:
+        raise TradingBoundaryError('ticker_selected_work_is_not_realized_winner')
+    cursor.execute("""SELECT data_provenance->'strategy' terms, e->'genome'->'strategy' native,
+        e->>'realized' realized, finished_at FROM ag_catalog.trading_lifecycle_runs
+        CROSS JOIN LATERAL jsonb_array_elements(lifecycle_events) e
+        WHERE project_id=%s AND deck_id=%s AND card_id=%s AND lifecycle_run_id=%s
+        AND mode='workbench' AND status='completed' AND finished_at<=now()
+        AND data_provenance#>>'{definition,ticker}'=%s AND data_provenance#>>'{definition,periodMode}'='bot_only'
+        AND data_provenance#>>'{definition,timeframe}'='1Day'
+        AND data_provenance#>>'{definition,first}'=%s AND data_provenance#>>'{definition,last}'=%s
+        AND data_provenance->>'marketFeed'=%s AND data_provenance->>'executionEngine'=%s
+        AND e->>'id'=%s AND e->>'status'='completed' AND e->>'phase'=%s
+        AND e#>>'{genome,category}'='original' AND e#>>'{genome,strategy,bot}'=%s""",
+        (project, deck, card, r['study'], symbol, r['first'], r['last'], r['feed'], ENGINE, r['solution'], r['phase'], strategy))
+    rows = cursor.fetchall()
+    if len(rows)!=1:
+        raise TradingBoundaryError('ticker_exact_daily_receipt_required')
+    saved = rows[0]
+    terms, native = saved['terms'], saved['native']
+    if (r['feed'] not in ('sip','iex') or r['engine']!=ENGINE or native['engine'] not in (strategy,'custom_indicator')
+            or native['engine']!=r['rule'] or terms.get('side')!='long' or terms.get('slippagePerShare')!=0
+            or terms.get('feeBps') is None or not saved['realized'] or float(saved['realized'])!=r['metrics']['realized']):
+        raise TradingBoundaryError('ticker_exact_daily_receipt_required')
+    config = BotSettings.model_validate(native['settings']).model_dump(mode='json')
+    source = dict(studyId=r['study'], solutionId=r['solution'], engine=native['engine'],
+                  effectiveSettings=config, baseAllocationPercent=native.get('allocation'),
+                  publishedAt=saved['finished_at'].isoformat())
+    work = dict(workId=pick['id'], tickerEntity=pick['ticker'], botEntity=pick['bot'], botName=r['botName'],
+                first=r['first'], last=r['last'], realizedUsd=r['metrics']['realized'], endingPnlUsd=r['metrics']['pnl'],
+                basis='original_backtest', independentlyValidated=False)
+    return dict(optimizationSource=source, backtestWork=work, oneShare=True, projectId=project, deckId=deck,
+                marketFeed=r['feed'], executionEngine=ENGINE,
+                costs=dict(feeBpsPerSide=float(_amount(terms['feeBps'])), slippagePerSharePerSide=0))
 
 
 def _single_share_validation(cursor, project, deck, card, symbol, strategy, study_id, solution_id):
@@ -848,13 +1108,13 @@ def _single_share_validation(cursor, project, deck, card, symbol, strategy, stud
                 costs=dict(feeBpsPerSide=fee, slippagePerSharePerSide=0))
 
 
-def _select_one_share(cursor, project, deck, card, source, row, strategy, study_id, solution_id, budget, exit_plan):
+def _select_one_share(cursor, project, deck, card, source, row, strategy, study_id, solution_id, budget, exit_plan, winner=None):
     """Quant may select. Only the saved Trader can release this exact assignment."""
     if (row['status'] != 'monitoring' or row['mandate']['direction'] != 'long'
             or not strategy or strategy in ('initializer', 'count_intraday', 'managed_scalp', 'frogtrader')
             or exit_plan != {'kind': 'native_exit'} or _amount(budget) <= 0):
         raise TradingBoundaryError('ticker_native_one_share_terms_required')
-    evidence = _single_share_validation(cursor, project, deck, card, row['symbol'], strategy, study_id, solution_id)
+    evidence = winner or _single_share_validation(cursor, project, deck, card, row['symbol'], strategy, study_id, solution_id)
     identity = f"{study_id}/{solution_id}"
     item = _assignment(row['ticker_id'], strategy, 'swing', identity, float(_amount(budget)), exit_plan)
     prior = next((a for a in row['assignments'] if a['assignmentId'] == item['assignmentId']), None)
@@ -863,8 +1123,12 @@ def _select_one_share(cursor, project, deck, card, source, row, strategy, study_
             raise TradingBoundaryError('ticker_assignment_already_bound')
         return prior
     replace = [a for a in row['assignments'] if a['status'] not in TERMINAL]
-    if any(a['strategy'] != 'initializer' or a['status'] not in ('awaiting_qualification','awaiting_budget')
-           or a.get('prepared') or a.get('entryOrder') or a.get('filledQuantity') for a in replace):
+    def replaceable(a):
+        starter = a['strategy']=='initializer' and a['status'] in ('awaiting_qualification','awaiting_budget')
+        proposal = (winner and a.get('oneShare') and a.get('qualifiedBy')==card and a['status']=='awaiting_trader')
+        return (starter or proposal) and not any(a.get(k) for k in (
+            'traderApproval','prepared','entryOrder','filledQuantity','openQuantity','reservedShares','reservedCashUsd'))
+    if any(not replaceable(a) for a in replace):
         raise TradingBoundaryError('ticker_initial_share_already_assigned')
     for a in replace:
         a.update(status='withdrawn', lastDecision='superseded_by_native_assignment')
@@ -1092,7 +1356,7 @@ def _reconcile(cursor,project,row,a,api):
         return
     if entry:
         a['entryOrder']=entry
-        a['filledQuantity']=int(entry['filledQuantity'])
+        a['filledQuantity']=entry['filledQuantity'] if a.get('automaticEntry') else int(entry['filledQuantity'])
         a['quantity']=entry['quantity']
         if 0<entry['filledQuantity']<entry['quantity']:
             a['partialFillObserved']=True
@@ -1117,7 +1381,8 @@ def _reconcile(cursor,project,row,a,api):
     leg_names={l['contract'] for l in (a.get('optionReview') or {}).get('legs',[])}
     partial_legs=len(leg_names)>1
     package_closes=[r for r in a['exitOrders'] if not partial_legs or r.get('legs') or r.get('symbol') not in leg_names]
-    a['closedQuantity']=sum(int(r['filledQuantity']) for r in package_closes)+a.get('deliveredQuantity',0)
+    a['closedQuantity']=sum((r['filledQuantity'] if a.get('automaticEntry') else int(r['filledQuantity']))
+                            for r in package_closes)+a.get('deliveredQuantity',0)
     closed=a['closedQuantity']+a.get('retainedCoreHandoffQuantity',0)
     settled=0
     if a['sleeve']=='options' and a['filledQuantity']>closed:
@@ -1143,11 +1408,12 @@ def _reconcile(cursor,project,row,a,api):
             raise TradingBoundaryError('ticker_option_leg_quantity_mismatch')
         settled=a['filledQuantity']-closed-max(outstanding)
         a['legOpenQuantities']={leg['contract']:n for leg,n in zip(a['optionReview']['legs'],outstanding)}
-    a['openQuantity']=a['filledQuantity']-closed-settled
+    owned=stock['quantity'] if stock and stock.get('kind')=='existing_paper_position' else a['filledQuantity']
+    a['openQuantity']=round(owned-closed-settled,9)
     terminal=bool(stock) or entry['status'] in paper._TERMINAL
     working=not terminal or any(r['status'] not in paper._TERMINAL for r in a['exitOrders'])
     if not working and not a['openQuantity']:
-        a.update(status='closed' if a['filledQuantity'] else 'no_fill',reservedCashUsd=0.,reservedShares=0,workingCostReserveUsd=0.)
+        a.update(status='closed' if owned else 'no_fill',reservedCashUsd=0.,reservedShares=0,workingCostReserveUsd=0.)
     else:
         a['status']='open' if a['openQuantity'] else 'working'
         open_or_pending=a['openQuantity']+(0 if terminal else a['quantity']-a['filledQuantity'])
@@ -1155,7 +1421,10 @@ def _reconcile(cursor,project,row,a,api):
         # Paid debit premiums and filled equity are already reflected in the observed broker cash.
         retained=a['strategy'] in {'cash_secured_put','count_condor','bear_call_spread'}
         reserve=open_or_pending if retained else max(0,a['quantity']-a['filledQuantity']) if not terminal else 0
-        a.update(reservedCashUsd=float(cash_per*reserve),reservedShares=a.get('sharesPerUnit',0)*open_or_pending)
+        a.update(reservedCashUsd=float(cash_per*_amount(reserve)),
+                 reservedShares=a['sharesPerUnit']*open_or_pending if a.get('sharesPerUnit') else 0)
+        if a.get('cashBasket') and not terminal:
+            a['reservedCashUsd']=a['budgetUsd']
     if a['sleeve']=='options':
         _record_reservation(a)
 
@@ -1227,6 +1496,8 @@ def _prepare(cursor,project,deck,row,a,observer,*,closing):
     api=observer.broker.api
     if not api.get_clock().is_open:
         raise TradingBoundaryError('ticker_exchange_closed')
+    if a.get('automaticEntry'):
+        return _prepare_market(cursor,project,deck,row,a,api,closing)
     if not closing and a.get('oneShare'):
         approval=a.get('traderApproval') or {}
         if (approval.get('cardId')!=row['trader_card_id'] or approval.get('quantity')!=1
@@ -1441,8 +1712,10 @@ def _trade_authority(cur,project,deck,trader):
 def _send_prepared(cur,project,deck,row,a,observer):
     prepared=a['prepared']
     data=prepared['ticket']
-    ticket=paper.Ticket(data['symbol'],data['quantity'],data['side'],Decimal(data['limit']),data['duration'],
-                        tuple(tuple(leg) for leg in data['legs']))
+    ticket=paper.Ticket(data['symbol'],data['quantity'],data['side'],
+                        Decimal(data['limit']) if data['limit'] is not None else None,data['duration'],
+                        tuple(tuple(leg) for leg in data['legs']),order_type=data.get('orderType','limit'),
+                        notional=Decimal(data['notional']) if data.get('notional') else None)
     api=observer.broker.api
     current=paper._lookup(api,prepared['clientOrderId'])
     if current:
@@ -1524,9 +1797,14 @@ def _daily_native_signal(a, symbol, phase):
         updates = daily_bars(symbol, end, today, a['marketFeed'])
         required = [d.date().isoformat() for d in get_calendar('NYSE').valid_days(end, today-timedelta(days=1))]
         if (not required or [row['session'] for row in updates] != required
-                or any(float(bars[-1][k]) != float(updates[0][k]) for k in ('open','low','high','close'))
                 or datetime.fromisoformat(updates[-1]['availableAfter']) > now):
             raise ValueError()
+        # Same-feed corrections affect today's signal only. Leave the original Work untouched.
+        corrected = any(float(bars[-1][k]) != float(updates[0][k]) for k in ('open','low','high','close'))
+        if corrected and not a.get('backtestWork'):
+            raise ValueError()
+        if a.get('backtestWork'):
+            bars[-1] = updates[0]
         bars.extend(updates[1:])
         config = dict(bot=a['strategy'], engine=saved['engine'], settings=saved['effectiveSettings'],
                       allocation=saved['baseAllocationPercent'])
@@ -1535,12 +1813,13 @@ def _daily_native_signal(a, symbol, phase):
     except (TypeError, KeyError, ValueError, IndexError, OSError) as error:
         raise TradingBoundaryError('ticker_complete_native_signal_history_required') from error
     a['nativeDecision'] = dict(phase=phase, observedAt=now.isoformat(), decisionSession=today.isoformat(),
-                               cutoff=bars[-1]['availableAfter'], marketFeed=a['marketFeed'], triggered=triggered)
+                               cutoff=bars[-1]['availableAfter'], marketFeed=a['marketFeed'], triggered=triggered,
+                               correctedSession=updates[0]['session'] if corrected else None)
     return triggered
 
 
 def _native_swing_signal(a,symbol,phase):
-    if a.get('oneShare'):
+    if a.get('oneShare') or a.get('cashBasket'):
         return _daily_native_signal(a,symbol,phase)
     from app.python_models.forecast_workbench import series
     from app.python_models.indicator_bot_rules import RuleGroup,StrategyRules,TEMPLATES,evaluate
@@ -1577,12 +1856,18 @@ def _native_swing_signal(a,symbol,phase):
 
 def _swing_exit(a,symbol,stale_seconds):
     plan=a['exitPlan']
+    acquired=(a.get('stockTransfer') or {}).get('observedAt') or (a.get('entryOrder') or {}).get('filledAt')
+    if a.get('cashBasket') and acquired and datetime.fromisoformat(acquired).astimezone(NY).date()>=_now().astimezone(NY).date():
+        return False
     if plan.get('stopPrice') or plan.get('targetPrice'):
         bid,_=equity_quote(symbol,stale_seconds)
         if (plan.get('stopPrice') and bid<=_amount(plan['stopPrice']) or
                 plan.get('targetPrice') and bid>=_amount(plan['targetPrice'])):
             return True
-    return plan.get('kind')=='native_exit' and _native_swing_signal(a,symbol,'exit')
+    triggered=plan.get('kind')=='native_exit' and _native_swing_signal(a,symbol,'exit')
+    if triggered and a.get('cashBasket') and acquired and a.get('nativeDecision'):
+        return datetime.fromisoformat(a['nativeDecision']['cutoff'])>datetime.fromisoformat(acquired)
+    return triggered
 
 
 def _retain_core(row,a):
@@ -1722,7 +2007,7 @@ def _advance_one(cur,project,deck,row,a,observer,*,action,actor):
         closing=True
         a['nativeExitRequested']=True
     closing=closing or a.get('nativeExitRequested',False)
-    if closing and a['sleeve']=='swing' and not a.get('oneShare') and row['status']=='monitoring' and a['openQuantity']>0:
+    if closing and a['sleeve']=='swing' and not a.get('oneShare') and not a.get('automaticEntry') and row['status']=='monitoring' and a['openQuantity']>0:
         _retain_core(row,a)
         if not a['openQuantity']:
             return False
@@ -1744,7 +2029,9 @@ def _advance_one(cur,project,deck,row,a,observer,*,action,actor):
         return False
     if a.get('prepared'):
         return True
-    if not closing and a.get('optimizationSource') and not a.get('entryOrder') and not _native_swing_signal(a,row['symbol'],'entry'):
+    if a.get('previousAssignmentId') and not a.get('entryOrder') and _now().astimezone(NY).date().isoformat()<=a['closedSession']:
+        return False
+    if not closing and (not a.get('automaticEntry') or a.get('previousAssignmentId')) and a.get('optimizationSource') and not a.get('entryOrder') and not _native_swing_signal(a,row['symbol'],'entry'):
         a['lastDecision']='qualified entry condition has not triggered'
         return False
     if (closing and a['openQuantity']>0) or (not closing and not a.get('entryOrder') and not a.get('stockTransfer')):
@@ -1755,6 +2042,21 @@ def _advance_one(cur,project,deck,row,a,observer,*,action,actor):
 
 
 def _finish_status(row):
+    if row['status']=='monitoring':
+        # A native exit retires one lot. A later entry owns a new order identity and preserves that lot's fills.
+        for prior in list(row['assignments']):
+            if (prior['status']!='closed' or not prior.get('cashBasket') or not prior.get('nativeExitRequested')
+                    or prior.get('nextAssignmentId') or prior.get('openQuantity')):
+                continue
+            item=_assignment(row['ticker_id'],prior['strategy'],'swing',prior['qualificationRunId'],None,prior['exitPlan'])
+            item.update({key:prior[key] for key in ('cashBasket','automaticEntry','accountId','optimizationSource',
+                'qualifiedBy','qualificationSource','orderInstruction','backtestWork','projectId','deckId',
+                'executionEngine','marketFeed','costs','side')})
+            item.update(assignmentId=_id(prior['assignmentId'],'next'),previousAssignmentId=prior['assignmentId'],
+                        closedSession=_now().astimezone(NY).date().isoformat(),reentryBudgetUsd=prior['budgetUsd'],
+                        status='waiting_for_entry',lastDecision='waiting_for_next_native_entry')
+            prior['nextAssignmentId']=item['assignmentId']
+            row['assignments'].append(item)
     if row['status']=='exit_requested' and all(x['status'] in TERMINAL for x in row['assignments']):
         if not _lots(row):
             row['status']='closed'
@@ -1778,8 +2080,8 @@ def _operate(project,deck,trader,symbol,action,assignment_id,actor,observer=None
         selected.sort(key=lambda a:a['sleeve']!='options' if row['status']=='exit_requested' else False)
         ids=[]
         for a in selected:
-            if a.get('oneShare') and action=='execute' and not a.get('entryOrder') and not a.get('prepared') and row['status']=='monitoring':
-                if not a.get('traderApproval'):
+            if (a.get('oneShare') or a.get('automaticEntry')) and a['status'] not in TERMINAL and action=='execute' and not a.get('entryOrder') and not a.get('prepared') and row['status']=='monitoring':
+                if not a.get('traderApproval') and not a.get('automaticEntry'):
                     continue
                 if not clock.is_open:
                     a.update(lastDecision='exchange_closed', nextOpen=clock.next_open.isoformat())
@@ -1787,12 +2089,18 @@ def _operate(project,deck,trader,symbol,action,assignment_id,actor,observer=None
                 if a.get('status')=='risk_blocked' and actor.get('runtime')!='hermes':
                     continue
                 a.pop('nextOpen',None)
+                if a.get('lastDecision')=='exchange_closed':
+                    a.pop('lastDecision')
             try:
                 if _advance_one(cur,project,deck,row,a,observer,action=action,actor=actor):
                     ids.append(a['assignmentId'])
                 a.pop('error',None)
             except (TradingBoundaryError,APIError,OSError) as error:
                 a['error']=str(error)
+                if (a.get('oneShare') and not a.get('entryOrder') and not a.get('prepared')
+                        and str(error) in ('ticker_exchange_closed','ticker_executable_equity_quote_unavailable')):
+                    a.update(status='waiting_for_entry',lastDecision=str(error))
+                    a['riskAdmission']['status']='waiting'
                 if (a.get('riskAdmission') or {}).get('status') in ('pending','unavailable','blocked'):
                     a['riskAdmission'].update(status='blocked',reason=str(error))
                     if not a.get('entryOrder') and not a.get('prepared'):
@@ -1818,6 +2126,11 @@ def _operate(project,deck,trader,symbol,action,assignment_id,actor,observer=None
             except (TradingBoundaryError,APIError,OSError) as error:
                 a['error']=str(error)
                 intent=a.get('prepared') or {}
+                if a.get('automaticEntry') and not intent.get('attempted'):
+                    a.pop('prepared',None)
+                    a.update(status='open' if a['openQuantity'] else 'waiting_for_entry',reservedCashUsd=0.)
+                    _save(cur,row)
+                    continue
                 if intent.get('stage')=='entry' and not a.get('entryOrder') and (
                         not intent.get('attempted') or str(error).startswith('paper_order_broker_rejected:')):
                     a.pop('prepared',None)
@@ -1843,7 +2156,13 @@ def monitor_tickers(project,*,on_fill=None):
         cur.execute("""SELECT deck_id,trader_card_id,symbol,EXISTS (
                         SELECT 1 FROM jsonb_array_elements(assignments) a WHERE a->>'sleeve'='scalp'
                           AND a->>'status' NOT IN ('closed','no_fill','withdrawn')) AS has_scalp FROM ag_catalog.trading_ticker_mandates
-                    WHERE project_id=%s AND status!='closed' ORDER BY created_at""",(project,))
+                    WHERE project_id=%s AND status!='closed' AND (status='exit_requested' OR EXISTS (
+                        SELECT 1 FROM jsonb_array_elements(assignments) a
+                        WHERE a->>'status' NOT IN ('closed','no_fill','withdrawn','awaiting_qualification','awaiting_budget','awaiting_trader')
+                        AND ((a->>'oneShare' IS DISTINCT FROM 'true' AND a->>'automaticEntry' IS DISTINCT FROM 'true') OR a->>'entryOrder' IS NOT NULL
+                             OR a->>'prepared' IS NOT NULL OR a->>'nextOpen' IS NULL
+                             OR (a->>'nextOpen')::timestamptz<=%s)))
+                    ORDER BY created_at""",(project,_now()))
         rows=cur.fetchall()
         if not rows:
             return
@@ -1865,12 +2184,30 @@ def monitor_tickers(project,*,on_fill=None):
 
 def advance_ticker(project,deck,card,execution,symbol,*,action='reconcile',qualification_run_id=None,strategy=None,
                    allocated_budget_usd=None,exit_plan=None,option_snapshot=None,assignment_id=None,maximum_blocks=None,
-                   solution_id=None):
+                   solution_id=None,cash_basket=None):
     with connect_postgres(autocommit=False) as db,db.cursor(row_factory=dict_row) as cur:
         role=require_evidence_card(cur,project,deck,card,ADVANCE)['runtime_profile']
         source=_execution_reference(execution,role)
         _lock(cur,project)
+        if cash_basket is not None:
+            if (role!='quant-analyst' or action!='qualify' or any(x is not None for x in
+                    (strategy,qualification_run_id,solution_id,allocated_budget_usd,exit_plan,option_snapshot,assignment_id,maximum_blocks))):
+                raise TradingBoundaryError('ticker_explicit_quant_basket_required')
+            return _queue_cash_basket(cur,project,deck,card,source,symbol,cash_basket)
         row=_row(cur,project,deck,symbol)
+        winner=None
+        if (action=='qualify' and role=='quant-analyst' and strategy and exit_plan=={'kind':'native_exit'}
+                and solution_id is None and qualification_run_id is None and assignment_id is None):
+            symbol=_symbol(symbol)
+            winner=_selected_winner(cur,project,deck,card,symbol,strategy)
+            qualification_run_id=winner['optimizationSource']['studyId']
+            solution_id=winner['optimizationSource']['solutionId']
+            if not row:
+                require_evidence_card(cur,project,deck,card,ADD)
+                work=winner['backtestWork']
+                row=_register(cur,project,deck,card,role,source,symbol,
+                              f"One share on paper with {work['botName']} selected by net realized profit.",
+                              [work],'long')
         if not row:
             raise TradingBoundaryError('ticker_not_registered')
         if action=='qualify':
@@ -1879,8 +2216,16 @@ def advance_ticker(project,deck,card,execution,symbol,*,action='reconcile',quali
             if solution_id is not None:
                 if maximum_blocks is not None or option_snapshot is not None:
                     raise TradingBoundaryError('ticker_one_share_cannot_use_blocks')
-                _select_one_share(cur,project,deck,card,source,row,strategy,qualification_run_id,solution_id,allocated_budget_usd,exit_plan)
+                item=_select_one_share(cur,project,deck,card,source,row,strategy,qualification_run_id,solution_id,allocated_budget_usd,exit_plan,winner)
+                if item['status']=='awaiting_trader' and _automatic_policy(cur,project,deck,row['trader_card_id']):
+                    _trade_authority(cur,project,deck,row['trader_card_id'])
+                    api=paper._observer().broker.api
+                    _queue_market(item,row,paper._account(api),api.get_clock(),source)
+                    item.pop('oneShare',None)
                 _save(cur,row)
+                if winner:
+                    return dict(symbol=symbol,paperOnly=True,**{k:item[k] for k in (
+                        'assignmentId','strategy','status','quantity','budgetUsd','backtestWork')})
                 return _view(cur,project,row,observe=False)
             if strategy=='count_intraday':
                 raise TradingBoundaryError('ticker_count_research_only')

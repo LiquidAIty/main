@@ -15,7 +15,7 @@
 // Entity: Project Knowledge Graph
 // Relationship: Accepts the supervised Python rails startup signal and reuses each open stream's existing Project identity.
 // Entity: Creative Canvas
-// Relationship: Restricts Builder to granted Project canvas edits, referenced media and Wiki pages, and validated layout revisions.
+// Relationship: Restricts Builder to granted Project canvas edits including timed slides and editable drawings, referenced media and Wiki pages, and validated layout revisions.
 
 import { createHash } from 'node:crypto';
 import { Router, type Request } from 'express';
@@ -274,8 +274,16 @@ mcpInternalRoutes.post('/creative-canvas', async (req, res) => {
     const layout=current?.layout??{frames:[],objects:[],wires:[]};const next={frames:[...(layout.frames||[])],objects:[...(layout.objects||[])],wires:[...(layout.wires||[])]};
     const id=String(args.id||'');
     if(action==='create_frame'){
-      const frame=args.frame;if(!frame||typeof frame.id!=='string'||!/^[A-Za-z0-9-]{1,80}$/.test(frame.id)||!Number.isFinite(frame.x)||!Number.isFinite(frame.y)||!Number.isFinite(frame.width)||!Number.isFinite(frame.height)||!Number.isFinite(frame.rotation)||frame.width<0.001||frame.width>10000||frame.height<0.001||frame.height>10000||typeof frame.name!=='string'||frame.name.length>120||!(frame.parentId===null||typeof frame.parentId==='string'&&next.frames.some((f:any)=>f.id===frame.parentId))||Object.keys(frame).some(key=>!['id','parentId','name','x','y','width','height','rotation','inPresentation'].includes(key)))return res.status(400).json({ok:false,error:'creative_canvas_frame_invalid'});
+      const frame=args.frame;if(!frame||typeof frame.id!=='string'||!/^[A-Za-z0-9-]{1,80}$/.test(frame.id)||!Number.isFinite(frame.x)||!Number.isFinite(frame.y)||!Number.isFinite(frame.width)||!Number.isFinite(frame.height)||!Number.isFinite(frame.rotation)||frame.width<0.001||frame.width>10000||frame.height<0.001||frame.height>10000||typeof frame.name!=='string'||frame.name.length>120||!(frame.parentId===null||typeof frame.parentId==='string'&&next.frames.some((f:any)=>f.id===frame.parentId))||Object.keys(frame).some(key=>!['id','parentId','name','x','y','width','height','rotation','inPresentation','seconds','caption','transition'].includes(key)))return res.status(400).json({ok:false,error:'creative_canvas_frame_invalid'});
       if(next.frames.length>=300||[...next.frames,...next.objects,...next.wires].some((f:any)=>f.id===frame.id))return res.status(409).json({ok:false,error:'creative_canvas_frame_conflict'});next.frames.push(frame);
+    } else if (action === 'create_svg' || action === 'create_diagram') {
+      const item = args.object;
+      if (!item || typeof item.id !== 'string' || !/^[A-Za-z0-9-]{1,80}$/.test(item.id)
+          || Object.keys(item).some(key => !['id', 'frameId', 'x', 'y', 'width', 'height', 'rotation'].includes(key))) {
+        return res.status(400).json({ok:false, error:'creative_canvas_drawing_invalid'});
+      }
+      next.objects.push({...item, type:action === 'create_svg' ? 'svg' : 'diagram', pageKey:item.id,
+        font:'Inter', fontSize:18, color:'#f1eee7', bold:false, italic:false, align:'left'});
     } else if(action==='create_text'){
       const object=args.object;if(!object||object.type!=='text'||typeof object.id!=='string'||!/^[A-Za-z0-9-]{1,80}$/.test(object.id)||object.pageKey!==object.id||!Number.isFinite(object.x)||!Number.isFinite(object.y)||!Number.isFinite(object.width)||!Number.isFinite(object.height)||object.width<0.001||object.height<0.001||object.width>10000||object.height>10000||!Number.isFinite(object.rotation)||typeof object.font!=='string'||object.font.length>80||!Number.isFinite(object.fontSize)||object.fontSize<0.001||object.fontSize>144||typeof object.color!=='string'||!/^#[0-9a-f]{6}$/i.test(object.color)||typeof object.bold!=='boolean'||typeof object.italic!=='boolean'||!['left','center','right'].includes(object.align)||!(object.frameId===null||typeof object.frameId==='string'&&next.frames.some((f:any)=>f.id===object.frameId))||Object.keys(object).some(key=>!['id','type','pageKey','frameId','x','y','width','height','rotation','font','fontSize','color','bold','italic','align'].includes(key)))return res.status(400).json({ok:false,error:'creative_canvas_text_invalid'});
       if(next.objects.length>=500||[...next.frames,...next.objects,...next.wires].some((o:any)=>o.id===object.id))return res.status(409).json({ok:false,error:'creative_canvas_object_conflict'});next.objects.push(object);
@@ -312,7 +320,7 @@ mcpInternalRoutes.post('/creative-canvas', async (req, res) => {
       next.objects.push({...source, ...placement, pageKey:placement.id,
         height:source.height * placement.width / source.width});
     } else if(action==='transform'){
-      const selectionType=args.type;const collection=selectionType==='frame'?next.frames:selectionType==='object'?next.objects:null;const target=collection?.find((item:any)=>item.id===id);if(!target||!args.patch||typeof args.patch!=='object'||Object.keys(args.patch).some(key=>!['x','y','width','height','rotation','frameId','parentId','name','inPresentation'].includes(key))||Object.values(args.patch).some(value=>typeof value==='number'&&!Number.isFinite(value)))return res.status(400).json({ok:false,error:'creative_canvas_transform_invalid'});
+      const selectionType=args.type;const collection=selectionType==='frame'?next.frames:selectionType==='object'?next.objects:null;const target=collection?.find((item:any)=>item.id===id);if(!target||!args.patch||typeof args.patch!=='object'||Object.keys(args.patch).some(key=>!['x','y','width','height','rotation','frameId','parentId','name','inPresentation','seconds','caption','transition'].includes(key))||Object.values(args.patch).some(value=>typeof value==='number'&&!Number.isFinite(value)))return res.status(400).json({ok:false,error:'creative_canvas_transform_invalid'});
       if(selectionType==='frame'&&args.patch.parentId!==undefined&&args.patch.parentId!==null){if(args.patch.parentId===id||!next.frames.some((f:any)=>f.id===args.patch.parentId))return res.status(400).json({ok:false,error:'creative_canvas_parent_invalid'});let ancestor=next.frames.find((f:any)=>f.id===args.patch.parentId);while(ancestor?.parentId){if(ancestor.parentId===id)return res.status(400).json({ok:false,error:'creative_canvas_parent_cycle'});ancestor=next.frames.find((f:any)=>f.id===ancestor.parentId)}}
       if(selectionType==='object'&&args.patch.frameId!==undefined&&args.patch.frameId!==null&&!next.frames.some((f:any)=>f.id===args.patch.frameId))return res.status(400).json({ok:false,error:'creative_canvas_parent_invalid'});
       Object.assign(target,args.patch);

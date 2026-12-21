@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title desc">
+  <title id="title">LiquidAIty social preview</title>
+  <desc id="desc">LiquidAIty: work that keeps its context. Durable Projects, saved agents, attributable knowledge, and optional CodeForest review.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#111923"/>
+      <stop offset="1" stop-color="#070a0e"/>
+    </linearGradient>
+    <radialGradient id="orb">
+      <stop offset="0" stop-color="#53c3d1" stop-opacity=".38"/>
+      <stop offset="1" stop-color="#53c3d1" stop-opacity="0"/>
+    </radialGradient>
+    <style>
+      .sans{font-family:Inter,Segoe UI,Arial,sans-serif}
+      .eyebrow{font-size:16px;font-weight:700;letter-spacing:3px;fill:#e9a978}
+      .title{font-size:70px;font-weight:650;fill:#f4f3ef}
+      .subtitle{font-size:25px;fill:#b5c0ca}
+      .chip{font-size:16px;font-weight:600;fill:#d7e0e6}
+    </style>
+  </defs>
+  <rect width="1200" height="630" rx="30" fill="url(#bg)"/>
+  <circle cx="1030" cy="360" r="290" fill="url(#orb)"/>
+  <circle cx="1040" cy="326" r="180" fill="none" stroke="#53c3d1" stroke-width="1" opacity=".25"/>
+  <circle cx="1040" cy="326" r="128" fill="none" stroke="#e9a978" stroke-width="2" opacity=".44"/>
+  <path d="M862 326 C930 280 954 280 1010 326 S1112 370 1178 326" fill="none" stroke="#e9a978" stroke-width="3" opacity=".8"/>
+  <path d="M1040 198 V454 M912 326 H1168" fill="none" stroke="#53c3d1" stroke-width="2" opacity=".42"/>
+  <circle cx="1040" cy="326" r="12" fill="#e9a978"/>
+  <circle cx="912" cy="326" r="8" fill="#53c3d1"/>
+  <circle cx="1168" cy="326" r="8" fill="#53c3d1"/>
+  <circle cx="1040" cy="198" r="8" fill="#53c3d1"/>
+  <circle cx="1040" cy="454" r="8" fill="#53c3d1"/>
+
+  <text class="sans eyebrow" x="78" y="112">LIQUIDAITY</text>
+  <text class="sans title" x="78" y="226">Work that keeps</text>
+  <text class="sans title" x="78" y="308">its context.</text>
+  <text class="sans subtitle" x="82" y="382">Durable Projects. Saved agents. Attributable knowledge.</text>
+  <text class="sans subtitle" x="82" y="422">Optional CodeForest review, with local authority visible.</text>
+
+  <rect x="78" y="500" width="250" height="48" rx="24" fill="#18232d" stroke="#40515c"/>
+  <text class="sans chip" x="104" y="531">PROJECT WORKBENCH</text>
+  <rect x="346" y="500" width="186" height="48" rx="24" fill="#18232d" stroke="#40515c"/>
+  <text class="sans chip" x="372" y="531">HERMES</text>
+  <rect x="550" y="500" width="211" height="48" rx="24" fill="#18232d" stroke="#40515c"/>
+  <text class="sans chip" x="576" y="531">CODEFOREST</text>
+</svg>

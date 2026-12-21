@@ -103,6 +103,21 @@ Card glow and active model counts use Hermes `session.active_list` and `subagent
 The workspace refreshes them on connection and activity events without requesting session statistics.
 Planned workers and prompt mentions never count as running.
 
+An admission can be queued while the session is idle. A native active-list state of
+`starting` or `resuming` does not count as a running model. The selected Card's Queue
+Inspector reads the attached Bot Chat snapshot and subsequent `session.info` frames.
+If recovery is needed, the composer opens the review without submitting the draft.
+Review checks the exact `prompt.receipt` before `prompt.resolve_unknown`. Hermes verifies
+the execution generation and owns the release of the waiting messages. A held queue uses
+`prompt.resume_queue`. Detaching a viewer alone leaves the authorized work with Hermes.
+Never infer a lost turn or replay a prompt from a disconnected socket or a timeout.
+
+`bot_delivery.list` is scoped to its sender profile. It reports outstanding local
+teammate work and recent failures. A row dropping off that list cannot certify that a
+final answer reached the sender. Preserve the distinction between a human admission, a
+teammate request, a delegated child and a taskgraph attempt. Background auto-resume is a
+separate per-profile opt-in. It does not decide how to handle an uncertain human turn.
+
 ### Exact public gap: Project-scoped Main history
 
 Hermes's public Bot Mode contract resolves the canonical `Bot Chat` by stable profile. The generated
