@@ -426,7 +426,7 @@ def original_campaign(project,deck,card,owner,turn,action,selection):
     roster=optimizer_roster(project)
     if roster['status']!='available':
         raise TradingBoundaryError(roster['reason'])
-    ids=roster['ids']
+    ids=[bot for bot in roster['ids'] if bot not in OPTIMIZER_TEMPLATE_BOTS]
     first,last=str(request.first),str(request.last)
     for t in tickers:
         study_interval(_original_definition(t,first,last,ids))

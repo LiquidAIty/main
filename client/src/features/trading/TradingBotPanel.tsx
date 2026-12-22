@@ -135,7 +135,7 @@ function RuleFields({ rule, catalog, onChange, onRemove }: {
     {(definition?.configurableLength||['donchian','bands'].includes(rule.indicator))&&
       <label>Period <input type="number" min="2" max="120" value={rule.length??20}
         onChange={event=>onChange({...rule,length:Number(event.target.value)})}/></label>}
-    {fastField&&<label>{rule.indicator==='atr_stop'?'Channel':rule.indicator==='macd'?'Fast':average?'Fast':'Fast'} <input aria-label="Fast period, zero uses price" title={rule.indicator==='atr_stop'?'Channel lookback':'Fast period, zero uses price'} type="number" min="0" max="119"
+    {fastField&&<label>{rule.indicator==='atr_stop'?'Channel':'Fast'} <input aria-label="Fast period, zero uses price" title={rule.indicator==='atr_stop'?'Channel lookback':'Fast period, zero uses price'} type="number" min="0" max="119"
       value={rule.fastLength??0} onChange={event=>onChange({...rule,fastLength:Number(event.target.value)})}/></label>}
     {rule.indicator==='macd'&&<label>Signal <input aria-label="MACD signal period" type="number" min="2" max="120"
       value={rule.signalLength??9} onChange={event=>onChange({...rule,signalLength:Number(event.target.value)})}/></label>}

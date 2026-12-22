@@ -541,7 +541,7 @@ def test_turtle_market_add_adjusts_native_size_without_second_order_or_exit(valu
 
 @pytest.mark.parametrize('name',[
     'supertrend_long','channel_20_10','frogtrader','buy_and_hold','ema_crossover','sma_crossover',
-    'rsi_mean_reversion','macd_trend','bollinger_reversion','donchian_breakout','volume_trend',
+    'rsi_mean_reversion','macd_trend','bollinger_reversion','donchian_breakout','volume_trend','swing_trend_vwap',
 ])
 def test_shared_management_targets_from_original_base_and_preserves_exit(name,monkeypatch):
     from app.python_models import trading_chart_context
