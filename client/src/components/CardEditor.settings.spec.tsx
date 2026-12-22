@@ -775,4 +775,59 @@ describe('restored Card settings surfaces', () => {
     })));
     expect(screen.getByText('Edit trading')).toBeTruthy();
   });
+
+  it('retries an empty OpenRouter runtime catalog without remounting the Card', async () => {
+    vi.useFakeTimers();
+    try {
+      const optionsCalls: string[] = [];
+      vi.mocked(fetch).mockImplementation(async (input) => {
+        const path = String(input);
+        if (path === '/api/cards/options') {
+          optionsCalls.push(path);
+          return {
+            ok: true,
+            json: async () => ({
+              ok: true,
+              allowCodexAccount: true,
+              openaiAccessMode: 'chatgpt-account',
+              fields: [],
+              catalogs: {
+                'configured-models': optionsCalls.length === 1 ? [] : [{
+                  provider: 'openrouter',
+                  key: 'deepseek/deepseek-v4.1-flash-1214',
+                  label: 'DeepSeek V4.1 Flash 1214',
+                  providerModelId: 'deepseek/deepseek-v4.1-flash-1214',
+                }],
+              },
+              catalogStatus: {
+                openrouter: optionsCalls.length === 1 ? 'unavailable' : 'live',
+                nous: 'live',
+              },
+            }),
+          } as Response;
+        }
+        return { ok: true, json: async () => ({}) } as Response;
+      });
+      render(<CardEditor
+        cardId="trader"
+        projectId="project"
+        deckId="deck"
+        activeTab="Runtime"
+        localConfig={config}
+        onSaveLocalConfig={vi.fn()}
+      />);
+      const flush = async () => {
+        for (let index = 0; index < 6; index += 1) {
+          await act(async () => { await Promise.resolve(); });
+        }
+      };
+      await flush();
+      expect(optionsCalls).toHaveLength(1);
+      await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+      await flush();
+      expect(optionsCalls).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

@@ -562,6 +562,8 @@ export function CardEditor({
   >('');
   const [modelsByProvider, setModelsByProvider] = useState<Record<string, ModelOption[]>>({});
   const optionsScope = JSON.stringify([projectId, deckId, cardId]);
+  const optionsScopeRef = useRef('');
+  const [runtimeOptionsRevision, setRuntimeOptionsRevision] = useState(0);
   const [modelSelectionDraft, setModelSelectionDraft] = useState<ModelSelectionDraft | null>(null);
   const [codexAccountScope, setCodexAccountScope] = useState<string | null>(null);
   const allowCodexAccount = codexAccountScope === optionsScope;
@@ -637,12 +639,22 @@ export function CardEditor({
 
   useEffect(() => {
     let active = true;
+    let retryTimer: number | undefined;
     setRuntimeOptionsStatus('loading');
-    setCardEditorFields([]);
-    setModelsByProvider({});
-    setModelSelectionDraft(null);
-    setCodexAccountScope(null);
-    setOpenaiMode('unavailable');
+    if (optionsScopeRef.current !== optionsScope) {
+      optionsScopeRef.current = optionsScope;
+      setCardEditorFields([]);
+      setModelsByProvider({});
+      setModelSelectionDraft(null);
+      setCodexAccountScope(null);
+      setOpenaiMode('unavailable');
+    }
+    const retryCatalog = () => {
+      if (retryTimer !== undefined) return;
+      retryTimer = window.setTimeout(() => {
+        if (active) setRuntimeOptionsRevision(revision => revision + 1);
+      }, 30_000);
+    };
     void applicationFetch('/api/cards/options')
       .then(async (response) => {
         const payload = await response.json();
@@ -656,8 +668,11 @@ export function CardEditor({
           setCodexAccountScope(payload.allowCodexAccount === true ? optionsScope : null);
           setOpenaiMode(payload.openaiAccessMode === 'openai-api' ? 'openai-api'
             : payload.allowCodexAccount === true && payload.openaiAccessMode !== 'unavailable' ? 'chatgpt-account' : 'unavailable');
-          setCatalogStatus(payload.catalogStatus && typeof payload.catalogStatus === 'object' ? payload.catalogStatus : {});
+          const nextCatalogStatus = payload.catalogStatus && typeof payload.catalogStatus === 'object'
+            ? payload.catalogStatus : {};
+          setCatalogStatus(nextCatalogStatus);
           setRuntimeOptionsStatus('ready');
+          if (!parsed.modelsByProvider.openrouter?.length) retryCatalog();
         }
       })
       .catch(() => {
@@ -665,12 +680,14 @@ export function CardEditor({
           setCardEditorFields([]);
           setModelsByProvider({});
           setRuntimeOptionsStatus('failed');
+          retryCatalog();
         }
       });
     return () => {
       active = false;
+      if (retryTimer !== undefined) window.clearTimeout(retryTimer);
     };
-  }, [optionsScope]);
+  }, [optionsScope, runtimeOptionsRevision]);
 
   useEffect(() => {
     if (activeTab !== 'Runtime' || runtimeOptionsStatus !== 'ready' || !accountProfile) return;

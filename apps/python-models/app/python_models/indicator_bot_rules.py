@@ -32,6 +32,8 @@ class IndicatorRule(BaseModel):
     comparison: Literal['above', 'below', 'at_least', 'at_most', 'equals', 'crosses_above', 'crosses_below', 'changes']
     length: int = Field(20, ge=2, le=120)
     fastLength: int = Field(0, ge=0, le=119)
+    signalLength: int = Field(0, ge=0, le=120)
+    lookback: int = Field(0, ge=0, le=120)
     level: float = Field(0, ge=-100000, le=100000, allow_inf_nan=False)
     output: int = Field(0, ge=0, le=63)
     inverted: bool = False
@@ -63,7 +65,101 @@ class StrategyRules(BaseModel):
 INDICATORS = {
     'supertrend': 'Supertrend', 'donchian': 'Donchian high/low', 'sma': 'SMA', 'ema': 'EMA', 'rsi': 'RSI',
     'macd': 'MACD', 'bands': 'Bollinger Bands', 'atr': 'ATR', 'obv': 'On-Balance Volume', 'adx': 'ADX trend strength',
+    'macd_histogram': 'MACD histogram', 'bollinger_middle': 'Bollinger middle band',
+    'bollinger_width': 'Bollinger width', 'anchored_vwap': 'Anchored VWAP', 'atr_stop': 'ATR trailing stop',
 }
+
+# One registered default template is also offered to the existing Quant Optimizer
+# parameter-study path. The original annual roster and its saved evidence stay unchanged.
+STARTER_BOT = 'swing_trend_vwap'
+OPTIMIZER_TEMPLATE_BOTS = (STARTER_BOT,)
+STARTER_PARAMETERS = {
+    'emaFast': {'default': 12, 'bounds': [5, 20], 'targets': [['entry', 0, 'fastLength']]},
+    'emaSlow': {'default': 26, 'bounds': [15, 60], 'targets': [['entry', 0, 'length']]},
+    'smaFast': {'default': 20, 'bounds': [10, 40], 'targets': [['entry', 1, 'fastLength']]},
+    'smaSlow': {'default': 50, 'bounds': [30, 100], 'targets': [['entry', 1, 'length']]},
+    'macdFast': {'default': 12, 'bounds': [5, 20], 'targets': [
+        ['entry', 2, 'fastLength'], ['entry', 3, 'fastLength'], ['exit', 0, 'fastLength']]},
+    'macdSlow': {'default': 26, 'bounds': [15, 45], 'targets': [
+        ['entry', 2, 'length'], ['entry', 3, 'length'], ['exit', 0, 'length']]},
+    'macdSignal': {'default': 9, 'bounds': [5, 15], 'targets': [
+        ['entry', 2, 'signalLength'], ['entry', 3, 'signalLength'], ['exit', 0, 'signalLength']]},
+    'bollingerWindow': {'default': 20, 'bounds': [10, 50], 'targets': [
+        ['entry', 4, 'length'], ['exit', 1, 'length'], ['indicators', 0, 'length']]},
+    'bollingerStdev': {'default': 2.0, 'bounds': [1.5, 3.0], 'targets': [
+        ['entry', 4, 'level'], ['exit', 1, 'level'], ['indicators', 0, 'level']]},
+    'bollingerLookback': {'default': 5, 'bounds': [3, 10], 'targets': [['indicators', 0, 'lookback']]},
+    'vwapTolerance': {'default': 0.0, 'bounds': [0.0, 2.0], 'targets': [['entry', 5, 'level'], ['exit', 2, 'level']]},
+    'atrLength': {'default': 14, 'bounds': [10, 30], 'targets': [['exit', 3, 'length']]},
+    'atrChannel': {'default': 20, 'bounds': [10, 60], 'targets': [['exit', 3, 'fastLength']]},
+    'atrMultiple': {'default': 2.0, 'bounds': [1.0, 4.0], 'targets': [['exit', 3, 'level']]},
+}
+
+
+def _starter_rules():
+    def rule(indicator, comparison, **values):
+        return dict(indicator=indicator, comparison=comparison, **values)
+    return {
+        'entry': {'match': 'all', 'rules': [
+            rule('ema', 'above', fastLength=12, length=26),
+            rule('sma', 'above', fastLength=20, length=50),
+            rule('macd', 'crosses_above', fastLength=12, length=26, signalLength=9),
+            rule('macd_histogram', 'above', fastLength=12, length=26, signalLength=9, level=0.0),
+            rule('bollinger_middle', 'above', length=20, level=2.0),
+            rule('anchored_vwap', 'above', level=0.0),
+        ]},
+        'short': {},
+        'exit': {'match': 'any', 'rules': [
+            rule('macd', 'crosses_below', fastLength=12, length=26, signalLength=9),
+            rule('bollinger_middle', 'below', length=20, level=2.0),
+            rule('anchored_vwap', 'below', level=0.0),
+            rule('atr_stop', 'below', length=14, fastLength=20, level=2.0),
+        ]},
+        'indicators': [rule('bollinger_width', 'below', length=20, level=2.0, lookback=5)],
+        'atrStop': False,
+        'pyramid': False,
+    }
+
+
+def validate_template_parameters(bot, values):
+    """Return a concise reason when a starter parameter assignment is outside its schema."""
+    if bot not in OPTIMIZER_TEMPLATE_BOTS:
+        return 'This bot has no declared optimizable rule parameters.'
+    if not isinstance(values, dict) or len(values) > 8:
+        return 'Choose at most eight starter parameters for one study.'
+    for key, value in values.items():
+        spec = STARTER_PARAMETERS.get(key)
+        if spec is None:
+            return 'Unknown starter parameter: ' + str(key)
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not isfinite(float(value)):
+            return 'Starter parameter values must be finite numbers.'
+        low, high = spec['bounds']
+        if not low <= float(value) <= high:
+            return f'{key} must be between {low} and {high}.'
+    combined = {name: spec['default'] for name, spec in STARTER_PARAMETERS.items()}
+    combined.update(values)
+    for fast, slow in (('emaFast', 'emaSlow'), ('smaFast', 'smaSlow'), ('macdFast', 'macdSlow')):
+        if combined[slow] <= combined[fast]:
+            return f'{slow} must be greater than {fast}.'
+    if combined['atrLength'] < 2 or combined['atrChannel'] < 2 or combined['atrMultiple'] <= 0:
+        return 'ATR length, channel and multiple must be positive.'
+    return None
+
+
+def apply_template_parameters(bot, rules, values):
+    """Apply only declared starter parameters and return a strict validated StrategyRules."""
+    import copy
+    reason = validate_template_parameters(bot, values)
+    if reason:
+        raise ValueError(reason)
+    data = rules.model_dump(mode='json') if isinstance(rules, StrategyRules) else copy.deepcopy(rules)
+    for key, value in values.items():
+        for group, index, field in STARTER_PARAMETERS[key]['targets']:
+            if group == 'indicators':
+                data['indicators'][index][field] = value
+            else:
+                data.setdefault(group, {}).setdefault('rules', [])[index][field] = value
+    return StrategyRules.model_validate(data)
 
 
 def archived_daily_strategy(bot, strategy=None):
@@ -111,6 +207,15 @@ def discover_indicators():
         if name not in catalog:
             catalog[name]=dict(id=name,label=label,category='workbench',description=label,fields=['high','low','close'],
                                parameters=['length'],configurableLength=True,enabled=True,reason=None,warmup=None)
+    for name, fields, parameters, configurable in (
+        ('macd_histogram', ['close'], ['length','fastLength','signalLength'], True),
+        ('bollinger_middle', ['close'], ['length','level'], True),
+        ('bollinger_width', ['close'], ['length','level','lookback'], True),
+        ('anchored_vwap', ['open','high','low','close','volume'], ['level'], False),
+        ('atr_stop', ['high','low','close'], ['length','fastLength','level'], True),
+    ):
+        catalog[name].update(fields=fields,parameters=parameters,configurableLength=configurable,
+                             category='workbench',enabled=True,reason=None,warmup=34 if name=='anchored_vwap' else None)
     for key,(name,family,length,level,description,source) in DAILY_RULES.items():
         if key in DISABLED_DEFAULT_DAILY_BOTS:
             continue
@@ -180,6 +285,29 @@ TEMPLATES = {
     'donchian_breakout': _preset('Donchian breakout', _rule('donchian','above',length=20), _rule('donchian','below',length=10)),
     'volume_trend': _preset('Volume trend', _rule('obv','crosses_above',length=20), _rule('obv','crosses_below',length=20)),
     'custom_indicator': _preset('Custom indicator bot'),
+    STARTER_BOT: {
+        'name': 'Swing Starter · Trend / VWAP Reclaim',
+        'implementation': 'PineWASM daily indicator strategy',
+        'symbols': 'One US stock/ETF.',
+        'rules': 'Long-only default swing starter: EMA(12) above EMA(26) and SMA(20) above SMA(50); '
+                 'MACD(12,26,9) crosses above its signal with positive histogram; close holds above the '
+                 'reclaimed Bollinger(20,2) middle band while above swing-anchored VWAP. Exit on MACD cross below, '
+                 'close below the middle band, close below anchored VWAP, or close below the ATR(14) '
+                 '20-session-high trailing stop at 2.0 ATR. Bollinger width versus 5 sessions earlier is tracked.',
+        'template': _starter_rules(),
+        'parameters': STARTER_PARAMETERS,
+        'optimization': {
+            'method': 'Fixed-template parameter alternatives; existing Quant evolution samples the declared bounds.',
+            'maxParametersPerStudy': 8,
+            'fixedNote': 'MACD histogram > 0 confirmation and the long-only Swing timeframe are fixed.',
+            'unsupportedComponents': [
+                'Market Memory liquidity zones require the 5-minute source profile and chart-context clock; '
+                'they are not available to this single-timeframe daily rule engine.',
+                'Higher-timeframe confirmation is not supported by the daily indicator rule engine; no '
+                'resampling or future-bar claim is included.',
+            ],
+        },
+    },
 }
 for key,(label,family,length,threshold,description,source) in DAILY_RULES.items():
     TEMPLATES[key]=dict(_preset(label,_rule(key,'above',length=length,level=threshold),_rule(key,'below',length=length,level=threshold)),
@@ -188,7 +316,8 @@ for key,(label,family,length,threshold,description,source) in DAILY_RULES.items(
 
 def registered_daily_config(bot):
     from app.python_models.workbench_bots import BotSettings
-    if bot not in DAILY_RULES:raise ValueError('No registered daily strategy '+bot)
+    if bot not in DAILY_RULES and bot not in TEMPLATES:
+        raise ValueError('No registered daily strategy '+bot)
     rules=StrategyRules.model_validate(TEMPLATES[bot]['template'])
     return dict(bot=bot,engine=bot,settings=BotSettings(strategy=rules).model_dump(mode='json'),allocation=None)
 
@@ -286,9 +415,24 @@ def indicator_reader_for(prefix, trend_multiplier, *, indicator_reader=None):
             left = average(close,length=rule.fastLength,talib=False) if rule.fastLength else close
             return left, line, line, f'{label} {length}', True
         if name == 'macd':
-            result = macd(close,fast=12,slow=26,signal=9,talib=False)
+            explicit = bool(rule.fastLength or rule.signalLength or length != 20)
+            fast = rule.fastLength if rule.fastLength >= 2 else 12
+            slow = length if explicit else 26
+            signal_length = rule.signalLength if rule.signalLength >= 2 else 9
+            result = macd(close,fast=fast,slow=slow,signal=signal_length,talib=False)
+            if result is not None and slow > fast:
+                return (result.iloc[:,0],result.iloc[:,2],result.iloc[:,0],
+                        f'{label} {fast}/{slow}/{signal_length}' if explicit else label,False)
+            return None,None,None,label,False
+        if name == 'macd_histogram':
+            fast = rule.fastLength if rule.fastLength >= 2 else 12
+            slow = length if length > fast else 26
+            signal_length = rule.signalLength if rule.signalLength >= 2 else 9
+            result = macd(close,fast=fast,slow=slow,signal=signal_length,talib=False)
             if result is not None:
-                return result['MACD_12_26_9'],result['MACDs_12_26_9'],result['MACD_12_26_9'],label,False
+                histogram = result.iloc[:,1]
+                return histogram, pd.Series(0.,index=close.index), histogram, \
+                    f'{label} {fast}/{slow}/{signal_length}', False
             return None,None,None,label,False
         if name == 'bands':
             width = rule.level if rule.level>0 else 2.
@@ -296,6 +440,67 @@ def indicator_reader_for(prefix, trend_multiplier, *, indicator_reader=None):
             if result is not None:
                 line = result.iloc[:,2 if above else 0]
             return close,line,line,f'{label} {length}/{width:g} '+('upper' if above else 'lower'),True
+        if name in ('bollinger_middle','bollinger_width'):
+            width = rule.level if rule.level>0 else 2.
+            result = bbands(close,length=length,std=width,ddof=0,mamode='sma',talib=False)
+            if result is None:
+                return None,None,None,label,True
+            if name == 'bollinger_middle':
+                middle = result.iloc[:,1]
+                return close,middle,middle,f'{label} {length}/{width:g}',True
+            bandwidth = result.iloc[:,3]
+            lookback = rule.lookback if rule.lookback >= 1 else 5
+            return bandwidth,bandwidth.shift(lookback),bandwidth, \
+                f'{label} {length}/{width:g} vs {lookback}',False
+        if name == 'anchored_vwap':
+            rows = list(prefix.to_dict('records') if hasattr(prefix,'to_dict') else prefix)
+            values = [None] * len(rows)
+            anchor = None
+            cumulative_volume = cumulative_weighted = 0.
+            def reset_anchor(p, i):
+                volume = weighted = 0.
+                for j in range(p, i + 1):
+                    qty = rows[j].get('volume')
+                    if isinstance(qty,(int,float)) and isfinite(qty) and qty >= 0:
+                        volume += float(qty)
+                        weighted += float(qty) * (rows[j]['high'] + rows[j]['low'] + rows[j]['close']) / 3
+                return volume, weighted
+            for i, row in enumerate(rows):
+                p = i - 2
+                new_anchor = False
+                if p >= 2:
+                    window = rows[p-2:p+3]
+                    hp, lp = rows[p]['high'], rows[p]['low']
+                    highs = [item['high'] for item in window]
+                    lows = [item['low'] for item in window]
+                    if (hp == max(highs) and highs.count(hp) == 1) or (lp == min(lows) and lows.count(lp) == 1):
+                        anchor = p
+                        cumulative_volume, cumulative_weighted = reset_anchor(p, i)
+                        new_anchor = True
+                if new_anchor:
+                    # The confirming bar changes the anchor; leave this bar unreadable so a
+                    # crossover cannot compare two different anchors. Later bars use the new one.
+                    continue
+                if anchor is not None:
+                    qty = row.get('volume')
+                    if isinstance(qty,(int,float)) and isfinite(qty) and qty >= 0:
+                        cumulative_volume += float(qty)
+                        cumulative_weighted += float(qty) * (row['high'] + row['low'] + row['close']) / 3
+                    if cumulative_volume > 0:
+                        values[i] = cumulative_weighted / cumulative_volume
+            vwap = pd.to_numeric(pd.Series(values,index=close.index),errors='coerce')
+            tolerance = max(0., float(rule.level or 0.)) / 100.
+            threshold = vwap * (1. + tolerance if above else 1. - tolerance)
+            return close, threshold, vwap, f'{label} ±{tolerance*100:g}%' if tolerance else label, True
+        if name == 'atr_stop':
+            atr_length = length if length >= 2 else 14
+            channel = rule.fastLength if rule.fastLength >= 2 else 20
+            multiple = rule.level if rule.level > 0 else 2.
+            atr_line = atr(high,low,close,length=atr_length,mamode='rma',talib=False)
+            if atr_line is None:
+                return None,None,None,label,True
+            stop_line = high.rolling(channel).max() - multiple * atr_line
+            return close, stop_line, stop_line, f'{label} {atr_length}/{channel}/{multiple:g}', True
         if name == 'obv':
             line = obv(close,bars['volume'],talib=False)
             return line,sma(line,length=length,talib=False),line,f'{label} / SMA {length}',False

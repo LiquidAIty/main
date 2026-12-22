@@ -27,6 +27,33 @@ it('draws labelled arrows as safe SVG primitives and rejects invalid references'
     .not.toMatch(/script|onclick|url\(/);
 });
 
+it('decodes slide media from a fresh blob fetch that bypasses the cached no-cors image',async()=>{
+  const noop=()=>{};
+  const context={createLinearGradient:()=>({addColorStop:noop}),fillRect:noop,save:noop,restore:noop,translate:noop,
+    scale:noop,beginPath:noop,rect:noop,clip:noop,rotate:noop,drawImage:noop,fillText:noop,stroke:noop,lineTo:noop,
+    moveTo:noop,closePath:noop,measureText:(text:string)=>({width:String(text).length*7})};
+  const getContext=vi.spyOn(HTMLCanvasElement.prototype,'getContext').mockReturnValue(context as any);
+  const fetchMock=vi.fn(async()=>({ok:true,status:200,blob:async()=>new Blob(['x'],{type:'image/png'})}));
+  const createUrl=vi.fn(()=> 'blob:slide'); const revokeUrl=vi.fn();
+  class FakeImage { crossOrigin=''; naturalWidth=100; naturalHeight=50; src=''; async decode(){} }
+  vi.stubGlobal('fetch',fetchMock); vi.stubGlobal('Image',FakeImage);
+  vi.stubGlobal('matchMedia',()=>({matches:false,addEventListener:noop,removeEventListener:noop}));
+  const originalUrl=globalThis.URL;
+  (originalUrl as any).createObjectURL=createUrl; (originalUrl as any).revokeObjectURL=revokeUrl;
+  try{
+    const item={type:'image',id:'pic',frameId:cover.id,x:0,y:0,width:100,height:50,rotation:0,fontSize:18,
+      color:'#fff',bold:false,italic:false,align:'left',font:'Inter',pageKey:'pic'} as CanvasObject;
+    const prepared=await prepareStory({frames:[cover],objects:[item],pages:{},mediaUrl:()=> 'http://127.0.0.1:4000/api/pic'},
+      new AbortController().signal);
+    expect(fetchMock).toHaveBeenCalledWith('http://127.0.0.1:4000/api/pic',expect.objectContaining({cache:'no-store'}));
+    expect(createUrl).toHaveBeenCalled(); expect(revokeUrl).toHaveBeenCalledWith('blob:slide');
+    prepared.dispose();
+  }finally{
+    delete (originalUrl as any).createObjectURL; delete (originalUrl as any).revokeObjectURL;
+    vi.unstubAllGlobals(); getContext.mockRestore();
+  }
+});
+
 it('refuses to silently substitute a newer Book during export',async()=>{
   const noop=()=>{};
   const context={createLinearGradient:()=>({addColorStop:noop}),fillRect:noop,save:noop,translate:noop,

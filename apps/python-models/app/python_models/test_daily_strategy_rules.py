@@ -7,7 +7,10 @@ import numpy as np
 import pandas as pd
 
 from app.python_models.daily_strategy_rules import DAILY_RULES, daily_signal
-from app.python_models.indicator_bot_rules import IndicatorRule, StrategyRules, evaluate, registered_daily_config
+from app.python_models.indicator_bot_rules import (
+    IndicatorRule, RuleGroup, STARTER_BOT, StrategyRules, TEMPLATES, apply_template_parameters,
+    evaluate, registered_daily_config, validate_template_parameters,
+)
 
 
 class DailyStrategyRulesTests(TestCase):
@@ -83,3 +86,67 @@ class DailyStrategyRulesTests(TestCase):
                                close=[100.]*4+[103.,95.]))
         rule=IndicatorRule(indicator='dual_thrust_close',comparison='above',length=4,level=.5)
         self.assertEqual(daily_signal(data,rule).tolist(),[0,0,0,0,1,-1])
+
+    def test_swing_starter_registers_executable_composite_rules_and_causal_readings(self):
+        from app.python_models.trading_backtest import CARD_BACKTEST_BOTS, strategy_registry
+        registry = strategy_registry()
+        registered = registry[STARTER_BOT]
+        self.assertEqual(registered['family'], 'swing')
+        self.assertEqual(registered['timeframe'], '1Day')
+        self.assertTrue(registered['cardBacktest'])
+        self.assertIn(STARTER_BOT, CARD_BACKTEST_BOTS)
+        self.assertIn('parameters', registered)
+        self.assertEqual(registered['name'], 'Swing Starter · Trend / VWAP Reclaim')
+
+        cfg = registered_daily_config(STARTER_BOT)
+        rules = StrategyRules.model_validate(cfg['settings']['strategy'])
+        self.assertEqual(rules.entry.match, 'all')
+        self.assertEqual(rules.exit.match, 'any')
+        self.assertFalse(rules.atrStop)
+        self.assertFalse(rules.pyramid)
+        self.assertEqual(rules.short.rules, [])
+        self.assertEqual([rule.indicator for rule in rules.entry.rules],
+                         ['ema', 'sma', 'macd', 'macd_histogram', 'bollinger_middle', 'anchored_vwap'])
+        self.assertEqual([rule.indicator for rule in rules.exit.rules],
+                         ['macd', 'bollinger_middle', 'anchored_vwap', 'atr_stop'])
+
+        index = pd.bdate_range('2023-01-02', periods=420, tz='UTC')
+        t = np.arange(len(index), dtype=float)
+        rng = np.random.default_rng(37)
+        close = 100 + .08 * t + 7 * np.sin(t / 9) + 3 * np.sin(t / 31)
+        open_price = close - .15 + rng.normal(0, .3, len(index))
+        frame = pd.DataFrame(dict(open=open_price, high=np.maximum(open_price, close) + 1.2,
+                                  low=np.minimum(open_price, close) - 1.1, close=close,
+                                  volume=1_200_000 + 250_000 * np.sin(t / 5)), index=index)
+        bars = [dict(timestamp=stamp.isoformat(), availableAfter=(stamp + pd.Timedelta(hours=20)).isoformat(), **row)
+                for stamp, row in zip(index, frame[['open','high','low','close','volume']].to_dict('records'))]
+        groups = (rules.entry, rules.exit, RuleGroup(rules=rules.indicators))
+        int(full_readings := evaluate(groups, bars, 3.0)[1].get('EMA 26', {}).get('value'))
+        prefix_matches, prefix_readings = evaluate(groups, bars[:-1], 3.0)
+        self.assertTrue(any('Anchored VWAP' in label for label in prefix_readings))
+        self.assertTrue(all(reading['value'] is not None for reading in prefix_readings.values()))
+        from app.python_models.indicator_bot_rules import indicator_reader_for
+        full_reader = indicator_reader_for(bars, 3.0)
+        prefix_reader = indicator_reader_for(bars[:-1], 3.0)
+        full_line = full_reader(rules.entry.rules[5])[2]
+        prefix_line = prefix_reader(rules.entry.rules[5])[2]
+        self.assertEqual(full_line.iloc[-2], prefix_line.iloc[-1])
+
+    def test_swing_starter_parameter_schema_applies_and_rejects_invalid_values(self):
+        rules = StrategyRules.model_validate(TEMPLATES[STARTER_BOT]['template'])
+        tuned = apply_template_parameters(STARTER_BOT, rules, {
+            'macdFast': 8, 'macdSignal': 7, 'bollingerWindow': 18,
+            'bollingerStdev': 2.2, 'vwapTolerance': 0.25, 'atrMultiple': 1.5,
+        })
+        self.assertEqual(tuned.entry.rules[2].fastLength, 8)
+        self.assertEqual(tuned.entry.rules[2].signalLength, 7)
+        self.assertEqual(tuned.entry.rules[3].fastLength, 8)
+        self.assertEqual(tuned.exit.rules[0].signalLength, 7)
+        self.assertEqual(tuned.entry.rules[4].length, 18)
+        self.assertEqual(tuned.indicators[0].length, 18)
+        self.assertEqual(tuned.entry.rules[5].level, 0.25)
+        self.assertEqual(tuned.exit.rules[2].level, 0.25)
+        self.assertEqual(tuned.exit.rules[3].level, 1.5)
+        self.assertIsNone(validate_template_parameters(STARTER_BOT, {'emaFast': 20}))
+        self.assertIn('greater than', validate_template_parameters(STARTER_BOT, {'emaFast': 20, 'emaSlow': 18}))
+        self.assertIn('between', validate_template_parameters(STARTER_BOT, {'vwapTolerance': 3}))

@@ -91,9 +91,9 @@ def controls():
 
 
 def baseline_config(bot):
-    from app.python_models.indicator_bot_rules import DAILY_RULES, registered_daily_config
+    from app.python_models.indicator_bot_rules import DAILY_RULES, OPTIMIZER_TEMPLATE_BOTS, registered_daily_config
     from app.python_models.option_signals import UNDERLYING
-    if bot in DAILY_RULES:
+    if bot in DAILY_RULES or bot in OPTIMIZER_TEMPLATE_BOTS:
         return registered_daily_config(bot)
     old=engine.BASES[bot+'/long']['base']
     allocation=old.get('baseAllocationPercent') if bot==UNDERLYING else None

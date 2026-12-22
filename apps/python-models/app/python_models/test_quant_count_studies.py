@@ -203,7 +203,9 @@ class QuantStudyTests(TestCase):
         ids=result['optimization']['ids']
         catalog={key for group in result['groups'] for key in group['ids']}
         self.assertEqual(len(ids),len(set(ids)))
-        self.assertEqual(len(ids),100)
+        self.assertEqual(len(ids),101)
+        self.assertIn('swing_trend_vwap',ids)
+        self.assertIn('swing_trend_vwap',catalog)
         self.assertEqual(len(set(ids)-catalog),30)
         self.assertNotIn('frogtrader',ids)
         self.assertFalse(set(ids).intersection(result['optimization']['archived']))
@@ -220,6 +222,30 @@ class QuantStudyTests(TestCase):
             self.assertFalse(_matches_original(dict(d,evolution={**d['evolution'],key:value}),ids))
         self.assertFalse(_matches_original(dict(d,periodMode='saved_count'),ids))
         self.assertFalse(_matches_original(dict(d,objectives={'pnl':'max'}),ids))
+
+    def test_swing_starter_declares_bounded_optimizer_parameters(self):
+        from app.python_models.indicator_bot_rules import STARTER_BOT
+        from app.python_models.quant_count_studies import StudyDefinition, validate_evolution, optimizer_daily_roster
+        from app.python_models.trading_contract import TradingBoundaryError
+        study=StudyDefinition(name='Starter parameter study',ticker='SPY',bot=STARTER_BOT,first='2025-01-02',
+            last='2026-11-30',alternatives={},budget=24,periodMode='bot_only',
+            evolution={'generations':2,'population':4,'baseBots':[], 'parameterAlternatives':{
+                'emaFast':[8,12],'macdFast':[8,12],'macdSignal':[7,9],'bollingerWindow':[18,20],
+                'bollingerStdev':[1.8,2.0],'vwapTolerance':[0.0,0.25],'atrMultiple':[1.5,2.0]}})
+        validate_evolution(study,[],set(optimizer_daily_roster({'botRoster':[]})),None)
+        bad=study.model_copy(update={'evolution':study.evolution.model_copy(update={
+            'parameterAlternatives':{'vwapTolerance':[3.0]}})})
+        with self.assertRaises(TradingBoundaryError):
+            validate_evolution(bad,[],set(optimizer_daily_roster({'botRoster':[]})),None)
+        with patch.object(sys,'path',[str(DATA),*sys.path]):
+            from evolve_frogtrader import next_population
+        children=next_population(study.model_dump(),0,[],4)
+        self.assertTrue(children)
+        tuned=[child for child in children if child['genes'].get('param:emaFast')==8]
+        self.assertTrue(tuned)
+        self.assertEqual(tuned[0]['strategy']['bot'],STARTER_BOT)
+        self.assertEqual(tuned[0]['strategy']['engine'],STARTER_BOT)
+        self.assertEqual(tuned[0]['strategy']['settings']['strategy']['entry']['rules'][0]['fastLength'],8)
 
     def test_mcp_campaign_requires_quant_and_declines_mixed_arguments(self):
         import asyncio

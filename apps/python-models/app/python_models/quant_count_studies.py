@@ -31,7 +31,9 @@ from app.python_models.quant_backtests import ANNUAL_STUDY, _attached_study, _re
 from app.python_models.quant_optimization import METRICS, equity_curve, frontier, receipt_metrics
 from app.python_models.quant_pine import SESSION_ENGINE
 from app.python_models.daily_strategy_rules import DISABLED_DEFAULT_DAILY_BOTS
-from app.python_models.indicator_bot_rules import DAILY_RULES, registered_daily_config
+from app.python_models.indicator_bot_rules import (
+    DAILY_RULES, OPTIMIZER_TEMPLATE_BOTS, TEMPLATES, registered_daily_config, validate_template_parameters,
+)
 from app.python_models.quant_study_policy import EXIT_COUNT_RULES, CountStudyPolicy, PROFIT_GATE, constraint_failures, opportunity_impact, original_policy, study_comparisons
 from app.python_models.quant_study_archive import (
     DIMS as STUDIED_DIMENSIONS, OBJECTIVES, archive_hash, archive_study, completed_archive, display_parameters,
@@ -112,6 +114,7 @@ class EvolutionSettings(BaseModel):
     exitLengths: list[int] = Field(default_factory=list)
     allocations: list[float] = Field(default_factory=list)
     stopMultiples: list[float] = Field(default_factory=list)
+    parameterAlternatives: dict[str, list[int | float]] = Field(default_factory=dict, max_length=8)
 
 
 class VolatilityArm(BaseModel):
@@ -351,6 +354,10 @@ def daily_bot_roster(scope, *, include_disabled=False):
             if include_disabled or bot not in DISABLED_DEFAULT_DAILY_BOTS]
 
 
+def optimizer_daily_roster(scope, *, include_disabled=False):
+    return [*daily_bot_roster(scope, include_disabled=include_disabled), *OPTIMIZER_TEMPLATE_BOTS]
+
+
 def optimizer_roster(project, family='swing'):
     attached,_=_attached_study(project)
     if not attached or attached.parent!=DATA.parent:
@@ -362,12 +369,13 @@ def optimizer_roster(project, family='swing'):
         return dict(status='available',ids=ids,total=len(ids),timeframe='5Min',executionEngine=SESSION_ENGINE,
                     source='Quant Optimization',method='trading.backtest with study.definition and periodMode=bot_only')
     manifest=_read_report(DATA,'scope.json')
-    ids=daily_bot_roster(manifest)
+    ids=optimizer_daily_roster(manifest)
     from app.python_models.option_signals import UNDERLYING
     from app.python_models.quant_pine import ENGINE
     return dict(status='available',ids=ids,total=len(ids),timeframe='1Day',executionEngine=ENGINE,
                 archived=[b for b in daily_bot_roster(manifest,include_disabled=True) if b not in ids],
                 researchIds=[*daily_bot_roster(manifest,include_disabled=True),UNDERLYING],
+                parameterStudies={bot:TEMPLATES[bot].get('optimization') for bot in OPTIMIZER_TEMPLATE_BOTS},
                 source='Quant Optimization',method='trading.backtest with study.action plan or submit and study.originals')
 
 
@@ -398,7 +406,8 @@ def fixed_bot_selection(d,roster):
             and {d.get('bot'),*e.get('baseBots',[])}==set(roster)
             and not any(d.get(k) for k in ('alternatives','volatilityArms','countWindow','replayFrom'))
             and not any(e.get(k) for k in ('entrySources','exitSources','entryLengths',
-                                          'exitLengths','stopMultiples','allocations','rosterOmissions')))
+                                          'exitLengths','stopMultiples','allocations','rosterOmissions',
+                                          'parameterAlternatives')))
 
 
 def _matches_original(d,roster):
@@ -575,6 +584,18 @@ def validate_evolution(d,sessions,available_bots,profile):
     if any(not 0<n<=100 for n in e.allocations): raise TradingBoundaryError('Opening allocation must be a positive percentage at most 100.')
     if e.stopMultiples and d.bot not in {*TEMPLATES,'channel_20_10'}: raise TradingBoundaryError('No verified ATR stop parameter for this bot.')
     if any(not 0<n<=10 for n in e.stopMultiples): raise TradingBoundaryError('Check the ATR stop multiples (over zero, up to 10).')
+    if e.parameterAlternatives:
+        if d.bot not in OPTIMIZER_TEMPLATE_BOTS or not TEMPLATES[d.bot].get('parameters'):
+            raise TradingBoundaryError('This strategy has no declared optimizable parameter template.')
+        if len(e.parameterAlternatives)>8: raise TradingBoundaryError('Choose at most eight starter parameters for one study.')
+        for key,values in e.parameterAlternatives.items():
+            if key not in TEMPLATES[d.bot]['parameters'] or not values or len(values)>6:
+                raise TradingBoundaryError('Unknown or oversized starter parameter alternative.')
+            if any(isinstance(value,bool) or not isinstance(value,(int,float)) for value in values):
+                raise TradingBoundaryError('Starter parameter values must be finite numbers.')
+            for value in values:
+                reason=validate_template_parameters(d.bot,{key:value})
+                if reason: raise TradingBoundaryError(reason)
 
 
 def retained_screen_survivors(parent, definition):
@@ -586,7 +607,7 @@ def retained_screen_survivors(parent, definition):
             or definition.countProfile!='profit16' or not definition.evolution):
         raise TradingBoundaryError('Use an evolutionary Profit 16 study on the same market and timeframe as the original swarm.')
     options=definition.evolution
-    if any(getattr(options, field) for field in ('baseBots','entrySources','exitSources','entryLengths','exitLengths','allocations','stopMultiples')):
+    if any(getattr(options, field) for field in ('baseBots','entrySources','exitSources','entryLengths','exitLengths','allocations','stopMultiples','parameterAlternatives')):
         raise TradingBoundaryError('The inherited bot rules and allocation are pinned. Vary Count or forecast management in this study.')
     generations=source.get('search',{}).get('generations',[])
     if not generations:
@@ -615,10 +636,10 @@ def screen_plan(d,scope):
     request=d.model_dump(mode='json')
     ticker,first,last=study_interval(d)
     d=d.model_copy(update={'ticker':ticker})
-    roster=daily_bot_roster(scope)
+    roster=optimizer_daily_roster(scope)
     if not d.evolution and UNDERLYING in [d.bot,*d.screenBots]:
         roster=[*roster,UNDERLYING]
-    if d.evolution and not d.evolution.baseBots:
+    if d.evolution and not d.evolution.baseBots and not d.evolution.parameterAlternatives:
         options=d.evolution
         additional=[bot for bot in roster if bot!=d.bot]
         holdout=2 if options.validationStart else 0
@@ -683,7 +704,7 @@ def screen_plan(d,scope):
     ref=digest([provenance,d.ticker,bars])
     for bot in bots:
         original=(dict(engine=UNDERLYING,settings={}) if bot==UNDERLYING else
-                  registered_daily_config(bot) if bot in DAILY_RULES else saved[bot+'/long']['base'])
+                  registered_daily_config(bot) if bot in DAILY_RULES or bot in OPTIMIZER_TEMPLATE_BOTS else saved[bot+'/long']['base'])
         strategy=dict(bot=bot,engine=original['engine'],settings=original['settings'],side='long',timeframe='1Day',
                       startingCapital=scope['startingCapital'],feeBps=scope['feeBps'],slippagePerShare=scope['slippagePerShare'],
                       baseAllocationPercent=scope['cashSizingStudyAllocation']*100 if bot in scope['cashSizingStudyBots'] or bot==UNDERLYING else None)
@@ -759,7 +780,7 @@ def plan(definition, scope, *, parent=None):
         return session_plan(d)
     if d.replayFrom and d.periodMode!='saved_count':
         raise TradingBoundaryError('A starting replay date applies to a Count comparison.')
-    if d.periodMode=='bot_only' and (d.screenBots or d.evolution or d.bot in DAILY_RULES or d.ticker not in scope['symbols']
+    if d.periodMode=='bot_only' and (d.screenBots or d.evolution or d.bot in DAILY_RULES or d.bot in OPTIMIZER_TEMPLATE_BOTS or d.ticker not in scope['symbols']
             or (d.timeframe=='1Day' and not (d.volatilityArms or d.exitCountStudy or d.calibrationThrough or d.alternatives))):
         if not d.evolution and 'peak_funding' in d.objectives:
             raise TradingBoundaryError('Peak funding is a constraint.')
@@ -768,7 +789,7 @@ def plan(definition, scope, *, parent=None):
         raise TradingBoundaryError('New Count studies use the active Profit 16 profile.')
     if d.countWindow:
         raise TradingBoundaryError('Configure a follow-up Count window on a candle-only swarm.')
-    available_bots=set(daily_bot_roster(scope))
+    available_bots=set(optimizer_daily_roster(scope))
     new_evidence=(d.periodMode=='saved_count' and
                   (d.ticker not in scope['symbols'] or not {d.first,d.last}<=set(scope['scoredSessions'])))
     if d.bot not in available_bots or (new_evidence and not parent):
@@ -785,7 +806,7 @@ def plan(definition, scope, *, parent=None):
         if (not profile or new_evidence or not d.evolution or d.evolution.validationStart or d.calibrationThrough
                 or d.replayFrom!=scope['scoredSessions'][0] or d.first<=d.replayFrom
                 or set(d.alternatives)-{'pyramid_strength','agreement_multiplier'}
-                or any(getattr(d.evolution,key) for key in ('entrySources','exitSources','entryLengths','exitLengths','allocations','stopMultiples','rosterOmissions'))):
+                or any(getattr(d.evolution,key) for key in ('entrySources','exitSources','entryLengths','exitLengths','allocations','stopMultiples','rosterOmissions','parameterAlternatives'))):
             raise TradingBoundaryError('Continuous Profit 16 starts at the saved annual open and varies only pyramid sizing during the comparison period.')
     if profile and (d.volatilityArms or d.exitCountStudy):
         raise TradingBoundaryError('Choose the studied profile alternatives for a Profit 16 comparison.')
@@ -821,7 +842,8 @@ def plan(definition, scope, *, parent=None):
     if d.bot in DAILY_RULES and d.exitCountStudy:
         raise TradingBoundaryError('This strategy has no matched archived exit study.')
     source_ticker=parent['screenSource'] if new_evidence else d.ticker
-    base = registered_daily_config(d.bot) if d.bot in DAILY_RULES else _read_report(DATA,f'{source_ticker}-baseline.json')['bots'][d.bot+'/long']['base']
+    base = (registered_daily_config(d.bot) if d.bot in DAILY_RULES or d.bot in OPTIMIZER_TEMPLATE_BOTS
+            else _read_report(DATA,f'{source_ticker}-baseline.json')['bots'][d.bot+'/long']['base'])
     execution = dict(bot=d.bot,engine=base['engine'],settings=base['settings'],side='long',timeframe='1Day',
                      startingCapital=scope['startingCapital'],feeBps=scope['feeBps'],slippagePerShare=scope['slippagePerShare'],
                      baseAllocationPercent=scope['cashSizingStudyAllocation']*100 if d.bot in scope['cashSizingStudyBots'] else None,

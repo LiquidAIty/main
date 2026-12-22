@@ -10,7 +10,7 @@ export type Bot = { id: string; name: string; rules: string; symbols: string; co
   template?: Partial<BotStrategy> };
 export type IndicatorDefinition = { id: string; label: string; category: string; fields: string[]; parameters: string[];
   description: string; configurableLength: boolean; enabled: boolean; reason?: string; warmup?: number | null };
-type Rule = { indicator: string; comparison: string; length?: number; fastLength?: number; level?: number; output?: number; inverted?: boolean };
+type Rule = { indicator: string; comparison: string; length?: number; fastLength?: number; signalLength?: number; lookback?: number; level?: number; output?: number; inverted?: boolean };
 type Group = { match?: 'all'|'any'; rules?: Rule[] };
 export type BotStrategy = { entry: Group; short: Group; exit: Group; indicators?: Rule[];
   atrStop?: boolean | null; pyramid?: boolean | null;
@@ -107,8 +107,12 @@ export function botRunParameters(bot: Bot | undefined, values: Record<string,str
 
 const comparisons: [string,string][] = [['above','Above'],['below','Below'],['at_least','At least'],['at_most','At most'],
   ['equals','Equals'],['crosses_above','Crosses above'],['crosses_below','Crosses below'],['changes','Changes']];
-const ruleDefaults = (indicator: string): Rule => ({indicator,comparison:'above',length:indicator==='rsi'?14:20,
-  level:indicator==='rsi'?50:indicator==='bands'?2:0});
+const ruleDefaults = (indicator: string): Rule => ({indicator,comparison:'above',
+  length:indicator==='atr_stop'?14:indicator==='macd_histogram'?26:20,
+  fastLength:indicator==='atr_stop'?20:indicator==='macd_histogram'?12:0,
+  ...(indicator==='macd_histogram'?{signalLength:9}:{}),
+  level:indicator==='rsi'?50:['bands','bollinger_middle','bollinger_width'].includes(indicator)?2:indicator==='atr_stop'?2:0,
+  ...(indicator==='bollinger_width'?{lookback:5}:{})});
 const groups = [['entry','Long entry'],['short','Short entry'],['exit','Exit']] as const;
 
 function RuleFields({ rule, catalog, onChange, onRemove }: {
@@ -116,7 +120,10 @@ function RuleFields({ rule, catalog, onChange, onRemove }: {
 }) {
   const definition = catalog.find(item => item.id === rule.indicator);
   const average = ['ema','sma'].includes(rule.indicator);
+  const fastField = average || ['macd','atr_stop'].includes(rule.indicator);
   const threshold = !['supertrend','donchian','sma','ema','obv','macd'].includes(rule.indicator) || !!rule.output;
+  const thresholdLabel = ['bands','bollinger_middle','bollinger_width'].includes(rule.indicator) ? 'Deviations'
+    : rule.indicator==='atr_stop' ? 'ATR multiple' : rule.indicator==='anchored_vwap' ? 'Tolerance %' : 'Value';
   return <div className="wb-rule">
     <select aria-label="Rule indicator" value={rule.indicator} onChange={event=>onChange(ruleDefaults(event.target.value))}>
       {!definition && <option value={rule.indicator}>{rule.indicator}</option>}
@@ -128,11 +135,15 @@ function RuleFields({ rule, catalog, onChange, onRemove }: {
     {(definition?.configurableLength||['donchian','bands'].includes(rule.indicator))&&
       <label>Period <input type="number" min="2" max="120" value={rule.length??20}
         onChange={event=>onChange({...rule,length:Number(event.target.value)})}/></label>}
-    {average&&<label>Fast <input aria-label="Fast period, zero uses price" title="Zero uses price" type="number" min="0" max="119"
+    {fastField&&<label>{rule.indicator==='atr_stop'?'Channel':rule.indicator==='macd'?'Fast':average?'Fast':'Fast'} <input aria-label="Fast period, zero uses price" title={rule.indicator==='atr_stop'?'Channel lookback':'Fast period, zero uses price'} type="number" min="0" max="119"
       value={rule.fastLength??0} onChange={event=>onChange({...rule,fastLength:Number(event.target.value)})}/></label>}
-    {threshold&&<label>{rule.indicator==='bands'?'Deviations':'Value'} <input type="number" step="any" value={rule.level??0}
+    {rule.indicator==='macd'&&<label>Signal <input aria-label="MACD signal period" type="number" min="2" max="120"
+      value={rule.signalLength??9} onChange={event=>onChange({...rule,signalLength:Number(event.target.value)})}/></label>}
+    {rule.indicator==='bollinger_width'&&<label>Lookback <input aria-label="Bollinger width lookback" type="number" min="1" max="120"
+      value={rule.lookback??5} onChange={event=>onChange({...rule,lookback:Number(event.target.value)})}/></label>}
+    {threshold&&<label>{thresholdLabel} <input type="number" step="any" value={rule.level??0}
       onChange={event=>onChange({...rule,level:Number(event.target.value)})}/></label>}
-    {definition?.category!=='candlestick pattern' && !['supertrend','donchian','sma','ema','rsi','obv','bands','atr','adx'].includes(rule.indicator)&&
+    {definition?.category!=='candlestick pattern' && !['supertrend','donchian','sma','ema','rsi','obv','bands','atr','adx','bollinger_middle','bollinger_width','anchored_vwap','atr_stop','macd_histogram'].includes(rule.indicator)&&
       <label>Output <input aria-label="Output index, zero is first" type="number" min="0" max="63" value={rule.output??0}
         onChange={event=>onChange({...rule,output:Number(event.target.value)})}/></label>}
     <button type="button" aria-pressed={!!rule.inverted} onClick={()=>onChange({...rule,inverted:!rule.inverted})}>NOT</button>

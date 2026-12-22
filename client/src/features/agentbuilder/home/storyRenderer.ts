@@ -124,16 +124,27 @@ async function drawObject(ctx:Ctx,item:CanvasObject,story:Story,signal:AbortSign
     return;
   }
   const image=new Image();
-  if(item.type==='image') image.src=story.mediaUrl(item.id);
-  else {
-    const svg=item.type==='svg'?safeSvg(page.text):diagramSvg(page.text);
-    if (!svg) throw Error('Check the drawing on this slide.');
-    image.src='data:image/svg+xml,'+encodeURIComponent(svg);
+  let objectUrl='';
+  try {
+    if(item.type==='image') {
+      // The canvas already cached this media as a no-cors <img>; that entry cannot satisfy
+      // a CORS read, so bypass the HTTP cache and decode a fresh same-origin blob.
+      const response=await fetch(story.mediaUrl(item.id),{signal,cache:'no-store'});
+      if(!response.ok) throw Error('Media unavailable ('+response.status+').');
+      objectUrl=URL.createObjectURL(await response.blob());
+      image.src=objectUrl;
+    } else {
+      const svg=item.type==='svg'?safeSvg(page.text):diagramSvg(page.text);
+      if (!svg) throw Error('Check the drawing on this slide.');
+      image.src='data:image/svg+xml,'+encodeURIComponent(svg);
+    }
+    await image.decode();
+    const size=Math.min(w/image.naturalWidth,h/image.naturalHeight);
+    const iw=image.naturalWidth*size, ih=image.naturalHeight*size;
+    ctx.drawImage(image,(w-iw)/2,(h-ih)/2,iw,ih);
+  } finally {
+    if(objectUrl) URL.revokeObjectURL(objectUrl);
   }
-  await image.decode();
-  const size=Math.min(w/image.naturalWidth,h/image.naturalHeight);
-  const iw=image.naturalWidth*size, ih=image.naturalHeight*size;
-  ctx.drawImage(image,(w-iw)/2,(h-ih)/2,iw,ih);
 }
 
 const W=1280, H=720;

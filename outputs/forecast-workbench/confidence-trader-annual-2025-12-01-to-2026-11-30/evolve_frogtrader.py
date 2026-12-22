@@ -75,11 +75,14 @@ def design_space(definition):
     e=definition['evolution']; bot=definition['bot']
     if definition.get('screenSurvivors'):
         return {**definition['alternatives'],'sourceReceipt':list(definition['screenSurvivors'])}
-    return {**definition['alternatives'],**({'forecastRoster':['studied','reduced']} if e.get('rosterOmissions') else {}),'baseBot':list(dict.fromkeys([bot,*e.get('baseBots',[])])),
+    space={**definition['alternatives'],**({'forecastRoster':['studied','reduced']} if e.get('rosterOmissions') else {}),'baseBot':list(dict.fromkeys([bot,*e.get('baseBots',[])])),
             'entrySource':list(dict.fromkeys([None,*e['entrySources']])),
             'exitSource':list(dict.fromkeys([None,*e['exitSources']])),
             'entryLength':[None,*e['entryLengths']], 'exitLength':[None,*e['exitLengths']],
             'allocation':[None,*e.get('allocations',[])],'stopMultiple':[None,*e.get('stopMultiples',[])]}
+    for key, values in (e.get('parameterAlternatives') or {}).items():
+        space['param:'+key]=[None,*values]
+    return space
 
 
 def assemble(definition,genes,parents):
@@ -113,9 +116,19 @@ def assemble(definition,genes,parents):
         if rules and rules.get('atrStop') is not True:
             rules['atrStop']=True
             changed=True
+    parameter_values={key[6:]:value for key,value in genes.items() if key.startswith('param:') and value is not None}
+    parameter_changed=bool(parameter_values)
+    if parameter_values:
+        try:
+            from app.python_models.indicator_bot_rules import apply_template_parameters
+            rules=apply_template_parameters(bot,rules or TEMPLATES[bot]['template'],parameter_values).model_dump(mode='json')
+            changed=True
+        except (ValueError,KeyError,IndexError,TypeError):
+            return None
     if changed:
-        if bot in SCOPE['cashSizingStudyBots']: config['allocation']=SCOPE['cashSizingStudyAllocation']*100
-        config.update(bot='evolved',engine='custom_indicator')
+        if not parameter_changed:
+            if bot in SCOPE['cashSizingStudyBots']: config['allocation']=SCOPE['cashSizingStudyAllocation']*100
+            config.update(bot='evolved',engine='custom_indicator')
         config['settings']['strategy']=StrategyRules.model_validate(rules).model_dump(mode='json')
     if genes['allocation'] is not None: config['allocation']=genes['allocation']
     g=genome(config,policy,parents,composed=changed or genes['allocation'] is not None or genes['stopMultiple'] is not None)

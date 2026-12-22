@@ -271,6 +271,21 @@ export default function WorldViewSurface({ projectId, cardId, onBridgeChange, in
   }, [projectId]);
 
   const sourceReady = Boolean(sourceVersion && layerState?.sourceStateReady);
+  // Explicit, one-shot map-source override: ?mapStack=osm|photoreal calls the same
+  // bridge action as the MAP SOURCE chips once the globe is ready, then drops the
+  // parameter so a later chip choice is not re-asserted by a stale query.
+  useEffect(() => {
+    if (!sourceReady) return;
+    const params = new URLSearchParams(window.location.search);
+    const requested = params.get('mapStack');
+    if (requested !== 'osm' && requested !== 'photoreal') return;
+    navigate('set_map_stack', { stack: requested });
+    params.delete('mapStack');
+    const query = params.toString();
+    window.history.replaceState(window.history.state, '',
+      `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
+  }, [sourceReady]);
+
   const projectReady = projectWorldview?.projectId === projectId;
   useEffect(() => {
     const bridge = bridgeRef.current;

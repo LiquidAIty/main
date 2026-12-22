@@ -649,4 +649,31 @@ describe('WorldView direct source presentation', () => {
     expect(screen.getByLabelText('WorldView globe')).toBeTruthy();
   });
 
+  it('applies an explicit mapStack URL override through the existing set_map_stack action', async () => {
+    window.history.replaceState({}, '', '/agentbuilder?projectId=project-1&workspace=worldview&mapStack=osm');
+    directHost.executeAction.mockResolvedValue({ ok: true, activeStack: 'osm' });
+    try {
+      render(<WorldViewSurface {...scope} />);
+      await waitFor(() => expect(directHost.props).toBeTruthy());
+      nativeReady();
+      await waitFor(() => expect(directHost.executeAction).toHaveBeenCalledWith('set_map_stack', { stack: 'osm' }));
+      await waitFor(() => expect(window.location.search).not.toContain('mapStack'));
+      expect(window.location.search).toContain('workspace=worldview');
+    } finally {
+      window.history.replaceState({}, '', '/');
+    }
+  });
+
+  it('ignores an unsupported mapStack URL value', async () => {
+    window.history.replaceState({}, '', '/agentbuilder?mapStack=command');
+    try {
+      render(<WorldViewSurface {...scope} />);
+      await waitFor(() => expect(directHost.props).toBeTruthy());
+      nativeReady();
+      expect(directHost.executeAction).not.toHaveBeenCalled();
+    } finally {
+      window.history.replaceState({}, '', '/');
+    }
+  });
+
 });
