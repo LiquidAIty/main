@@ -1,6 +1,6 @@
 /**
  * Entity: Main Chat
- * Relationship: Projects Hermes transcript display rows with the same hidden, machine-notice, and agent-message rules as Hermes Desktop.
+ * Relationship: Projects Hermes transcript display rows with the same hidden, machine-notice, and agent-message rules as Hermes Desktop, without showing batched gateway-only text as a human message.
  */
 
 // Kept in the same order and shape as Hermes Desktop's chat-message hydration.
@@ -25,6 +25,8 @@ export const HERMES_PROCESS_NOTIFICATION_RE = /^\[IMPORTANT: Background process 
 
 // Hermes Desktop hydration.ts.
 const LEGACY_HEARTBEAT_ROW_RE = /^\[Background process \S+ heartbeat #\d+ /;
+const BATCHED_USER_LABEL = '[User message]\n';
+const BATCHED_INTERNAL_LABEL = '[Internal notification, not user input]\n';
 
 export type HermesAgentMessage = {
   sender: string;
@@ -68,6 +70,21 @@ export function hermesDisplayMetadata(value: unknown): Record<string, unknown> {
   }
   return value && typeof value === 'object' && !Array.isArray(value)
     ? value as Record<string, unknown> : {};
+}
+
+// Hermes' gateway batches a queued prompt with automation notices when the
+// session is busy. Its mixed batch uses these exact labels. They belong to the
+// model request, not to the person's bubble.
+export function hermesVisibleUserText(content: string): string {
+  if (!content.includes(BATCHED_USER_LABEL) || !content.includes(BATCHED_INTERNAL_LABEL)) return content;
+  const blocks = content.split(/\n\n(?=\[User message\]\n|\[Internal notification, not user input\]\n)/);
+  if (blocks.length < 2
+      || !blocks.some(block => block.startsWith(BATCHED_USER_LABEL))
+      || !blocks.some(block => block.startsWith(BATCHED_INTERNAL_LABEL))) return content;
+  return blocks
+    .filter(block => block.startsWith(BATCHED_USER_LABEL))
+    .map(block => block.slice(BATCHED_USER_LABEL.length))
+    .join('\n\n');
 }
 
 function timelineDisplayText(metadata: Record<string, unknown>): string | undefined {
@@ -153,8 +170,9 @@ export function projectHermesDisplayRow(row: {
   if (metadata.model_only === true) return null;
   const displayKind = typeof row.display_kind === 'string' ? row.display_kind.trim().toLowerCase() : '';
   if (displayKind === 'hidden') return null;
-  const content = typeof row.text === 'string' ? row.text
+  const rawContent = typeof row.text === 'string' ? row.text
     : typeof row.content === 'string' ? row.content : '';
+  const content = row.role === 'user' ? hermesVisibleUserText(rawContent) : rawContent;
   if (row.role === 'user' && LEGACY_HEARTBEAT_ROW_RE.test(content.trim())) return null;
   if (!content.trim()) return null;
   const machineNotice = HERMES_MACHINE_NOTICE_DISPLAY_KINDS.has(displayKind);
