@@ -5,7 +5,7 @@
 # Use codebase-memory-mcp cli to search tags, trace structure both ways, check coverage, then read source.
 # Change the smallest existing path; remove what it replaces, never duplicate, and update tags when meaning changes.
 # Entity: ThinkGraph
-# Relationship: Sends eligible completed Main pairs to the saved ThinkGraph Card and reconciles ambiguous delivery through the original receipt.
+# Relationship: Sends eligible completed Main pairs to the saved ThinkGraph Card, appends DeepThought to that same prompt, and carries its returned question on the existing graph-change notification.
 # Entity: Magnetic Tasks
 # Relationship: Reads original completed Hermes task reports for the existing Work Inspector.
 
@@ -34,6 +34,76 @@ _DECK_ID = "deck_builder"
 _THINKGRAPH_CARD_ID = "card_thinkgraph"
 _PROFILE = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 _DELIVERY_TIMEOUT_SECONDS = 1_800.0
+_DEEPTHOUGHT_PROMPT_VERSION = "thinkgraph-deepthought-1.0.0"
+_DEEPTHOUGHT_PROMPT = """THINKGRAPH — DEEPTHOUGHT INSTRUCTION
+
+This is an additional output of the same Thinks-writing call above. Do not make another call, invoke another agent, or create another workflow.
+
+After the Think write succeeds, use everything you have thought about as context: the Thinks you just generated together with relevant previous Thinks, Entity relationships, KnowGraph context, and unresolved questions. Identify one interesting direction, connection, implication, contradiction, consequence, or unexplored area worth exploring more deeply. Main Chat receives only the one useful question—not the Thinks, a conversation summary, graph contents, or your reasoning.
+
+The question should be substantial enough to provoke deeper thinking, specific to the ideas and connections you discovered, and sound like a genuinely interesting question Main could ask next. Usually write one sentence; sometimes two are appropriate. Aim for roughly 100–300 characters, with a hard limit of 320. Do not pad it merely to reach a length. Explore an implication, contradiction, overlooked connection, or promising direction. Make it an invitation to explore rather than an instruction telling the user what to think.
+
+Produce exactly one concise, useful question that helps the user dive deeper into their current thinking. Do not generate a generic follow-up, repeat something already answered, or make an unrelated suggestion. If there is insufficient substance to support a meaningful question, return no suggestion.
+
+Keep this suggestion separate from graph memory: do not save it as a Think, relationship, Know, user message, or any other graph record.
+
+Use only the existing ThinkGraph response. Your final response must be one JSON object with these fields:
+
+- suggested_question: the one question, or null when there is insufficient substance.
+- reason: a concise explanation of why it is valuable.
+- supporting_thinks: relevant exact Think IDs.
+- supporting_entities: relevant exact Entity IDs.
+- knowledge_references: relevant KnowGraph references, when available.
+- relationship_path: the meaningful relationships supporting the suggestion.
+- confidence: a calibrated value in [0, 1].
+- source_pair_id: the exact completed-pair source reference in this message.
+- think_memory_ids: the exact Think IDs returned by engraphis_add_thinks for this pair.
+- prediction_type: connection, consequence, missing_information, inversion, opportunity, contradiction, or discovery.
+
+When suggested_question is null, set confidence to 0, prediction_type to null, and supporting arrays to empty. Never invent IDs, relationships, or knowledge references.
+
+DeepThought prompt version: {version}"""
+
+
+def _parse_deepthought_question(
+    final_response: Any,
+    reference: str,
+    memory_ids: list[str],
+) -> str | None:
+    """Read only the DeepThought question returned by the existing ThinkGraph turn."""
+    if not memory_ids or not isinstance(final_response, str) or not final_response.strip():
+        return None
+    text = final_response.strip()
+    candidates = [text]
+    for part in text.split("```"):
+        candidate = part.strip()
+        if candidate.startswith("json"):
+            candidate = candidate[4:].strip()
+        if candidate.startswith("{") and candidate.endswith("}"):
+            candidates.append(candidate)
+    start, end = text.find("{"), text.rfind("}")
+    if start != -1 and end > start:
+        candidates.append(text[start:end + 1])
+    for candidate in candidates:
+        try:
+            value = json.loads(candidate)
+        except (TypeError, ValueError, json.JSONDecodeError):
+            continue
+        if not isinstance(value, dict):
+            continue
+        question = value.get("suggested_question")
+        question = " ".join(question.split()) if isinstance(question, str) else ""
+        returned_ids = value.get("think_memory_ids")
+        if (
+            question
+            and len(question) <= 320
+            and value.get("source_pair_id") == reference
+            and isinstance(returned_ids, list)
+            and len(returned_ids) == len(memory_ids)
+            and set(returned_ids) == set(memory_ids)
+        ):
+            return question
+    return None
 
 
 class AutomaticThinkGraphError(RuntimeError):
@@ -224,6 +294,8 @@ def _delivery_message(chunks: list[dict[str, Any]], reference: str, project_name
         "Use 0 for incidental context, 0.5 for a meaningful direct connection, and 1 for defining or tightly coupled. "
         "Judge the connection from the exchange and omit the value if the evidence is insufficient.\n\n"
         f"{exchange}"
+        + "\n\n"
+        + _DEEPTHOUGHT_PROMPT.format(version=_DEEPTHOUGHT_PROMPT_VERSION)
     )
 
 
@@ -277,10 +349,20 @@ def _run_completed_pair(project: str, conversation: str, request_ids: list[str],
         memories = existing_source_pair_thinks(service.store, workspace_id=workspace,
                                                pair_reference=reference)
         memory_ids = [memory.id for memory in memories]
+    deepthought = _parse_deepthought_question(
+        delivered.get("finalResponse"),
+        reference,
+        memory_ids,
+    )
     if memory_ids:
         from app.backend_operation_transport import notify_graph_changed
         from .engraphis import project_principal
-        notify_graph_changed(project, project_principal(project)["id"], "thinkgraph")
+        notify_graph_changed(
+            project,
+            project_principal(project)["id"],
+            "thinkgraph",
+            deepthought=deepthought or "",
+        )
     _LOGGER.info("[automatic-thinkgraph] completed project=%s admission=%s thinks=%s",
                  project, delivered["admissionId"], memory_ids)
     return {

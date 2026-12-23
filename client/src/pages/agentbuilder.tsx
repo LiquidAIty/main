@@ -1399,7 +1399,11 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
         <MainProjectChat
           messages={hermesBound ? mainChat.messages : []}
           mentionTargets={mentionTargets}
-          onSend={mainChat.send}
+          onSend={(text, input) => {
+            knowledgeGraphs.clearDeepthought();
+            return mainChat.send(text, input);
+          }}
+          deepthought={knowledgeGraphs.deepthought}
           captureEnabled={mainChat.captureEnabled}
           onCaptureChange={canChangeCapture ? mainChat.changeCapture : undefined}
           savingCapture={mainChat.savingCapture}

@@ -246,11 +246,12 @@ thinkGraphRoutes.get('/source-search', async (req, res) => {
   }
 });
 
-export function notifyThinkGraphChanged(projectId: string, authority: 'thinkgraph' | 'knowgraph' | 'agentgraph' | 'codegraph' = 'thinkgraph'): void {
+export function notifyThinkGraphChanged(projectId: string, authority: 'thinkgraph' | 'knowgraph' | 'agentgraph' | 'codegraph' = 'thinkgraph', deepthought?: string): void {
   const event = { thinkgraph: 'changed', knowgraph: 'knowgraph-changed', agentgraph: 'agent-activity', codegraph: 'codegraph-changed' }[authority];
   for (const [response, scope] of graphStreams) {
     if (scope.projectId !== projectId || response.destroyed || response.writableEnded) continue;
-    if (!response.write(`event: ${event}\ndata: ${JSON.stringify({ projectId })}\n\n`)) response.end();
+    const payload = { projectId, ...(typeof deepthought === 'string' ? { deepthought } : {}) };
+    if (!response.write(`event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`)) response.end();
   }
 }
 

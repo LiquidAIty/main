@@ -696,6 +696,7 @@ export default function MainProjectChat({
   onVoiceStart,
   onVoiceStop,
   onStop,
+  deepthought = null,
   pendingRequest,
   onApproval,
   onClarify,
@@ -727,6 +728,7 @@ export default function MainProjectChat({
   onVoiceStart?: (draft: string, runInput: MainChatRunInput) => void | boolean | Promise<boolean>;
   onVoiceStop?: () => void;
   onStop?: () => void;
+  deepthought?: string | null;
   pendingRequest?: MainChatPendingRequest | null;
   onApproval?: (id: string, choice: MainChatApprovalChoice) => void;
   onClarify?: (id: string, answers: Record<string, string | null>) => void;
@@ -784,6 +786,7 @@ export default function MainProjectChat({
     }
   };
   const value = draft === undefined ? localDraft : draft;
+  const deepthoughtQuestion = deepthought?.trim() || '';
   const stopActive = busy && Boolean(onStop);
   const sendEnabled = Boolean(value.trim()) && !interactionDisabled && !readingImages;
   const submitState: CalmState = stopActive ? 'running' : sendEnabled ? 'selected' : 'inactive';
@@ -974,6 +977,7 @@ export default function MainProjectChat({
           }
           .main-chat-composer { scrollbar-width: none; }
           .main-chat-composer::-webkit-scrollbar { display: none; }
+          .main-chat-composer::placeholder { color: #9aa0a6; opacity: 0.55; }
           .main-chat-input-row[data-narrow] { flex-wrap: wrap; row-gap: 2px; align-items: center; }
           .main-chat-input-row[data-narrow] > textarea { order: -1; flex: 0 0 100%; }
           .main-chat-input-row[data-narrow] > [data-testid="main-chat-voice"],
@@ -1142,10 +1146,16 @@ export default function MainProjectChat({
               void attachImages(pastedImages);
             }}
             disabled={interactionDisabled}
+            placeholder={value === '' && deepthoughtQuestion ? deepthoughtQuestion : undefined}
             onKeyDown={(e) => {
               if (e.key === "Tab" && addressSuggestions.length > 0) {
                 e.preventDefault();
                 completeAddress();
+                return;
+              }
+              if (e.key === "Tab" && !e.shiftKey && value === "" && deepthoughtQuestion) {
+                e.preventDefault();
+                setValue(deepthoughtQuestion);
                 return;
               }
               if (e.key === "ArrowDown" && addressSuggestions.length > 1) {

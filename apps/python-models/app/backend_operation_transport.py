@@ -115,11 +115,20 @@ def request_backend_json(
     return value
 
 
-def notify_graph_changed(project_id: str, owner_user_id: str, authority: str) -> None:
+def notify_graph_changed(
+    project_id: str,
+    owner_user_id: str,
+    authority: str,
+    *,
+    deepthought: str | None = None,
+) -> None:
     """Notify the existing Project graph stream only after a provider write."""
+    payload = {"projectId": project_id, "ownerUserId": owner_user_id, "authority": authority}
+    if deepthought is not None:
+        payload["deepthought"] = deepthought
     result = request_backend_json(
         "POST", "/api/mcp/graph-changed",
-        {"projectId": project_id, "ownerUserId": owner_user_id, "authority": authority},
+        payload,
         require_internal_secret=True,
     )
     if result.get("ok") is not True:

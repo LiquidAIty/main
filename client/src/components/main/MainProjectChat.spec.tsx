@@ -1052,4 +1052,34 @@ describe('MainProjectChat', () => {
       checks: JSON.stringify(['lint', 'tests']),
     });
   });
+
+  it('shows DeepThought as shadow text and Tab accepts it without submitting', async () => {
+    const onSend = vi.fn();
+    const question = 'How could a finer grind change both the recovery ceiling and the mill’s operating cost? What would make that trade-off break first?';
+    render(
+      <MainProjectChat
+        messages={[]}
+        onSend={onSend}
+        deepthought={question}
+        knowledgeProjectId="project-1"
+        colors={colors}
+      />,
+    );
+    const input = screen.getByTestId('main-chat-input') as HTMLTextAreaElement;
+
+    expect(input.value).toBe('');
+    expect(input.placeholder).toBe(question);
+    fireEvent.change(input, { target: { value: 'My own question' } });
+    expect(input.value).toBe('My own question');
+    expect(input.placeholder).toBe('');
+    fireEvent.change(input, { target: { value: '' } });
+    fireEvent.keyDown(input, { key: 'Tab' });
+    expect(input.value).toBe(question);
+    expect(input.placeholder).toBe('');
+    expect(onSend).not.toHaveBeenCalled();
+
+    fireEvent.change(input, { target: { value: `${question} Why?` } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(onSend).toHaveBeenCalledExactlyOnceWith(`${question} Why?`));
+  });
 });

@@ -36,6 +36,8 @@ import type { GodsEyeBridge } from '../../../components/worldsignal/GodsEyeSurfa
 type KnowledgeGraphState = {
   activityRevision: number;
   viewRevision: number;
+  deepthought: string | null;
+  clearDeepthought: () => void;
   projections: Record<KnowledgeGraphKind, GraphProjectionV1>;
   errors: Partial<Record<KnowledgeGraphKind | 'stream', string>>;
   statuses: Record<KnowledgeGraphKind, 'idle' | 'loading' | 'ready' | 'error'>;
@@ -217,6 +219,8 @@ export default function useAgentBuilderKnowledgeGraphs({
     };
   }, [projectId]);
   const [viewRevision, setViewRevision] = useState(0);
+  const [deepthought, setDeepthought] = useState<string | null>(null);
+  const clearDeepthought = useCallback(() => setDeepthought(null), []);
   const recovering = useRef(false);
   const [errors, setErrors] = useState<KnowledgeGraphState['errors']>({});
   const [statuses, setStatuses] = useState<KnowledgeGraphState['statuses']>({
@@ -379,6 +383,7 @@ export default function useAgentBuilderKnowledgeGraphs({
 
   useEffect(() => {
     recovering.current = false;
+    setDeepthought(null);
     selectionRef.current = { projectId, revision: -1, selectionId: '' };
     setErrors({});
     setProjections(emptyGraphs(projectId));
@@ -422,7 +427,16 @@ export default function useAgentBuilderKnowledgeGraphs({
     let connectionId = '';
     let disposed = false;
     const actions = new Map<string, AbortController>();
-    const refresh = () => { void refreshThinkGraph(); };
+    const refresh = (event: Event) => {
+      void refreshThinkGraph();
+      if (disposed) return;
+      try {
+        const payload = JSON.parse((event as MessageEvent).data);
+        if (payload?.projectId === projectId && typeof payload.deepthought === 'string') {
+          setDeepthought(payload.deepthought.trim() || null);
+        }
+      } catch { /* Ignore a malformed graph-change payload. */ }
+    };
     const refreshActivity = () => setActivityRevision(revision => revision + 1);
     const sourceChanged = (event: MessageEvent) => {
       if (!disposed && JSON.parse(event.data).projectId === projectId) refreshCodeRef.current();
@@ -730,6 +744,8 @@ export default function useAgentBuilderKnowledgeGraphs({
     projections,
     errors,
     statuses,
+    deepthought,
+    clearDeepthought,
     removeThinkGraphEvidence,
     removeKnowGraphEvidence,
     removeEmptyEntity,

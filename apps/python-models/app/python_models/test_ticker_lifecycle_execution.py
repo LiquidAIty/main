@@ -30,6 +30,33 @@ from app.python_models.test_trading_postgres import MIGRATIONS, database, execut
 SWING_BOT='channel_20_10'
 
 
+@pytest.mark.parametrize(('snapshot','expected'), (
+    (Record(status='available',latestQuoteBid=670.15,latestQuoteAsk=670.23,quoteObservedAt='2026-12-22T21:39:34Z',
+            latestTradePrice=670.21,observedAt='2026-12-22T21:39:30Z'),(Decimal('670.15'),Decimal('670.23'))),
+    (Record(status='available',latestQuoteBid=707.01,latestQuoteAsk=750.78,quoteObservedAt='2026-12-22T21:00:00Z',
+            latestTradePrice=728.62,observedAt='2026-12-22T20:59:59Z'),(Decimal('728.62'),Decimal('728.62'))),
+))
+def test_swing_quote_accepts_last_valid_observation_and_rejects_wide_spread(monkeypatch,snapshot,expected):
+    from app.python_models import alpaca_market_data as market
+    monkeypatch.setattr(market,'get_market_snapshot',lambda instrument:snapshot)
+    assert lifecycle.equity_quote('SPY',90)==expected
+
+
+@pytest.mark.parametrize('snapshot', (
+    Record(status='provider_error',latestQuoteBid=None,latestQuoteAsk=None,quoteObservedAt=None,
+           latestTradePrice=None,observedAt=None),
+    Record(status='available',latestQuoteBid=101.,latestQuoteAsk=100.,quoteObservedAt='2026-12-22T21:00:00Z',
+           latestTradePrice=None,observedAt=None),
+    Record(status='available',latestQuoteBid=None,latestQuoteAsk=None,quoteObservedAt=None,
+           latestTradePrice=None,observedAt=None),
+))
+def test_swing_quote_rejects_unavailable_crossed_and_empty_observations(monkeypatch,snapshot):
+    from app.python_models import alpaca_market_data as market
+    monkeypatch.setattr(market,'get_market_snapshot',lambda instrument:snapshot)
+    with pytest.raises(lifecycle.TradingBoundaryError,match='ticker_executable_equity_quote_unavailable'):
+        lifecycle.equity_quote('SPY',90)
+
+
 @pytest.fixture(scope='module')
 def mandate_schema(database):
     params, writer = database

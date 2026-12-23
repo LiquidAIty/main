@@ -11,6 +11,7 @@
 # Relationship: Verifies direct private-context quotation and ownership constraints remain separate from Entities and the completed-pair Think flow.
 
 from concurrent.futures import ThreadPoolExecutor
+import json
 from uuid import uuid4
 
 import pytest
@@ -207,6 +208,72 @@ def test_automatic_delivery_uses_chunks_of_the_exact_completed_pair(archive, mon
     assert "make zero Thinks" in message
     assert "Compare recovered ounces per tonne." in message
     assert "Unrelated" not in message
+
+
+def test_completed_pair_prompt_returns_deepthought_on_the_existing_graph_change(archive, monkeypatch):
+    from types import SimpleNamespace
+    from app import backend_operation_transport
+    from app.python_models import thinkgraph_automatic as automatic
+
+    calls = []
+    monkeypatch.setattr(automatic, "_saved_authority", lambda _project, saved: {
+        "users": [saved[0]], "assistant": saved[1], "thinkGraphProfile": "thinkgraph",
+        "projectName": "Silver recovery",
+    })
+    monkeypatch.setattr(automatic, "_profile_home", lambda profile: profile)
+    first_pair = conversations.record_hook_pair(
+        "project-one", profile="main", session_id="chat", turn_id="deepthought",
+        user_message="What improves silver recovery?", assistant_response="Grind size and feed grade.",
+        completed_at="2026-11-06T18:02:00.000Z",
+    )
+    reference = preparation.pair_reference(
+        conversations.read_pair("project-one", "chat", [first_pair[0]["messageId"]], first_pair[1]["messageId"])
+    )
+    memories = iter([[], [SimpleNamespace(id="think-one")]])
+    monkeypatch.setattr(
+        preparation, "existing_source_pair_thinks", lambda *_args, **_kwargs: next(memories),
+    )
+    question = "How does grind size change the recovery ceiling?"
+    monkeypatch.setattr(automatic, "_bridge_request", lambda _payload, **_kwargs: {
+        "admissionId": "fixture-admission",
+        "finalResponse": json.dumps({
+            "suggested_question": question,
+            "source_pair_id": reference,
+            "think_memory_ids": ["think-one"],
+        }),
+    })
+    monkeypatch.setattr(
+        backend_operation_transport,
+        "notify_graph_changed",
+        lambda *args, **kwargs: calls.append((args, kwargs)),
+    )
+
+    result = automatic._run_completed_pair(
+        "project-one", "chat", [first_pair[0]["messageId"]], first_pair[1]["messageId"],
+        "thinkgraph", "Silver recovery",
+    )
+
+    assert result["thinkMemoryIds"] == ["think-one"]
+    args, kwargs = calls[0]
+    assert args == ("project-one", "owner-one", "thinkgraph")
+    assert kwargs == {"deepthought": question}
+
+
+def test_deepthought_prompt_is_appended_to_the_one_completed_pair_message():
+    from app.python_models.thinkgraph_automatic import _delivery_message
+
+    message = _delivery_message(
+        [{"id": "chunk-one", "role": "user", "content": "What improves silver recovery?"}],
+        "pair_fixture",
+        "Silver recovery",
+    )
+
+    assert message.count("Completed Main exchange.") == 1
+    assert "THINKGRAPH — DEEPTHOUGHT INSTRUCTION" in message
+    assert "Do not make another call" in message
+    assert "roughly 100–300 characters" in message
+    assert "invitation to explore" in message
+    assert "DeepThought prompt version: thinkgraph-deepthought-1.0.0" in message
 
 
 def test_historical_worker_pair_stays_readable_without_another_automatic_write(archive, monkeypatch):

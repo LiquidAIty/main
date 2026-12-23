@@ -74,14 +74,15 @@ mcpInternalRoutes.post('/graph-changed', async (req, res) => {
   if (!processAuthorized(req)) {
     return res.status(403).json({ ok: false, error: 'internal_mcp_authorization_required' });
   }
-  const { projectId, ownerUserId, authority } = req.body || {};
+  const { projectId, ownerUserId, authority, deepthought } = req.body || {};
   if (typeof projectId !== 'string' || typeof ownerUserId !== 'string'
-    || !['thinkgraph', 'knowgraph', 'agentgraph', 'codegraph'].includes(authority)) {
+    || !['thinkgraph', 'knowgraph', 'agentgraph', 'codegraph'].includes(authority)
+    || (deepthought !== undefined && (authority !== 'thinkgraph' || typeof deepthought !== 'string' || deepthought.length > 320))) {
     return res.status(400).json({ ok: false, error: 'graph_change_scope_required' });
   }
   const project = await getOwnedProjectByReference(projectId, ownerUserId);
   if (!project) return res.status(403).json({ ok: false, error: 'graph_project_access_denied' });
-  notifyThinkGraphChanged(project.id, authority);
+  notifyThinkGraphChanged(project.id, authority, deepthought);
   return res.json({ ok: true });
 });
 

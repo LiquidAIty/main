@@ -826,14 +826,29 @@ def add_ticker(project,deck,card,execution,symbol,thesis,evidence,direction):
 
 
 def equity_quote(symbol,stale_seconds):
+    """Use the last valid provider observation for swing/core sizing.
+
+    Swing assignments decide from completed daily bars and may prepare while
+    the exchange is closed; options research uses its own forecast horizon. The
+    sub-minute quote-age preflight is a real-time scalp/hybrid requirement
+    (paper_scalp._observation retains it), not a condition for this reference
+    price. A crossed or implausibly wide quote is not used as a reference even
+    when its age is acceptable.
+    """
     from app.python_models.alpaca_market_data import AlpacaInstrumentRef,get_market_snapshot
-    from app.python_models.trading_option_quotes import quote_time_preflight
 
     q=get_market_snapshot(AlpacaInstrumentRef(symbol))
-    if (quote_time_preflight(symbol,q.quoteObservedAt,stale_seconds)['status']!='within_policy'
-            or not q.latestQuoteBid or not q.latestQuoteAsk or not 0<q.latestQuoteBid<=q.latestQuoteAsk):
+    if q.status!='available':
         raise TradingBoundaryError('ticker_executable_equity_quote_unavailable')
-    return _amount(q.latestQuoteBid),_amount(q.latestQuoteAsk)
+    bid,ask=q.latestQuoteBid,q.latestQuoteAsk
+    if bid and ask and 0<bid<=ask and q.quoteObservedAt:
+        midpoint=(bid+ask)/2
+        if midpoint>0 and (ask-bid)/midpoint<=.05:
+            return _amount(bid),_amount(ask)
+    if q.latestTradePrice and q.latestTradePrice>0 and q.observedAt:
+        price=_amount(q.latestTradePrice)
+        return price,price
+    raise TradingBoundaryError('ticker_executable_equity_quote_unavailable')
 
 
 def _automatic_policy(cursor, project, deck, trader):
@@ -1736,13 +1751,19 @@ def _send_prepared(cur,project,deck,row,a,observer):
             raise
         refreshed=a['prepared']
         if refreshed['ticket']!=old_intent['ticket']:
-            if frozen:
+            if old_intent.get('attempted'):
                 a.clear()
                 a.update(frozen)
-            a['lastDecision']='market_or_capacity_changed_before_submission'
-            return False
+                a['lastDecision']='market_or_capacity_changed_before_submission'
+                return False
+            data=refreshed['ticket']
+            ticket=paper.Ticket(data['symbol'],data['quantity'],data['side'],
+                                Decimal(data['limit']) if data['limit'] is not None else None,data['duration'],
+                                tuple(tuple(leg) for leg in data['legs']),order_type=data.get('orderType','limit'),
+                                notional=Decimal(data['notional']) if data.get('notional') else None)
+            prepared=refreshed
         refreshed['attempted']=True
-        receipt=paper._send(observer,ticket,prepared['clientOrderId'],refreshed.get('review'))
+        receipt=paper._send(observer,ticket,refreshed['clientOrderId'],refreshed.get('review'))
     if prepared['stage']=='entry':
         a['entryOrder']=_json(receipt)
     else:

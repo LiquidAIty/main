@@ -38,6 +38,13 @@ The former “attention” idea is now ordinary observable pointer use:
 
 IDF, Data Anchor, synthetic attention, semantic TypeScript ranking, and guessed activity do not return.
 
+### CodeGraph live observability
+
+Later, a coding-agent view may display actual MCP/tool calls, searches, edits, diffs, tests and
+results for the selected Card or task. It must come from real Hermes/CodeForest events, not inferred
+or invented editing activity. Use the existing observation owner; do not add an event bus or a
+second graph.
+
 ## Project graph time exploration
 
 A later Project-level time control may explore actual provider timestamps across ThinkGraph and
@@ -77,6 +84,13 @@ Launch permits narrowed sequential descendants within Magnetic and depth-one Aut
 Cross-profile nested orchestrators remain deferred. Any later expansion must prove an exact authority
 ceiling, termination, failure behavior, and comprehensible telemetry without adding another scheduler
 or worker registry.
+
+## Composable agent orchestration
+
+Preserve the orange Main/Builder team and the separate blue Magnetic worker network, including the
+future option for eligible agents to become orchestrators. Connection, messaging permission,
+orchestration authority and execution authority remain distinct. This is a future direction, not a
+current architecture redesign; do not broaden rosters automatically.
 
 ## Voice
 
@@ -170,6 +184,9 @@ and full ingestion. God's Eye can display cited factories, suppliers, data cente
 shipping disruptions, disasters, and regional policy exposure. The originating evidence keeps its source
 and time. Existing trading and agent runtimes own all decisions and execution.
 
+Preserve the earlier Shadowbroker/WorldSignals research and revisit restoration feasibility later. Do
+not install Docker or run the old workload now; it previously overwhelmed the computer.
+
 ### Trader guidance and post-trade learning
 
 Consider an existing Trader Settings surface for advisory allocation ranges, position sizing, stop-loss
@@ -197,6 +214,20 @@ Main could later receive a narrowly scoped read-only tool for the saved Trader M
 returning requested excerpts rather than loading the whole file into every conversation. Trader still
 owns journal writing and interpretation through ordinary Hermes Bot Mode. No database journal,
 general filesystem grant to Main, automatic publication, or new journal service is implied.
+
+## AR smart glasses presentation
+
+A later presentation surface could expose existing LiquidAIty graphs and trading information on AR
+smart glasses. Before choosing hardware or a manufacturer, assess Chinese OEM/ODM suppliers,
+private-label branding, resale rights, SDK/runtime compatibility, optics, connectivity, battery,
+safety and privacy. Presentation only: existing LiquidAIty keeps ownership of graphs, data,
+authorization and execution.
+
+## Calm Technology certification
+
+Later, investigate Calm Tech Certified eligibility for LiquidAIty and a future AR experience,
+including quiet-by-default information presentation, peripheral awareness and meaningful alerts.
+This is a future inquiry; it does not authorize display or interaction changes now.
 
 ## Cleanup decisions intentionally deferred
 

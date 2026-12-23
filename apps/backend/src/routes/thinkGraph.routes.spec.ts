@@ -291,6 +291,10 @@ describe('ThinkGraph Engraphis read transport', () => {
       expect(decoder.decode((await reader.read()).value)).toBe('event: codegraph-changed\ndata: {"projectId":"project-1"}\n\n');
       notifyThinkGraphChanged('project-1');
       expect(decoder.decode((await reader.read()).value)).toBe('event: changed\ndata: {"projectId":"project-1"}\n\n');
+      notifyThinkGraphChanged('project-1', 'thinkgraph', 'How does grind size change the recovery ceiling?');
+      expect(decoder.decode((await reader.read()).value)).toBe(
+        'event: changed\ndata: {"projectId":"project-1","deepthought":"How does grind size change the recovery ceiling?"}\n\n',
+      );
       await reader.cancel();
       notifyThinkGraphChanged('project-1');
       const reconnect = await fetch(`${baseUrl}/events?projectId=project-1`, { signal: controller.signal });

@@ -276,8 +276,12 @@ async def retrieve_project_context(*, query: str | None = None, reference: dict 
         principal = mcp_auth.internal_mcp_principal() or {}
         project = mcp_auth.authenticated_project_context() or {}
         main_runtime = principal.get("kind") == "card-runtime" and principal.get("profile") == "main"
+        thinkgraph_memory_review = (
+            principal.get("kind") == "card-runtime" and principal.get("profile") == "thinkgraph"
+        )
         if (project.get("projectId") != projectId
-                or not (main_runtime or project.get(mcp_auth.PROJECT_CONTEXT_MAIN_ENTRY_FIELD) is True)):
+                or not (main_runtime or thinkgraph_memory_review
+                        or project.get(mcp_auth.PROJECT_CONTEXT_MAIN_ENTRY_FIELD) is True)):
             raise PermissionError("Project research review belongs to Main")
         rows = await asyncio.to_thread(_research_requests, projectId, limit)
     elif reference is not None:
@@ -404,7 +408,10 @@ async def retrieve_project_context(*, query: str | None = None, reference: dict 
             asyncio.wait_for(knows(), 15), asyncio.wait_for(passages(), 15), return_exceptions=True)
         ranked = []
         for kind, outcome in zip(("THINK", "KNOW", "PASSAGE"), outcomes, strict=True):
-            if isinstance(outcome, BaseException):
+            if isinstance(outcome, asyncio.TimeoutError):
+                status[kind] = "timeout"
+                ranked.append([])
+            elif isinstance(outcome, BaseException):
                 status[kind] = "unavailable"
                 ranked.append([])
             else:
@@ -434,12 +441,12 @@ def project_context_operation_definitions() -> list[OperationDefinition]:
         canonical_id=TOOL, title="Retrieve bounded Project context",
         description=(
             "Choose exactly one input. Use query for search, reference for an exact Think, Know, passage or Work, "
-            "or research=true alone for Main's open research review. Never combine query and research=true. "
+            "or research=true alone for Main's or ThinkGraph's open research review. Never combine query and research=true. "
             "Work text is paged with nextOffset. Published Work requires the existing AgentGraph read grant "
             "and returns author, evidence time and verification status. Use agentgraph.read with the same "
             "record to reopen its source references and links. With an exact Think or Know, neighborhood=true "
             "returns supported directed relationships and distinguishes an empty neighborhood from a timed-out, "
-            "unavailable or unlinked read. Main can review open research with research=true. No writes or external research."
+            "unavailable or unlinked read. Main and ThinkGraph can review open research with research=true. No writes or external research."
             " Use ENTITY_WORKS with a provider Entity ID and authority. With worker.read, reopen each roster record "
             "by ownerCardId, recordId and version. Otherwise agentgraph.read lists shared Entity publications. "
             "Reopen their PUBLISHED_WORK references here. Use nextReference to continue the listing."

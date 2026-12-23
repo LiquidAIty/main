@@ -214,6 +214,17 @@ def test_main_research_review_uses_authenticated_role_and_project(monkeypatch):
         asyncio.run(context.retrieve_project_context(research=True, projectId="other"))
 
 
+def test_thinkgraph_can_review_its_own_open_research(monkeypatch):
+    monkeypatch.setattr(context.mcp_auth, "internal_mcp_principal",
+                        lambda: {"kind": "card-runtime", "profile": "thinkgraph"})
+    monkeypatch.setattr(context.mcp_auth, "authenticated_project_context", lambda: {"projectId": "project"})
+    lookup = Mock(return_value=[{"type": "THINK", "id": "memory", "question": "What changed?"}])
+    monkeypatch.setattr(context, "_research_requests", lookup)
+    result = asyncio.run(context.retrieve_project_context(research=True, limit=3, projectId="project"))
+    assert result["results"][0]["id"] == "memory"
+    lookup.assert_called_once_with("project", 3)
+
+
 def test_neighborhood_keeps_edge_and_neighbor_evidence_distinct():
     nodes = [{"id": "neighbor", "label": "Grid storage", "properties": {"supportingRecords": [
         {"id": "other-authority", "authority": "thinkgraph"}, {"id": "know-record", "authority": "knowgraph"},
