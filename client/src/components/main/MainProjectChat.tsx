@@ -447,7 +447,8 @@ function MainProjectChatMessageBubble({
 }) {
   const text = safeText(message.text);
   const isUser = message.role === "user";
-  const agentMessage = isUser ? parseHermesAgentMessage(text) : null;
+  const agentMessage = isUser || message.displayKind === 'internal_notification'
+    ? parseHermesAgentMessage(text) : null;
   const processNotification = isUser ? parseHermesProcessNotification(text) : null;
   const horizontalPadding = isUser ? 30 : 32;
   const maximumBubbleWidth = laneWidth == null
@@ -471,6 +472,16 @@ function MainProjectChatMessageBubble({
   const measuredBubbleWidth = measuredContentWidth == null
     ? null
     : Math.ceil(measuredContentWidth + horizontalPadding);
+  if (agentMessage) {
+    return (
+      <MainProjectChatAgentMessageNote
+        colors={colors}
+        message={agentMessage}
+        entityMatcher={entityMatcher}
+        onEntityFocus={onEntityFocus}
+      />
+    );
+  }
   if (message.displayKind && HERMES_MACHINE_NOTICE_DISPLAY_KINDS.has(message.displayKind)) {
     return (
       <MainProjectChatTimelineNotice
@@ -488,16 +499,6 @@ function MainProjectChatMessageBubble({
         headline={processNotification.headline}
         detail={processNotification.detail || undefined}
         kind="process_notification"
-      />
-    );
-  }
-  if (agentMessage) {
-    return (
-      <MainProjectChatAgentMessageNote
-        colors={colors}
-        message={agentMessage}
-        entityMatcher={entityMatcher}
-        onEntityFocus={onEntityFocus}
       />
     );
   }

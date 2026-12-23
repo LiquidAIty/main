@@ -13,6 +13,7 @@ export const HERMES_MACHINE_NOTICE_DISPLAY_KINDS = new Set<string>([
   'failed_turn',
   'content_refused',
   'plugin_card',
+  'internal_notification',
 ]);
 
 // Hermes Desktop user-message.tsx: an agent delivery arrives on the user role
@@ -102,6 +103,9 @@ export function hermesTimelineDisplayText(
   content: string,
   metadata: Record<string, unknown>,
 ): string {
+  if (displayKind === 'internal_notification') {
+    return timelineDisplayText(metadata) ?? content;
+  }
   if (displayKind === 'model_switch') return 'model changed';
   if (displayKind === 'auto_continue') return 'resumed interrupted turn';
   if (displayKind === 'personality_switch') return 'personality changed';
@@ -181,7 +185,10 @@ export function projectHermesDisplayRow(row: {
   }
   const text = hermesTimelineDisplayText(displayKind, content, metadata);
   const asyncResult = displayKind === 'process_complete' || displayKind === 'async_delegation_complete'
-    ? hermesAsyncResultBody(content) : undefined;
+    ? hermesAsyncResultBody(content)
+    : displayKind === 'internal_notification' && timelineDisplayText(metadata) !== undefined
+      ? content.trim() || undefined
+      : undefined;
   return {
     role: machineNotice ? 'system' : row.role,
     text,

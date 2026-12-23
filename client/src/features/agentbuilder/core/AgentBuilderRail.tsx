@@ -90,8 +90,7 @@ const professionalPaths = {
 export function agentGlyphFilter(icon: ProfessionalIcon | null | undefined, state: CalmState): string | undefined {
   if (icon !== 'worldview') return state === 'inactive' ? 'grayscale(1)' : undefined;
   if (state === 'inactive') return 'grayscale(1) brightness(1.20) contrast(1.16)';
-  if (state === 'selected') return 'grayscale(1) sepia(1) saturate(1.8) hue-rotate(-25deg) brightness(1.03) drop-shadow(0 0 2px #DDA77D)';
-  return 'grayscale(1) sepia(1) saturate(5) hue-rotate(145deg) brightness(1.4) drop-shadow(0 0 3px #22B8C7)';
+  return undefined;
 }
 
 export function NoIconGlyph({ size = 22, state = 'inactive', inheritColor = false }: {

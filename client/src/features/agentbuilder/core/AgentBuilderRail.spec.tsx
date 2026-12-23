@@ -210,7 +210,7 @@ describe('AgentBuilderRail product destinations', () => {
     expect(worldview.dataset.iconState).toBe('inactive');
     act(() => mountedRoot?.render(railAt('worldview')));
     expect(worldview.dataset.iconState).toBe('selected');
-    expect(wrapper.style.filter).toContain('hue-rotate(-25deg)');
+    expect(wrapper.style.filter).toBe('');
     expect(wrapper.querySelector('canvas')).toBe(orb);
 
     expect(wrapper.style.boxShadow).toContain(`${SOLARPUNK_PALETTE.sea}24`);

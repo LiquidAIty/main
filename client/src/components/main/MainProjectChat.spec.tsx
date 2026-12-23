@@ -140,6 +140,45 @@ describe('MainProjectChat', () => {
     expect(screen.queryByText('Internal notice')).toBeNull();
   });
 
+  it('renders internal notifications as compact system timeline events without a user bubble', async () => {
+    render(
+      <VirtuosoMockContext.Provider value={{ viewportHeight: 300, itemHeight: 96 }}>
+        <MainProjectChat
+          messages={[
+            {
+              role: 'system',
+              displayKind: 'internal_notification',
+              text: 'Kernel wake',
+              asyncResult: '[internal notification payload] The kernel wake fired.',
+              status: 'complete',
+            },
+            {
+              role: 'system',
+              displayKind: 'internal_notification',
+              text: 'Message from 🤖 KnowGraph (@knowgraph): delivered finding',
+              status: 'complete',
+            },
+          ]}
+          onSend={vi.fn()}
+          knowledgeProjectId="project-1"
+          colors={colors}
+        />
+      </VirtuosoMockContext.Provider>,
+    );
+    scrollVirtualViewportToBottom(2, 96, 300);
+
+    const notice = await screen.findByTestId('main-chat-timeline-notice');
+    expect(notice.dataset.displayKind).toBe('internal_notification');
+    expect(notice.textContent).toBe('Kernel wake');
+    expect(screen.queryByTestId('main-chat-message-frame')).toBeNull();
+    fireEvent.click(screen.getByText('Kernel wake'));
+    expect((await screen.findByTestId('main-chat-timeline-detail')).textContent)
+      .toContain('The kernel wake fired.');
+    const agentNote = screen.getByTestId('main-chat-agent-message-note');
+    expect(agentNote.textContent).toContain('Message from KnowGraph');
+    expect(screen.queryByTestId('main-chat-message-frame')).toBeNull();
+  });
+
   it('sends apostrophes as literal text to the Hermes callback', () => {
     const onSend = vi.fn();
     render(<MainProjectChat messages={[]} onSend={onSend} knowledgeProjectId="project-1" colors={colors} />);

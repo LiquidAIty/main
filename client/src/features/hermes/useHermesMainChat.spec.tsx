@@ -445,7 +445,7 @@ describe('Hermes Main chat binding', () => {
       session_id: 'resolved-main', profile: 'main', source: 'gui', display_projection: true,
     });
     expect(result.current.messages).toEqual([
-      expect.objectContaining({ role: 'user', text: rows[0].text }),
+      expect.objectContaining({ role: 'system', text: rows[0].text, displayKind: 'internal_notification' }),
       expect.objectContaining({
         role: 'system', displayKind: 'process_complete',
         text: 'Background Process Finished: python.exe',
@@ -454,6 +454,24 @@ describe('Hermes Main chat binding', () => {
       expect.objectContaining({ role: 'user', text: rows[3].text }),
       expect.objectContaining({ role: 'system', displayKind: 'failed_turn', text: rows[5].text, status: 'error' }),
     ]);
+  });
+
+  it('projects non-agent internal notifications as system timeline events, not human messages', async () => {
+    const payload = '[internal notification payload]\nThe kernel wake fired.';
+    host.request.mockImplementation(async (method: string) => {
+      if (method === 'session.list') return { sessions: [{ id: 'main-session' }] };
+      if (method === 'session.resume') return { session_id: 'main-session', running: false, messages: [{
+        role: 'user', content: payload, display_kind: 'internal_notification',
+        display_metadata: { display_text: 'Kernel wake' },
+      }] };
+      throw new Error(`Unexpected method ${method}`);
+    });
+
+    const { result } = renderHook(() => useHermesMainChat('isolated-project'));
+    await waitFor(() => expect(result.current.historyLoading).toBe(false));
+    expect(result.current.messages).toEqual([expect.objectContaining({
+      role: 'system', displayKind: 'internal_notification', text: 'Kernel wake', asyncResult: payload,
+    })]);
   });
 
   it('streams and completes Hermes messages without display_kind gating and surfaces failures', async () => {
