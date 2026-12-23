@@ -1,6 +1,6 @@
 /**
  * Entity: Main Chat
- * Relationship: Renders native Markdown and Project links, preserves human text and presents execution and recovery through the composer control.
+ * Relationship: Renders native Markdown, preserves literal human identifiers and links assistant references to verified Project records.
  * Entity: Trading Workbench
  * Relationship: Renders assistant-authored analytical view links against the current Project's existing workspace routes.
  * Entity: Agent Messaging
@@ -29,7 +29,7 @@ import { inlineReferences, typedReference } from '../builder/ProjectReferences';
 import type { HermesChatMessage } from '../../features/hermes/useHermesMainChat';
 
 import UploadAttachment from "../knowledge/UploadAttachment";
-import { AGENT_CONTROL_COLORS as tones, type CalmState } from "../graph/graphVisualTokens";
+import { CALM_STATE_COLORS, type CalmState } from "../graph/graphVisualTokens";
 import {
   prepareChatBubbleText,
   tightChatBubbleTextWidth,
@@ -505,20 +505,10 @@ function MainProjectChatMessageBubble({
             boxShadow: "inset 0 1px 0 rgba(255,255,255,.045)",
           }}
         >
-          {!isUser && message.notice ? (
-            <div
-              data-testid="main-chat-notice-kind"
-              style={{ color: '#A7B0BA', fontSize: 11, fontWeight: 600, marginBottom: 4 }}
-            >
-              {message.notice === 'internal' ? 'Internal notice' : 'System notice'}
-              {message.speaker ? ` from @${message.speaker}` : ''}
-            </div>
-          ) : !isUser && message.speaker && message.speaker.toLowerCase() !== 'main' ? (
+          {!isUser && message.speaker && message.speaker.toLowerCase() !== 'main' ? (
             <div data-testid="main-chat-message-speaker">@{message.speaker}</div>
           ) : null}
-          {message.notice && text.length > 320 ? <details>
-            <summary>Show notice</summary><pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{text}</pre>
-          </details> : message.status === 'error' ? text : renderChatMarkdown(text, message.role, isUser ? null : entityMatcher, onEntityFocus)}
+          {message.status === 'error' ? text : renderChatMarkdown(text, message.role, isUser ? null : entityMatcher, onEntityFocus)}
           {!isUser && message.linkedEvidenceIds?.length && onEvidenceFocus ? (
             <span data-testid="main-chat-evidence-links" style={{
               display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10,
@@ -557,8 +547,6 @@ export default function MainProjectChat({
   knowledgeProjectId,
   colors,
   busy = false,
-  onReviewQueue,
-  onCancelPending,
   historyLoading = false,
   error = null,
   voiceError = null,
@@ -586,8 +574,6 @@ export default function MainProjectChat({
   colors: MainProjectChatColors;
   /** A real Card turn is active; the composer remains available. */
   busy?: boolean;
-  onReviewQueue?: () => void;
-  onCancelPending?: () => void;
   /** The send request is opening. */
   connecting?: boolean;
   /** Project conversation history is loading; prevent a send that could be overwritten by readback. */
@@ -659,9 +645,7 @@ export default function MainProjectChat({
   const stopActive = busy && Boolean(onStop);
   const sendEnabled = Boolean(value.trim()) && !interactionDisabled && !readingImages;
   const submitState: CalmState = stopActive ? 'running' : sendEnabled ? 'selected' : 'inactive';
-  const review = !stopActive && Boolean(onReviewQueue);
-  const cancelPending = !stopActive && !review && Boolean(onCancelPending);
-  const submitColor = review || cancelPending ? tones.waiting : tones[submitState];
+  const submitColor = CALM_STATE_COLORS[submitState];
   const composerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const resizeComposer = useCallback(() => {
@@ -785,7 +769,6 @@ export default function MainProjectChat({
   }, []);
 
   const send = async () => {
-    if (review) { onReviewQueue?.(); return; }
     if (!value.trim() || interactionDisabled || imageReadRef.current || submissionRef.current) return;
     submissionRef.current = true;
     setSubmissionPending(true);
@@ -1182,48 +1165,40 @@ export default function MainProjectChat({
           ) : null}
           <button
             type="button"
-            data-testid={stopActive ? "main-chat-stop" : review ? "main-chat-review" : "main-chat-submit"}
-            data-state={review || cancelPending ? 'waiting' : submitState}
+            data-testid={stopActive ? "main-chat-stop" : "main-chat-submit"}
+            data-state={submitState}
             onPointerDown={(event) => event.stopPropagation()}
             onClick={(event) => {
               event.stopPropagation();
-              if (review) { onReviewQueue?.(); return; }
-              if (cancelPending) { onCancelPending?.(); return; }
               if (stopActive) {
                 onStop?.();
                 return;
               }
               void send();
             }}
-            disabled={!review && !cancelPending && !stopActive && !sendEnabled}
-            aria-label={stopActive ? "Stop" : review ? "Review Main queue" : cancelPending ? "Cancel pending message" : "Send"}
-            title={review ? "Check the existing message without resending" : undefined}
+            disabled={stopActive ? false : !sendEnabled}
+            aria-label={stopActive ? "Stop" : "Send"}
             className="rounded-full flex items-center justify-center"
             style={{
               width: 40,
               height: 40,
-              background: stopActive ? submitColor : review ? "rgba(177,156,213,.22)" : "rgba(20,24,28,.52)",
+              background: stopActive ? submitColor : "rgba(20,24,28,.52)",
               border: `1px solid ${submitColor}`,
               boxShadow: stopActive
                 ? "0 8px 18px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.14)"
                 : "inset 0 1px 0 rgba(255,255,255,0.10)",
-              cursor: review || cancelPending || stopActive || sendEnabled ? "pointer" : "not-allowed",
-              opacity: submitState === "inactive" && !review && !cancelPending ? 0.72 : 1,
+              cursor: stopActive ? "pointer" : sendEnabled ? "pointer" : "not-allowed",
+              opacity: submitState === "inactive" ? 0.72 : 1,
             }}
           >
-            {review || cancelPending ? (
-              <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke={tones.waiting} strokeWidth="1.7"
-                strokeLinecap="round" aria-hidden="true">
-                {review ? <><path d="M3 5h9M3 10h7M3 15h6M16 5v6" /><circle cx="16" cy="15" r="1" /></> : <path d="m5 5 10 10M5 15 15 5" />}
-              </svg>
-            ) : stopActive ? (
+            {stopActive ? (
               <span
                 aria-hidden="true"
                 style={{
                   width: 10,
                   height: 10,
                   borderRadius: 1.5,
-                  background: "#162532",
+                  background: "#FFFFFF",
                 }}
               />
             ) : (

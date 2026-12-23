@@ -1,0 +1,159 @@
+{
+  "source": "tanker_calls",
+  "sourceUrl": "https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/Daily_Ports_Data/FeatureServer/0/query?where=ISO3%3D%27USA%27+AND+date+%3E%3D+DATE+%272026-12-02%27+AND+date+%3C%3D+DATE+%272026-12-22%27&groupByFieldsForStatistics=date&returnGeometry=false&f=json&outStatistics=%5B%7B%22statisticType%22%3A+%22sum%22%2C+%22onStatisticField%22%3A+%22portcalls_tanker%22%2C+%22outStatisticFieldName%22%3A+%22total_portcalls_tanker%22%7D%2C+%7B%22statisticType%22%3A+%22sum%22%2C+%22onStatisticField%22%3A+%22import_tanker%22%2C+%22outStatisticFieldName%22%3A+%22total_import_tanker%22%7D%2C+%7B%22statisticType%22%3A+%22sum%22%2C+%22onStatisticField%22%3A+%22export_tanker%22%2C+%22outStatisticFieldName%22%3A+%22total_export_tanker%22%7D%5D",
+  "provider": "IMF PortWatch",
+  "stream": "physical_economic_observation",
+  "retrievedAt": "2026-12-22T15:15:01.119668+00:00",
+  "vintageDate": null,
+  "upstreamLastModified": "Tue, 22 Dec 2026 14:11:47 GMT",
+  "availableToStudyAt": "2026-12-22T15:15:01.119668+00:00",
+  "sourceCount": 21,
+  "records": [
+    {
+      "date": "2026-12-22",
+      "missing": true
+    },
+    {
+      "date": "2026-12-21",
+      "missing": true
+    },
+    {
+      "date": "2026-12-20",
+      "missing": true
+    },
+    {
+      "date": "2026-12-19",
+      "missing": true
+    },
+    {
+      "date": "2026-12-18",
+      "missing": false,
+      "tankerCalls": 65.0,
+      "estimatedInboundTonnes": 616259.0,
+      "estimatedOutboundTonnes": 1292079.0
+    },
+    {
+      "date": "2026-12-17",
+      "missing": false,
+      "tankerCalls": 60.0,
+      "estimatedInboundTonnes": 866447.0,
+      "estimatedOutboundTonnes": 946953.0
+    },
+    {
+      "date": "2026-12-16",
+      "missing": false,
+      "tankerCalls": 65.0,
+      "estimatedInboundTonnes": 514536.0,
+      "estimatedOutboundTonnes": 1390378.0
+    },
+    {
+      "date": "2026-12-15",
+      "missing": false,
+      "tankerCalls": 71.0,
+      "estimatedInboundTonnes": 761114.0,
+      "estimatedOutboundTonnes": 1283164.0
+    },
+    {
+      "date": "2026-12-14",
+      "missing": false,
+      "tankerCalls": 58.0,
+      "estimatedInboundTonnes": 530179.0,
+      "estimatedOutboundTonnes": 1345418.0
+    },
+    {
+      "date": "2026-12-13",
+      "missing": false,
+      "tankerCalls": 51.0,
+      "estimatedInboundTonnes": 615387.0,
+      "estimatedOutboundTonnes": 819122.0
+    },
+    {
+      "date": "2026-12-12",
+      "missing": false,
+      "tankerCalls": 68.0,
+      "estimatedInboundTonnes": 690371.0,
+      "estimatedOutboundTonnes": 1577590.0
+    },
+    {
+      "date": "2026-12-11",
+      "missing": false,
+      "tankerCalls": 64.0,
+      "estimatedInboundTonnes": 567673.0,
+      "estimatedOutboundTonnes": 1736215.0
+    },
+    {
+      "date": "2026-12-10",
+      "missing": false,
+      "tankerCalls": 61.0,
+      "estimatedInboundTonnes": 549079.0,
+      "estimatedOutboundTonnes": 1542750.0
+    },
+    {
+      "date": "2026-12-09",
+      "missing": false,
+      "tankerCalls": 73.0,
+      "estimatedInboundTonnes": 601934.0,
+      "estimatedOutboundTonnes": 1500144.0
+    },
+    {
+      "date": "2026-12-08",
+      "missing": false,
+      "tankerCalls": 68.0,
+      "estimatedInboundTonnes": 617285.0,
+      "estimatedOutboundTonnes": 1649727.0
+    },
+    {
+      "date": "2026-12-07",
+      "missing": false,
+      "tankerCalls": 81.0,
+      "estimatedInboundTonnes": 585322.0,
+      "estimatedOutboundTonnes": 1442034.0
+    },
+    {
+      "date": "2026-12-06",
+      "missing": false,
+      "tankerCalls": 56.0,
+      "estimatedInboundTonnes": 522091.0,
+      "estimatedOutboundTonnes": 1147192.0
+    },
+    {
+      "date": "2026-12-05",
+      "missing": false,
+      "tankerCalls": 41.0,
+      "estimatedInboundTonnes": 382781.0,
+      "estimatedOutboundTonnes": 727885.0
+    },
+    {
+      "date": "2026-12-04",
+      "missing": false,
+      "tankerCalls": 66.0,
+      "estimatedInboundTonnes": 441427.0,
+      "estimatedOutboundTonnes": 1234258.0
+    },
+    {
+      "date": "2026-12-03",
+      "missing": false,
+      "tankerCalls": 73.0,
+      "estimatedInboundTonnes": 286533.0,
+      "estimatedOutboundTonnes": 1706789.0
+    },
+    {
+      "date": "2026-12-02",
+      "missing": false,
+      "tankerCalls": 73.0,
+      "estimatedInboundTonnes": 719694.0,
+      "estimatedOutboundTonnes": 1267218.0
+    }
+  ],
+  "through": "2026-12-22",
+  "missingDates": [
+    "2026-12-22",
+    "2026-12-21",
+    "2026-12-20",
+    "2026-12-19"
+  ],
+  "limitations": [
+    "US tanker port calls and estimated trade, UTC days. No cargo identification.",
+    "Through filters observation dates. This retrieval is a current vintage. Do not use it for decisions before availableToStudyAt."
+  ]
+}

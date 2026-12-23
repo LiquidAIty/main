@@ -1,6 +1,6 @@
 /**
  * Entity: Main Chat
- * Relationship: Projects canonical chat history, queue events and confirmed execution separately and reconciles direct Card replies by native receipt.
+ * Relationship: Renders Hermes display history and correlated completions, and cancels addressed turns without loading another Bot's transcript.
  * Entity: Project Knowledge Graph
  * Relationship: Requests visual attention for human Main turns and reads and changes their session-scoped automatic Think capture setting.
  */
@@ -25,7 +25,6 @@ import type { GatewayEvent } from '../../../../HermesLatest/apps/shared/src/gate
 import { JsonRpcGatewayError, type ServerRequest } from '../../../../HermesLatest/apps/shared/src/json-rpc-channel';
 import { randomUuid } from '../../../../HermesLatest/apps/shared/src/session-http-mutations';
 import { hermesGateway } from './hermesHost';
-import { queueView, type QueueView } from './sessionQueue';
 import { graphMessageMetadata, type GraphMessageTimeline, type VisualAttentionEntity } from './graphMessageMetadata';
 import { applicationFetch } from '../../lib/applicationApi';
 
@@ -41,8 +40,6 @@ export type HermesChatMessage = {
   role: string;
   text: string;
   speaker?: string;
-  notice?: 'system' | 'internal';
-  displayKind?: string;
   linkedEvidenceIds?: string[];
   humanSubmission?: boolean;
   submissionId?: string;
@@ -60,12 +57,7 @@ type DirectExchange = {
   user: HermesChatMessage;
   reply?: HermesChatMessage;
 };
-type ActiveDirectTurn = {
-  dispose: () => void;
-  stop?: () => Promise<unknown>;
-  title: string;
-  phase: 'connecting' | 'queued' | 'started' | 'disconnected';
-};
+type ActiveDirectTurn = { dispose: () => void; stop?: () => Promise<unknown> };
 type HermesGateway = Awaited<ReturnType<typeof hermesGateway>>;
 
 export type HermesChatRequest = {
@@ -79,20 +71,6 @@ export type HermesChatRequest = {
 
 type VoicePhase = 'idle' | 'requesting' | 'listening' | 'processing' | 'speaking' | 'error';
 export const HERMES_MAIN_SESSION_TITLE = 'Bot Chat';
-const EMPTY_REPLY_ERROR = 'Hermes finished the turn without a visible reply.';
-// Native synthetic rows never speak for the human. Native structured
-// turn_author/delivery metadata supplies any real sender; otherwise the row
-// stays a clearly labeled system/internal notice without discarding its text.
-const SYNTHETIC_NOTICE_DISPLAY_KINDS = new Set([
-  'process_complete',
-  'async_delegation_complete',
-  'model_switch',
-  'personality_switch',
-  'auto_continue',
-  'plugin_card',
-  'content_refused',
-]);
-const HUMAN_INPUT_DISPLAY_KINDS = new Set(['steer', 'skill_invocation']);
 
 function objectRecord(value: unknown): Record<string, any> {
   return value && typeof value === 'object' && !Array.isArray(value)
@@ -104,64 +82,29 @@ function text(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-// Hermes keeps intentional-silence turns in history for model alternation.
-// These exact protocol markers are not assistant prose to render.
-function isSilentReply(value: string): boolean {
-  return ['[SILENT]', 'SILENT', 'NO_REPLY', 'NO REPLY', '[静默]', '静默', '[沉默]', '沉默']
-    .includes(value.trim().toUpperCase().replace(/\s+/g, ' '));
-}
-
-function isEmptyReply(value: string): boolean {
-  return value.trim() === '(empty)';
-}
-
 function transcriptMessage(row: TranscriptMessage, ownerName: string): HermesChatMessage | null {
   const metadata = objectRecord(row.display_metadata);
   const author = objectRecord(metadata.turn_author || row.turn_author);
   const botAuthored = author.is_bot === true;
-  const displayKind = text(row.display_kind).trim().toLowerCase();
-  const displayText = text(metadata.display_text);
-  const body = displayText || text(row.text ?? row.content);
+  const body = text(row.text ?? row.content);
   const timestamp = typeof row.timestamp === 'number' ? row.timestamp : undefined;
   const rowId = typeof row.row_id === 'number' ? row.row_id : undefined;
-  const authorName = text(author.name || author.id).trim();
   const submissionId = typeof metadata.submission_id === 'string' && metadata.submission_id
     ? metadata.submission_id : undefined;
   const linkedEvidenceIds = Array.isArray(metadata.linkedEvidenceIds)
     ? metadata.linkedEvidenceIds.filter((value): value is string => typeof value === 'string')
     : undefined;
-  if (!body.trim() || displayKind === 'hidden') return null;
-  const common = {
-    text: body,
-    ...(displayKind ? { displayKind } : {}),
-    ...(submissionId ? { submissionId } : {}),
-    ...(linkedEvidenceIds ? { linkedEvidenceIds } : {}),
-    status: displayKind === 'failed_turn' ? 'error' as const : 'complete' as const,
-    rowId,
-    timestamp,
-  };
-  if (displayKind === 'internal_notification') {
-    return {
-      ...common,
-      role: 'system',
-      notice: 'internal',
-      speaker: botAuthored && authorName ? authorName : undefined,
-    };
-  }
-  if (SYNTHETIC_NOTICE_DISPLAY_KINDS.has(displayKind) || (displayKind && !HUMAN_INPUT_DISPLAY_KINDS.has(displayKind) && displayKind !== 'failed_turn')) {
-    return {
-      ...common,
-      role: 'system',
-      notice: 'system',
-      speaker: botAuthored && authorName ? authorName : undefined,
-    };
-  }
+  if (!body.trim()) return null;
   const role = botAuthored ? 'assistant' : text(row.role).trim().toLowerCase();
   if (role !== 'user' && role !== 'assistant') return null;
-  if (role === 'assistant' && (isSilentReply(body) || isEmptyReply(body))) return null;
   return {
-    ...common,
     role,
+    text: body,
+    ...(submissionId ? { submissionId } : {}),
+    ...(linkedEvidenceIds ? { linkedEvidenceIds } : {}),
+    status: 'complete',
+    rowId,
+    timestamp,
     ...(role === 'user' && submissionId ? { humanSubmission: true } : {}),
     speaker: botAuthored
       ? text(author.name || author.id)
@@ -169,7 +112,7 @@ function transcriptMessage(row: TranscriptMessage, ownerName: string): HermesCha
   };
 }
 
-export function historyMessages(rows: TranscriptMessage[], ownerName: string): HermesChatMessage[] {
+function historyMessages(rows: TranscriptMessage[], ownerName: string): HermesChatMessage[] {
   return rows.flatMap((row) => {
     const mapped = transcriptMessage(row, ownerName);
     return mapped ? [mapped] : [];
@@ -235,7 +178,6 @@ export default function useHermesMainChat(
   const boundProfileRef = useRef('');
   const sessionRef = useRef('');
   const streamingIndexRef = useRef<number | null>(null);
-  const visibleTurnRef = useRef(true);
   const deltaCursorRef = useRef({ turnId: '', segment: -1, offset: 0 });
   const historyRevisionRef = useRef(0);
   const completedAdmissionRef = useRef<string | undefined>(undefined);
@@ -249,10 +191,7 @@ export default function useHermesMainChat(
   const sendRef = useRef<(literal: string, input?: ComposerInput) => Promise<boolean>>(async () => false);
   const [messages, setMessages] = useState<HermesChatMessage[]>([]);
   const [directExchanges, setDirectExchanges] = useState<DirectExchange[]>([]);
-  const [direct, setDirect] = useState<Pick<ActiveDirectTurn, 'title' | 'phase'> | null>(null);
-  const [queue, setQueue] = useState<QueueView | null>(null);
-  const [phase, setPhase] = useState<'ready' | 'sending' | 'queued' | 'working' | 'tool' | 'completed' | 'failed' | 'interrupted' | 'disconnected' | 'uncertain'>('ready');
-  const reconnect = useRef<(() => Promise<void>) | null>(null);
+  const [directBusy, setDirectBusy] = useState(false);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -433,7 +372,7 @@ export default function useHermesMainChat(
   }, [removePendingRequest]);
 
   const appendAssistantDelta = useCallback((value: string) => {
-    if (!value || isEmptyReply(value)) return;
+    if (!value) return;
     commitMessages((current) => {
       const index = streamingIndexRef.current;
       const target = index != null ? current[index] : undefined;
@@ -468,11 +407,7 @@ export default function useHermesMainChat(
       streamingIndexRef.current = null;
       deltaCursorRef.current = { turnId: '', segment: -1, offset: 0 };
       commitMessages(historyMessages(opened.messages, ownerName));
-      setQueue(queueView(opened.session_id, opened));
-      if ('running' in opened && opened.running) {
-        setBusy(true);
-        setPhase('working');
-      }
+      if ('running' in opened && opened.running) setBusy(true);
       return opened.session_id;
     })();
     const tracked = pending.finally(() => {
@@ -529,7 +464,6 @@ export default function useHermesMainChat(
     sessionRef.current = '';
     completedAdmissionRef.current = undefined;
     streamingIndexRef.current = null;
-    visibleTurnRef.current = true;
     deltaCursorRef.current = { turnId: '', segment: -1, offset: 0 };
     historyRevisionRef.current += 1;
     streamBaseAssistantsRef.current = new Set();
@@ -540,10 +474,7 @@ export default function useHermesMainChat(
     setPendingRequests([]);
     commitMessages([]);
     setDirectExchanges([]);
-    setDirect(null);
-    setQueue(null);
-    setPhase('ready');
-    reconnect.current = null;
+    setDirectBusy(false);
     setBusy(false);
     setError(null);
     setVoiceError(null);
@@ -592,12 +523,9 @@ export default function useHermesMainChat(
           ) return;
           sessionRef.current = opened.session_id;
           streamingIndexRef.current = null;
-          visibleTurnRef.current = true;
           clearDeltaCursor();
           applyHistory(historyMessages(opened.messages, ownerName));
-          setQueue(queueView(opened.session_id, opened));
           setBusy(opened.running === true);
-          setPhase(opened.running ? 'working' : 'ready');
           setError(null);
         });
         const tracked = pending.finally(() => {
@@ -606,17 +534,8 @@ export default function useHermesMainChat(
         resumePromiseRef.current = tracked;
         return tracked;
       };
-      reconnect.current = () => {
-        if (resumePromiseRef.current) return resumePromiseRef.current;
-        if (sessionRef.current) return resumeAfterReconnect(sessionRef.current);
-        return openChat().then(() => { setError(null); setPhase('ready'); });
-      };
       unsubscribers.push(gateway.onState((state) => {
         const sessionId = sessionRef.current;
-        if (state === 'closed' || state === 'error') {
-          setPhase('disconnected');
-          setBusy(false);
-        }
         if (state !== 'open' || !sessionId || resumePromiseRef.current) return;
         void resumeAfterReconnect(sessionId).catch((cause) => {
           if (!disposed && generationRef.current === generation) {
@@ -627,34 +546,9 @@ export default function useHermesMainChat(
       unsubscribers.push(gateway.onRequest((request) => (
         Boolean(sessionRef.current && request.params.session_id === sessionRef.current && presentRequest(request))
       )));
-      unsubscribers.push(gateway.on('session.info', event => {
-        if (!belongs(event)) return;
-        const view = queueView(sessionRef.current, event.payload);
-        if (!view) return;
-        setQueue(view);
-        setBusy(view.running);
-        setPhase(current => view.running ? (current === 'tool' ? 'tool' : 'working')
-          : view.pending.some(row => row.status === 'queued') ? 'queued'
-          : current === 'completed' || current === 'interrupted' || current === 'failed' ? current : 'ready');
-      }));
-      unsubscribers.push(gateway.on('tool.start', event => {
-        if (belongs(event)) setPhase('tool');
-      }));
-      unsubscribers.push(gateway.on('tool.complete', event => {
-        if (belongs(event)) setPhase(current => current === 'tool' ? 'working' : current);
-      }));
       unsubscribers.push(gateway.on('message.start', (event) => {
         if (!belongs(event)) return;
-        setPhase('working');
         historyRevisionRef.current += 1;
-        const displayKind = text(event.payload?.display_kind).trim().toLowerCase();
-        visibleTurnRef.current = displayKind !== 'hidden' && displayKind !== 'process_complete';
-        if (!visibleTurnRef.current) {
-          streamingIndexRef.current = null;
-          clearDeltaCursor();
-          streamBaseAssistantsRef.current = new Set();
-          return;
-        }
         streamingIndexRef.current = null;
         clearDeltaCursor();
         streamBaseAssistantsRef.current = new Set(
@@ -664,7 +558,7 @@ export default function useHermesMainChat(
         setBusy(true);
       }));
       unsubscribers.push(gateway.on('message.delta', (event) => {
-        if (!belongs(event) || !visibleTurnRef.current) return;
+        if (!belongs(event)) return;
         let chunk = text(event.payload?.text);
         const turnId = text(event.payload?.turn_id);
         const segment = typeof event.payload?.segment === 'number'
@@ -692,49 +586,25 @@ export default function useHermesMainChat(
         appendAssistantDelta(chunk);
       }));
       unsubscribers.push(gateway.on('message.interim', (event) => {
-        if (!belongs(event) || !visibleTurnRef.current || event.payload?.already_streamed) return;
+        if (!belongs(event) || event.payload?.already_streamed) return;
         appendAssistantDelta(text(event.payload?.text));
       }));
       unsubscribers.push(gateway.on('message.complete', (event) => {
         if (!belongs(event)) return;
         completedAdmissionRef.current = event.admission_id;
-        setPhase(event.payload?.status === 'interrupted' ? 'interrupted'
-          : event.payload?.status === 'error' ? 'failed'
-          : visibleTurnRef.current && !isEmptyReply(text(event.payload?.text)) && !isSilentReply(text(event.payload?.text))
-            ? 'completed' : 'ready');
         const failed = event.payload?.status === 'error' || event.payload?.status === 'interrupted';
-        if (!visibleTurnRef.current) {
-          visibleTurnRef.current = true;
-          streamingIndexRef.current = null;
-          clearDeltaCursor();
-          setBusy(false);
-          if (failed) setError(text(event.payload?.error || event.payload?.warning || 'Hermes turn did not complete.'));
-          else setError(current => current === 'stale_generation' || current === EMPTY_REPLY_ERROR ? null : current);
-          void refreshHistory().catch(() => undefined);
-          return;
-        }
-        const returnedText = text(event.payload?.text);
-        const emptyReply = isEmptyReply(returnedText);
-        const finalText = emptyReply ? '' : returnedText;
+        const finalText = text(event.payload?.text);
         commitMessages((current) => {
           const index = streamingIndexRef.current;
           const target = index != null ? current[index] : undefined;
           const pendingTarget = index != null && target?.role === 'assistant'
             && target.status === 'pending' && target.rowId === undefined;
-          if (!failed && isSilentReply(finalText)) {
-            return pendingTarget && index != null
-              ? current.filter((_, rowIndex) => rowIndex !== index)
-              : current;
-          }
           if (pendingTarget && index != null && target) {
-            if (emptyReply && isEmptyReply(target.text)) {
-              return current.filter((_, rowIndex) => rowIndex !== index);
-            }
             const next = [...current];
             next[index] = {
               ...target,
               text: finalText || target.text,
-              status: failed || emptyReply ? 'error' : 'complete',
+              status: failed ? 'error' : 'complete',
               local: true,
             };
             return next;
@@ -747,11 +617,10 @@ export default function useHermesMainChat(
         streamingIndexRef.current = null;
         clearDeltaCursor();
         setBusy(false);
-        if (failed || emptyReply) {
-          setError(text(event.payload?.error || event.payload?.warning
-            || (emptyReply ? EMPTY_REPLY_ERROR : 'Hermes turn did not complete.')));
+        if (failed) {
+          setError(text(event.payload?.error || event.payload?.warning || 'Hermes turn did not complete.'));
         } else {
-          setError(current => current === 'stale_generation' || current === EMPTY_REPLY_ERROR ? null : current);
+          setError(current => current === 'stale_generation' ? null : current);
         }
         void refreshHistory().catch((cause) => {
           if (!disposed && generationRef.current === generation) {
@@ -762,7 +631,7 @@ export default function useHermesMainChat(
       unsubscribers.push(gateway.on('session.replay_gap', (event) => {
         if (!belongs(event)) return;
         void refreshHistory({
-          preserveStream: visibleTurnRef.current && streamingIndexRef.current != null,
+          preserveStream: streamingIndexRef.current != null,
         }).catch((cause) => {
           if (!disposed && generationRef.current === generation) {
             setError(cause instanceof Error ? cause.message : String(cause));
@@ -795,12 +664,10 @@ export default function useHermesMainChat(
     }).catch((cause) => {
       if (disposed || generationRef.current !== generation) return;
       setHistoryLoading(false);
-      setPhase('disconnected');
       setError(cause instanceof Error ? cause.message : String(cause));
     });
     return () => {
       disposed = true;
-      reconnect.current = null;
       generationRef.current += 1;
       boundProfileRef.current = '';
       sessionRef.current = '';
@@ -823,13 +690,7 @@ export default function useHermesMainChat(
     let cancelOnAdmission = false;
     let cancelOpening!: () => void;
     const cancelled = new Promise<null>(resolve => { cancelOpening = () => resolve(null); });
-    function refreshDirect() {
-      if (generationRef.current !== generation) return;
-      const last = Array.from(directTurnsRef.current.values()).at(-1);
-      setDirect(last ? { title: last.title, phase: last.phase } : null);
-    }
     const active: ActiveDirectTurn = {
-      title: target.title, phase: 'connecting',
       stop: async () => {
         // Once submission starts, only the authority can cancel it. Until then,
         // release the composer and discard any late socket or attachment.
@@ -850,12 +711,12 @@ export default function useHermesMainChat(
           }).catch(() => undefined);
         }
         attachment = null;
-        refreshDirect();
+        if (generationRef.current === generation) setDirectBusy(directTurnsRef.current.size > 0);
       },
     };
     const current = () => generation === generationRef.current && directTurnsRef.current.get(submissionId) === active;
     directTurnsRef.current.set(submissionId, active);
-    refreshDirect();
+    setDirectBusy(true);
     setError(null);
 
     const showRequest = () => setDirectExchanges((view) => [...view, {
@@ -906,17 +767,13 @@ export default function useHermesMainChat(
           }
           executionGeneration = receipt.status === 'started' ? receipt.execution_generation : null;
           if (receipt.status === 'queued' || receipt.status === 'started') {
-            active.phase = receipt.status;
-            refreshDirect();
             setError(clearDisconnect);
             return;
           }
           if (receipt.status === 'terminal' && receipt.outcome === 'completed') {
             setError(clearDisconnect);
             const finalText = text(objectRecord(receipt.result).final_response);
-            if (isEmptyReply(finalText)) {
-              setError(target.title + ': ' + EMPTY_REPLY_ERROR);
-            } else if (finalText.trim() && !isSilentReply(finalText)) {
+            if (finalText.trim()) {
               setDirectExchanges((view) => view.map((exchange) => exchange.submissionId === submissionId
                 ? { ...exchange, reply: { role: 'assistant', text: finalText, speaker: target.title, status: 'complete' } }
                 : exchange));
@@ -947,7 +804,6 @@ export default function useHermesMainChat(
         && event.session_id === sessionId && event.admission_id === admission?.admission_id;
       unsubscribers.push(recipient.on('message.start', (event) => {
         if (event.session_id !== sessionId) return;
-        if (belongs(event)) { active.phase = 'started'; refreshDirect(); }
         executionGeneration = belongs(event) && typeof event.execution_generation === 'number'
           ? event.execution_generation : null;
       }));
@@ -980,11 +836,7 @@ export default function useHermesMainChat(
           needsReattach = true;
           connectionGeneration++;
           executionGeneration = null;
-          if (current() && admission && (state === 'closed' || state === 'error')) {
-            active.phase = 'disconnected';
-            refreshDirect();
-            setError(disconnected);
-          }
+          if (current() && admission && (state === 'closed' || state === 'error')) setError(disconnected);
           return;
         }
         if (!needsReattach || !current()) return;
@@ -1017,10 +869,6 @@ export default function useHermesMainChat(
         throw new Error('Hermes did not identify the addressed delivery.');
       }
       executionGeneration = admission.execution_generation;
-      if (admission.status === 'queued' || admission.status === 'started') {
-        active.phase = admission.status;
-        refreshDirect();
-      }
       const admissionId = admission.admission_id;
       active.stop = async () => {
         if (recipient.connectionState !== 'open') {
@@ -1061,7 +909,6 @@ export default function useHermesMainChat(
         return await sendDirect(body, target, input);
       }
       const submissionId = randomUuid();
-      setPhase(current => current === 'working' || current === 'tool' ? current : 'sending');
       const gateway = await hermesGateway(profile);
       if (resumePromiseRef.current) await resumePromiseRef.current;
       if (generationRef.current !== generation || boundProfileRef.current !== profile) return false;
@@ -1104,19 +951,14 @@ export default function useHermesMainChat(
       // Preserve its terminal state and any failure already shown.
       if (admission?.admission_id && completedAdmissionRef.current === admission.admission_id) return true;
       if (admission?.status === 'unknown') {
-        setPhase('uncertain');
         setError('Hermes could not confirm delivery. Check the conversation before resending.');
-      } else if (admission?.status === 'started') {
+      } else if (admission?.status !== 'terminal') {
         setBusy(true);
-        setPhase('working');
-      } else if (admission?.status === 'queued') {
-        setPhase(current => current === 'sending' ? 'queued' : current);
-      } else setPhase(current => current === 'sending' ? 'ready' : current);
+      }
       return true;
     } catch (cause) {
       if (generationRef.current === generation) {
         const message = cause instanceof Error ? cause.message : String(cause);
-        setPhase(current => current === 'sending' ? 'uncertain' : current);
         if (input?.voiceTurn) {
           setVoicePhase('error');
           setVoiceError(message);
@@ -1209,11 +1051,7 @@ export default function useHermesMainChat(
   }, [profile]);
 
   return {
-    messages: visibleMessages, busy: busy || Boolean(direct), historyLoading: historyLoading || Boolean(projectId && boundProfileRef.current !== profile && !error), error, voiceError, voicePhase,
-    activity: { phase, direct, queue, running: busy, refresh: async () => {
-      if (!reconnect.current) throw new Error('Main is disconnected.');
-      await reconnect.current();
-    } },
+    messages: visibleMessages, busy: busy || directBusy, historyLoading: historyLoading || Boolean(projectId && boundProfileRef.current !== profile && !error), error, voiceError, voicePhase,
     messageTimeline, captureEnabled: capture?.scope === captureScope ? capture.enabled : graphSessionId ? null : true,
     changeCapture, savingCapture,
     pendingRequest: pendingRequests[0] || null,

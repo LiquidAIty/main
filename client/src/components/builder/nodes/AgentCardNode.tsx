@@ -1,10 +1,9 @@
 // Entity: Saved Cards
-// Relationship: Renders the saved Card's identity, selection, confirmed execution count and separate queue entry.
+// Relationship: Renders the saved Card's identity, selection, confirmed execution count and running state.
 // Entity: Card Topology
 // Relationship: This file renders separate blue Magnetic handles and an orange connection handle only when the saved Card has orchestration authority.
 
 import { useLayoutEffect } from 'react';
-import QueueLeaf, { type QueueLeafData } from './QueueLeaf';
 import { Handle, Position, useUpdateNodeInternals } from '@xyflow/react';
 import type { AgentCardInstance } from '../../../types/agentgraph';
 import {
@@ -28,7 +27,6 @@ type AgentCardNodeData = AgentCardInstance & {
   isFlowLinked?: boolean;
   isInspecting?: boolean;
   activeAgentCount?: number;
-  queueLeaf?: QueueLeafData;
 };
 
 export default function AgentCardNode({
@@ -213,7 +211,6 @@ export default function AgentCardNode({
           {subtext}
         </div>
       </div>
-      <QueueLeaf item={data.queueLeaf} />
       {icon && <div
         aria-hidden="true"
         data-card-ui-icon={icon}

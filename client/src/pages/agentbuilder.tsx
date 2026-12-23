@@ -4,7 +4,7 @@
  * Entity: Projects
  * Relationship: Mounts a workspace per owned Project and connects its chat, terminals, editor and activity only to the verified agent installation.
  * Entity: Main Chat
- * Relationship: Binds Main, direct targets, drafts and confirmed queue and delivery states to the mounted Project.
+ * Relationship: Binds Main, direct Hermes targets, draft text and reference navigation to the mounted Project.
  * Entity: Creative Canvas
  * Relationship: Retains Home during Book visits and exchanges exact chart selections with the Screener and publication context with Main.
  * Entity: Agent Input
@@ -68,8 +68,6 @@ import type { GraphViewContext } from '../components/knowledge/knowledgeGraphPro
 import AgentTerminalPanel from '../features/agentbuilder/console/AgentTerminalPanel';
 import MainBuilderSplitPanel from '../features/agentbuilder/console/MainBuilderSplitPanel';
 import useHermesMainChat from '../features/hermes/useHermesMainChat';
-import CardQueueInspector from '../features/hermes/CardQueueInspector';
-import useTeammateWaits from '../features/hermes/useTeammateWaits';
 import { bindHermesWorkspace } from '../features/hermes/hermesHost';
 import useHermesCardRuntime from '../features/hermes/useHermesCardRuntime';
 import { useTaskgraphStatus } from '../features/agentbuilder/tasks/MagneticTasksTab';
@@ -659,21 +657,6 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
   );
 
   const savedGraphBoard = canonicalDeckReady ? lastPersistedBoardSnapshotRef.current : null;
-  const senders = useMemo(() => !savedGraphBoard || !hermesBound ? [] : savedGraphBoard.nodes.flatMap(card => {
-    if (card.runtime.kind !== 'hermes' || card.enabled === false || !card._cardRevisionId) return [];
-    const targets = wiredBotTargets(savedGraphBoard, card.id)
-      .filter(target => target.cardRevisionId)
-      .map(({ cardId, profile, title }) => ({cardId, profile, title}));
-    return targets.length ? [{id: card.id, profile: card.runtime.profile, targets}] : [];
-  }), [savedGraphBoard, hermesBound]);
-  const teammateWaits = useTeammateWaits(senders);
-  const mainActivity = mainChat.activity;
-  const mainQueue = mainActivity?.queue;
-  const recovery = Boolean(mainQueue?.queue_held || mainQueue?.pending.some(row => row.status === 'unknown' || row.detached_hold));
-  const direct = mainActivity?.direct;
-  const disconnectedChat = mainActivity?.phase === 'disconnected' || mainActivity?.phase === 'uncertain';
-  const confirmedRunning = mainActivity ? mainActivity.running || direct?.phase === 'started' : mainChat.busy;
-  const directPending = Boolean(direct && !confirmedRunning && direct.phase !== 'disconnected');
   const knowledgeGraphAgents = useMemo<KnowledgeGraphAgents | undefined>(() => {
     if (!savedGraphBoard) return undefined;
     const saved = savedGraphBoard.nodes.filter(card => card._cardRevisionId && card.runtime.kind === 'hermes');
@@ -702,15 +685,6 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
     const cards = new Set(activeCardIds);
     const counts = {...activeAgentCounts};
     const wires: string[] = [];
-    for (const [from, waits] of Object.entries(teammateWaits)) {
-      if (waits.stale) continue;
-      for (const row of waits.rows) {
-        if (row.state !== 'working') continue;
-        const wire = savedGraphBoard?.edges.find(edge => edge.enabled !== false
-          && ((edge.source === from && edge.target === row.cardId) || (edge.target === from && edge.source === row.cardId)));
-        if (wire) wires.push(wire.id);
-      }
-    }
     if (workspaceView==='canvas' && hermesBound && savedGraphBoard && knowledgeGraphAgents && bus
         && canvasMission.run && !canvasMission.error && !canvasMission.loading) {
       const assigned = new Set<string>();
@@ -735,7 +709,7 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
     }
     return {cards:[...cards], counts, wires};
   },[workspaceView,hermesBound,savedGraphBoard,knowledgeGraphAgents,bus,canvasMission.run,
-    canvasMission.loading,canvasMission.error,activeCardIds,activeAgentCounts,teammateWaits]);
+    canvasMission.loading,canvasMission.error,activeCardIds,activeAgentCounts]);
 
   const evaluateBoardIntegrityForSave = useCallback(
     (nextDeck: DeckDocument, reason: string) => {
@@ -950,7 +924,6 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
   const builderTabs = useMemo(() => {
     if (selectedCard) return [
       ...BUILDER_NODE_TABS,
-      ...(hermesBound && selectedCard.runtime.kind === 'hermes' && selectedCard.enabled !== false ? ['Queue'] : []),
       ...(selectedCard.runtime.kind === 'hermes'
         && !hasTaskLedger(selectedCard)
         && selectedCard.id !== mainCardId
@@ -959,7 +932,7 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
         : []),
     ];
     return [...BUILDER_PROJECT_TABS];
-  }, [selectedCard, mainCardId, builderCard?.id, hermesBound]);
+  }, [selectedCard, mainCardId, builderCard?.id]);
   const activeTabs = useMemo(() => {
     if (workspaceView === 'canvas') return builderTabs;
     return [];
@@ -1168,9 +1141,8 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
   ]);
 
   const handleSelectCard = useCallback(
-    async (cardId: string | null, queue = false) => {
+    async (cardId: string | null) => {
       if (cardLeaveRef.current && !(await cardLeaveRef.current())) return;
-      if (queue && workspaceView !== 'canvas') setWorkspaceView('canvas');
       recordUiOnlyAction('node-selection');
       setSelectedCardId(cardId);
       const selectedNode = cardId
@@ -1191,7 +1163,7 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
           nonce: (current?.nonce || 0) + 1,
         }));
         setSelectedEdgeId(null);
-        setTab(queue ? 'Queue' : 'Prompt');
+        setTab('Prompt');
       } else {
         setBuilderCanvasFocusRequest((current) => ({
           kind: 'deck',
@@ -1200,23 +1172,7 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
         }));
       }
     },
-    [deck.nodes, recordUiOnlyAction, workspaceView, setWorkspaceView],
-  );
-  const queueLeaves = useMemo(() => Object.fromEntries(runtimeIdentities.map(({cardId}) => {
-    const card = deck.nodes.find(row => row.id === cardId);
-    const runtime = cardRuntimeSnapshots[cardId];
-    const queue = cardId === mainCardId ? mainQueue : null;
-    const outgoing = teammateWaits[cardId];
-    const count = (queue?.pending.filter(r => r.status === 'queued').length ?? 0)
-      + (outgoing?.rows.filter(r => r.state !== 'failed').length ?? 0);
-    const attention = Boolean((cardId === mainCardId && recovery) || runtime?.waiting === 'input'
-      || outgoing?.rows.some(r => r.state === 'failed' || r.state === 'waiting_on_you'));
-    const stale = !!runtime?.stale || !!outgoing?.stale;
-    const message = stale ? 'last known status' : attention ? 'needs review'
-      : count ? count + ' waiting' : runtime?.waiting ? 'waiting to start' : 'inspect';
-    return [cardId, { label: (card?.title || 'Agent') + ' queue · ' + message, attention, count, stale,
-      open: () => { void handleSelectCard(cardId, true); } }];
-  })), [runtimeIdentities, deck.nodes, cardRuntimeSnapshots, mainCardId, mainQueue, teammateWaits, recovery, handleSelectCard]
+    [deck.nodes, recordUiOnlyAction, tab, mainCardId, builderCard?.id],
   );
 
   const handleSelectEdge = useCallback(
@@ -1266,13 +1222,6 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
     const renderEditorContent = () => {
       if (selectedCard && selectedCardConfig) {
         if (!hermesBound) return <div role="status">{disconnected ?? 'Connecting to the Project…'}</div>;
-        if (tab === 'Queue' && selectedCard.enabled !== false && selectedCard.runtime.kind === 'hermes') {
-          return <CardQueueInspector key={selectedCard.id + selectedCard.runtime.profile}
-            profile={selectedCard.runtime.profile} name={selectedCard.title || 'Agent'}
-            runtime={cardRuntimeSnapshots[selectedCard.id]} waits={teammateWaits[selectedCard.id]}
-            main={selectedCard.id === mainCardId && mainActivity
-              ? { queue: mainActivity.queue, refresh: mainActivity.refresh, messages: mainChat.messages } : undefined} />;
-        }
         if (
           tab === 'CLI'
           && selectedCard.runtime.kind === 'hermes'
@@ -1454,10 +1403,7 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
           captureEnabled={mainChat.captureEnabled}
           onCaptureChange={canChangeCapture ? mainChat.changeCapture : undefined}
           savingCapture={mainChat.savingCapture}
-          busy={confirmedRunning}
-          onCancelPending={directPending ? mainChat.stop : undefined}
-          onReviewQueue={!confirmedRunning && (recovery || disconnectedChat) && mainCardId
-            ? () => { void handleSelectCard(mainCardId, true); } : undefined}
+          busy={mainChat.busy}
           historyLoading={!hermesBound || mainChat.historyLoading}
           error={disconnected ?? mainChat.error}
           voiceError={mainChat.voiceError}
@@ -1530,7 +1476,6 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
         onPersistGraphMutation={recordDeckWriteReason}
         activeCardIds={canvasActivity.cards}
         activeAgentCounts={canvasActivity.counts}
-        queues={queueLeaves}
         activeEdgeIds={canvasActivity.wires}
         selectedCardId={selectedCardId}
         selectedEdgeId={selectedEdgeId}

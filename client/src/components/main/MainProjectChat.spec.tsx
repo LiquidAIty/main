@@ -78,24 +78,22 @@ describe('MainProjectChat', () => {
     expect(rendered.container.querySelector('img,[onerror]')).toBeNull();
   });
 
-  it('renders synthetic notices with a notice label instead of human attribution', async () => {
+  it('renders Hermes messages without a synthetic notice label', async () => {
     render(
       <VirtuosoMockContext.Provider value={{ viewportHeight: 300, itemHeight: 96 }}>
         <MainProjectChat
           messages={[
-            { role: 'system', notice: 'internal', text: 'Message from another agent', status: 'complete' },
-            { role: 'system', notice: 'system', speaker: 'KnowGraph', text: 'Background process finished', status: 'complete' },
+            { role: 'assistant', speaker: 'KnowGraph', text: 'Message from another agent', status: 'complete' },
+            { role: 'assistant', text: 'Background process finished', status: 'complete' },
           ]}
           onSend={vi.fn()} knowledgeProjectId="project-1" colors={colors}
         />
       </VirtuosoMockContext.Provider>,
     );
     scrollVirtualViewportToBottom(2, 96, 300);
-    const labels = await screen.findAllByTestId('main-chat-notice-kind');
-    expect(labels[0].textContent).toBe('Internal notice');
-    expect(labels[1].textContent).toBe('System notice from @KnowGraph');
-    expect(screen.queryByTestId('main-chat-message-speaker')).toBeNull();
-    expect(screen.queryByText('@KnowGraph')).toBeNull();
+    expect(await screen.findByText('@KnowGraph')).toBeTruthy();
+    expect(screen.queryByTestId('main-chat-notice-kind')).toBeNull();
+    expect(screen.queryByText('System notice')).toBeNull();
   });
 
   it('sends apostrophes as literal text to the Hermes callback', () => {
@@ -153,25 +151,6 @@ describe('MainProjectChat', () => {
     vi.unstubAllGlobals();
   });
 
-  it('offers recovery in place of Send and preserves the unsent draft through click and Enter', () => {
-    const review = vi.fn();
-    const send = vi.fn();
-    const { rerender } = render(<MainProjectChat messages={[]} colors={colors} onSend={send}
-      knowledgeProjectId="project-1" onReviewQueue={review} />);
-    expect(screen.queryByTestId('main-activity')).toBeNull();
-    const input = screen.getByRole('textbox', { name: 'Message' });
-    fireEvent.change(input, {target:{value:'Next question'}});
-    expect(screen.queryByRole('button',{name:'Stop'})).toBeNull();
-    expect(screen.queryByRole('button',{name:'Send'})).toBeNull();
-    fireEvent.click(screen.getByRole('button',{name:'Review Main queue'}));
-    fireEvent.keyDown(input,{key:'Enter'});
-    expect(review).toHaveBeenCalledTimes(2);
-    expect(send).not.toHaveBeenCalled();
-    rerender(<MainProjectChat messages={[]} colors={colors} onSend={send} knowledgeProjectId="project-1" />);
-    expect((input as HTMLTextAreaElement).value).toBe('Next question');
-    expect(screen.getByRole('button',{name:'Send'})).toBeTruthy();
-  });
-
   it('replaces the one circular Send control with the square Stop control for the active operation', () => {
     const onSend = vi.fn();
     const onStop = vi.fn();
@@ -207,7 +186,6 @@ describe('MainProjectChat', () => {
     );
 
     expect(screen.queryByTestId('main-chat-active-indicator')).toBeNull();
-    expect(screen.queryByTestId('main-activity')).toBeNull();
     expect(screen.queryByText('Working…')).toBeNull();
     expect((screen.getByRole('textbox', { name: 'Message' }) as HTMLTextAreaElement).disabled).toBe(false);
     expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
@@ -215,14 +193,14 @@ describe('MainProjectChat', () => {
     expect(stop).toBe(screen.getByTestId('main-chat-stop'));
     expect((stop as HTMLButtonElement).disabled).toBe(false);
     expect(stop.dataset.state).toBe('running');
-    expect((stop as HTMLButtonElement).style.background).toBe('rgb(135, 190, 211)');
+    expect((stop as HTMLButtonElement).style.background).toBe('rgb(34, 184, 199)');
     expect(stop.className).toContain('rounded-full');
     expect((stop as HTMLButtonElement).style.width).toBe('40px');
     expect((stop as HTMLButtonElement).style.height).toBe('40px');
     const square = stop.querySelector('span');
     expect(square?.style.width).toBe('10px');
     expect(square?.style.height).toBe('10px');
-    expect(square?.style.background).toBe('rgb(22, 37, 50)');
+    expect(square?.style.background).toBe('rgb(255, 255, 255)');
     expect(stop.textContent).toBe('');
     fireEvent.click(stop);
     expect(onStop).toHaveBeenCalledOnce();
@@ -265,7 +243,7 @@ describe('MainProjectChat', () => {
     );
     const stop = screen.getByRole('button', { name: 'Stop' }) as HTMLButtonElement;
     expect(stop.dataset.state).toBe('running');
-    expect(stop.style.background).toBe('rgb(135, 190, 211)');
+    expect(stop.style.background).toBe('rgb(34, 184, 199)');
     expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
     fireEvent.click(stop);
     expect(onStop).toHaveBeenCalledOnce();

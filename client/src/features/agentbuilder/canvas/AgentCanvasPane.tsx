@@ -6,7 +6,6 @@
 import type { CSSProperties, Dispatch, SetStateAction } from 'react';
 
 import BuilderCanvas from '../../../components/builder/BuilderCanvas';
-import type { QueueLeafData } from '../../../components/builder/nodes/QueueLeaf';
 import type { DeckDocument } from '../../../types/agentgraph';
 
 type AgentCanvasPaneProps = {
@@ -21,7 +20,6 @@ type AgentCanvasPaneProps = {
   activeEdgeIds: string[];
   activeCardIds?: string[];
   activeAgentCounts?: Record<string, number>;
-  queues?: Record<string, QueueLeafData>;
   selectedCardId: string | null;
   selectedEdgeId: string | null;
   onSelectCard: (cardId: string | null) => void;
@@ -42,7 +40,6 @@ export default function AgentCanvasPane({
   activeEdgeIds,
   activeCardIds,
   activeAgentCounts,
-  queues,
   selectedCardId,
   selectedEdgeId,
   onSelectCard,
@@ -64,7 +61,6 @@ export default function AgentCanvasPane({
         onPersistGraphMutation={onPersistGraphMutation}
         activeCardIds={activeCardIds}
         activeAgentCounts={activeAgentCounts}
-        queues={queues}
         activeEdgeIds={activeEdgeIds}
         selectedCardId={selectedCardId}
         selectedEdgeId={selectedEdgeId}
