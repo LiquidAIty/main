@@ -1082,4 +1082,5 @@ describe('MainProjectChat', () => {
     fireEvent.keyDown(input, { key: 'Enter' });
     await waitFor(() => expect(onSend).toHaveBeenCalledExactlyOnceWith(`${question} Why?`));
   });
+
 });

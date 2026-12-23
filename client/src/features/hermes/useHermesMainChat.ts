@@ -54,6 +54,7 @@ export type HermesChatMessage = {
   local?: boolean;
   status?: 'pending' | 'complete' | 'error';
   rowId?: number;
+  submissionIds?: string[];
   timestamp?: number;
   displayKind?: string;
   asyncResult?: string;
@@ -91,6 +92,9 @@ function transcriptMessage(row: TranscriptMessage): HermesChatMessage | null {
   const rowId = typeof row.row_id === 'number' ? row.row_id : undefined;
   const submissionId = typeof metadata.submission_id === 'string' && metadata.submission_id
     ? metadata.submission_id : undefined;
+  const submissionIds = Array.isArray(metadata.submission_ids)
+    ? metadata.submission_ids.filter((value): value is string => typeof value === 'string' && value !== '')
+    : undefined;
   const linkedEvidenceIds = Array.isArray(metadata.linkedEvidenceIds)
     ? metadata.linkedEvidenceIds.filter((value): value is string => typeof value === 'string')
     : undefined;
@@ -100,6 +104,7 @@ function transcriptMessage(row: TranscriptMessage): HermesChatMessage | null {
     ...(projected.displayKind ? { displayKind: projected.displayKind } : {}),
     ...(projected.asyncResult ? { asyncResult: projected.asyncResult } : {}),
     ...(submissionId ? { submissionId } : {}),
+    ...(submissionIds?.length ? { submissionIds } : {}),
     ...(linkedEvidenceIds ? { linkedEvidenceIds } : {}),
     status: projected.displayKind === 'failed_turn' ? 'error' : 'complete',
     rowId,
@@ -274,11 +279,23 @@ export default function useHermesMainChat(
   }, []);
   const applyHistory = useCallback((rows: HermesChatMessage[], preserveStream = false) => {
     const current = messagesRef.current;
-    const historySubmissions = new Set<string>(rows.flatMap(row => row.submissionId ? [row.submissionId] : []));
+    const historySubmissions = new Set<string>(rows.flatMap(row => [
+      ...(row.submissionId ? [row.submissionId] : []),
+      ...(row.submissionIds ?? []),
+    ]));
+    const newestHistoryTimestamp = rows.reduce((latest, row) => (
+      typeof row.timestamp === 'number' && Number.isFinite(row.timestamp)
+        ? Math.max(latest, row.timestamp) : latest
+    ), Number.NEGATIVE_INFINITY);
     const lastHistoryAssistant = rows.slice().reverse().find(row => row.role === 'assistant');
     const keptLocal = current.filter((row) => {
       if (!row.local || row.rowId !== undefined || row.status === 'pending') return false;
-      if (row.role === 'user') return row.submissionId ? !historySubmissions.has(row.submissionId) : false;
+      if (row.role === 'user') {
+        if (!row.submissionId || historySubmissions.has(row.submissionId)) return false;
+        // A server history already containing rows newer than this local prompt has
+        // placed it. Re-appending it after those rows is stale frontend state.
+        return typeof row.timestamp !== 'number' || row.timestamp >= newestHistoryTimestamp;
+      }
       if (row.role === 'assistant') {
         return !lastHistoryAssistant || lastHistoryAssistant.text !== row.text;
       }

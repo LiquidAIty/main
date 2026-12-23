@@ -798,6 +798,46 @@ describe('Hermes Main chat binding', () => {
     expect(result.current.messages.filter(message => message.role === 'assistant')).toHaveLength(1);
   });
 
+  it('does not append a queued prompt back after the answer when history groups submission ids', async () => {
+    const submissionIds: string[] = [];
+    host.request.mockImplementation(async (method: string, params: Record<string, unknown>) => {
+      if (method === 'session.list') return { sessions: [{ id: 'main-session' }] };
+      if (method === 'session.resume') return { session_id: 'main-session', messages: [], running: false };
+      if (method === 'prompt.submit') {
+        submissionIds.push(String(params.submission_id));
+        return { status: 'started', admission_id: `admission-${submissionIds.length}` };
+      }
+      if (method === 'session.history') {
+        return { messages: [
+          {
+            role: 'user', text: 'First prompt\n\nSecond prompt', row_id: 1,
+            timestamp: Date.now() / 1000 + 1,
+            display_metadata: {
+              submission_id: submissionIds[0], submission_ids: submissionIds,
+            },
+          },
+          { role: 'assistant', text: 'Answer to the queued prompts', row_id: 2,
+            timestamp: Date.now() / 1000 + 2 },
+        ] };
+      }
+      throw new Error('Unexpected method ' + method);
+    });
+    const { result } = renderHook(() => useHermesMainChat('isolated-project'));
+    await waitFor(() => expect(result.current.historyLoading).toBe(false));
+    await act(async () => { expect(await result.current.send('First prompt')).toBe(true); });
+    await act(async () => { expect(await result.current.send('Second prompt')).toBe(true); });
+    expect(result.current.messages.map(message => message.text)).toEqual(['First prompt', 'Second prompt']);
+    await act(async () => {
+      host.handlers.get('message.start')?.({ session_id: 'main-session', payload: { turn_id: 'turn-1' } });
+      host.handlers.get('message.complete')?.({ session_id: 'main-session',
+        admission_id: 'admission-2', payload: { text: 'Answer to the queued prompts', status: 'complete' } });
+    });
+    await waitFor(() => expect(result.current.messages.map(message => message.text))
+      .toEqual(['First prompt\n\nSecond prompt', 'Answer to the queued prompts']));
+    expect(result.current.messages.filter(message => message.role === 'user')).toHaveLength(1);
+    expect(result.current.messages.filter(message => message.local)).toHaveLength(0);
+  });
+
   it('does not reopen a completed Main turn when the submission acknowledgement arrives last', async () => {
     const admission = deferred<unknown>();
     let submissionId = '';
