@@ -19,7 +19,7 @@ async function hash(text: string): Promise<string> {
   return [...new Uint8Array(bytes)].map(value => value.toString(16).padStart(2, '0')).join('');
 }
 
-export async function graphMessageMetadata(rows: HermesChatMessage[], sessionId: string, owner: string): Promise<GraphMessageTimeline> {
+export async function graphMessageMetadata(rows: HermesChatMessage[], sessionId: string): Promise<GraphMessageTimeline> {
   const messages: GraphMessageMetadata[] = [];
   const exchanges: { prompt: string; reply: string; messageId: string }[] = [];
   let prompt: string | null = null, completed: { prompt: string; reply: string; messageId: string } | null = null;
@@ -32,7 +32,7 @@ export async function graphMessageMetadata(rows: HermesChatMessage[], sessionId:
       if (completed) exchanges.push(completed);
       prompt = row.status === 'complete' ? row.text : null;
       completed = null;
-    } else if (prompt !== null && row.speaker === owner && row.status === 'complete') {
+    } else if (prompt !== null && row.role === 'assistant' && row.status === 'complete') {
       completed = { prompt, reply: row.text, messageId: id };
     }
   }

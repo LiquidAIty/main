@@ -172,8 +172,8 @@ it('dims older entities, hides future additions, and restores the full graph at 
 it('forwards message IDs and timestamps while retaining the bodies in the chat owner', async () => {
   const timeline = await graphMessageMetadata([
     { rowId: 6, timestamp: early / 1000, role: 'user', status: 'complete', text: 'Retained prompt' },
-    { rowId: 7, timestamp: late / 1000, role: 'assistant', speaker: 'Main', status: 'complete', text: 'Retained reply' },
-  ], 'session', 'Main');
+    { rowId: 7, timestamp: late / 1000, role: 'assistant', status: 'complete', text: 'Retained reply' },
+  ], 'session');
   expect(timeline.messages.map(({ id, time }) => [id, time])).toEqual([['session:6', early], ['session:7', late]]);
   expect(JSON.stringify(timeline)).not.toContain('Retained');
 });

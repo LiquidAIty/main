@@ -299,7 +299,7 @@ describe('MagneticTasksTab', () => {
     await waitFor(() => expect(screen.getByText('completed')).toBeTruthy());
     expect(screen.getByText('AutoTeam assignment')).toBeTruthy();
     expect(hermesHost.request).toHaveBeenCalledExactlyOnceWith('team', 'session.list', {
-      profile: 'team', title: 'Bot Chat', limit: 10, include_hidden: false,
+      profile: 'team', title: 'Bot Chat', limit: 10, include_hidden: true,
     }, 8_000);
     expect(hermesHost.fetchJSON.mock.calls.map(([path]) => path)).toEqual([
       '/api/plugins/kanban/board?include_archived=true', '/api/plugins/kanban/tasks/team-root',

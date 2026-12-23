@@ -96,6 +96,50 @@ describe('MainProjectChat', () => {
     expect(screen.queryByText('System notice')).toBeNull();
   });
 
+  it('renders Hermes machine notices and agent deliveries with the Desktop presentation rules', async () => {
+    render(
+      <VirtuosoMockContext.Provider value={{ viewportHeight: 500, itemHeight: 96 }}>
+        <MainProjectChat
+          messages={[
+            {
+              role: 'system',
+              displayKind: 'process_complete',
+              text: '2 Background Processes Finished',
+              asyncResult: 'Background process proc_abc completed normally\nCommand: python.exe',
+              status: 'complete',
+            },
+            {
+              role: 'user',
+              text: 'Message from 🤖 KnowGraph (@knowgraph): KnowGraph result',
+              status: 'complete',
+            },
+            { role: 'assistant', text: 'Normal reply.', status: 'complete' },
+          ]}
+          onSend={vi.fn()}
+          knowledgeProjectId="project-1"
+          colors={colors}
+        />
+      </VirtuosoMockContext.Provider>,
+    );
+    scrollVirtualViewportToBottom(3, 96, 500);
+
+    expect(await screen.findByTestId('main-chat-timeline-notice')).toBeTruthy();
+    expect(screen.getByText('2 Background Processes Finished')).toBeTruthy();
+    expect(screen.queryByText(/^\[IMPORTANT:/)).toBeNull();
+    const toggle = screen.getByText('2 Background Processes Finished').closest('button');
+    expect(toggle).toBeTruthy();
+    fireEvent.click(toggle!);
+    expect((await screen.findByTestId('main-chat-timeline-detail')).textContent)
+      .toContain('Command: python.exe');
+
+    const agentNote = screen.getByTestId('main-chat-agent-message-note');
+    expect(agentNote.textContent).toContain('Message from KnowGraph');
+    expect(agentNote.textContent).toContain('show message');
+    expect(screen.getByText('Normal reply.')).toBeTruthy();
+    expect(screen.queryByText('System notice')).toBeNull();
+    expect(screen.queryByText('Internal notice')).toBeNull();
+  });
+
   it('sends apostrophes as literal text to the Hermes callback', () => {
     const onSend = vi.fn();
     render(<MainProjectChat messages={[]} onSend={onSend} knowledgeProjectId="project-1" colors={colors} />);
@@ -790,14 +834,12 @@ describe('MainProjectChat', () => {
     render(
       <MainProjectChat
         messages={[]}
-        directChatTargets={[
+        mentionTargets={[
           {
-            cardId: 'builder', title: 'Builder',
-            address: 'Builder',
+            title: 'Builder', address: 'Builder', profile: 'builder',
           },
           {
-            cardId: 'trading', title: 'Trading',
-            address: 'Trading',
+            title: 'Trading', address: 'Trading', profile: 'trading',
           },
         ]}
         onSend={vi.fn()}

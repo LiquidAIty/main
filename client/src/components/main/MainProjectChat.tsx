@@ -4,7 +4,7 @@
  * Entity: Trading Workbench
  * Relationship: Renders assistant-authored analytical view links against the current Project's existing workspace routes.
  * Entity: Agent Messaging
- * Relationship: This file offers @Card completion only from Main's server-supplied authorized roster without rewriting submitted text or replies.
+ * Relationship: Offers @agent completion from the current authorized roster and renders Hermes's attributed agent-message notices without rewriting text.
  * Entity: Main Attachments
  * Relationship: Validates image type, filename, size, and count, then sends unchanged user text and image records through the Hermes conversation callback while allowing new drafts during active work.
  * Entity: Voice
@@ -27,6 +27,12 @@ import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import { marked, type Token, type Tokens } from 'marked';
 import { inlineReferences, typedReference } from '../builder/ProjectReferences';
 import type { HermesChatMessage } from '../../features/hermes/useHermesMainChat';
+import {
+  HERMES_MACHINE_NOTICE_DISPLAY_KINDS,
+  parseHermesAgentMessage,
+  parseHermesProcessNotification,
+} from '../../features/hermes/hermesChatPresentation';
+import type { HermesMentionTarget } from '../../features/hermes/hermesMentions';
 
 import UploadAttachment from "../knowledge/UploadAttachment";
 import { CALM_STATE_COLORS, type CalmState } from "../graph/graphVisualTokens";
@@ -45,12 +51,6 @@ type MainProjectChatColors = {
   border: string;
   text: string;
   neutral: string;
-};
-
-type DirectChatTarget = {
-  cardId: string;
-  title: string;
-  address: string;
 };
 
 type MainChatRunInput = {
@@ -447,6 +447,8 @@ function MainProjectChatMessageBubble({
 }) {
   const text = safeText(message.text);
   const isUser = message.role === "user";
+  const agentMessage = isUser ? parseHermesAgentMessage(text) : null;
+  const processNotification = isUser ? parseHermesProcessNotification(text) : null;
   const horizontalPadding = isUser ? 30 : 32;
   const maximumBubbleWidth = laneWidth == null
     ? null
@@ -469,6 +471,36 @@ function MainProjectChatMessageBubble({
   const measuredBubbleWidth = measuredContentWidth == null
     ? null
     : Math.ceil(measuredContentWidth + horizontalPadding);
+  if (message.displayKind && HERMES_MACHINE_NOTICE_DISPLAY_KINDS.has(message.displayKind)) {
+    return (
+      <MainProjectChatTimelineNotice
+        colors={colors}
+        headline={text}
+        detail={message.asyncResult}
+        kind={message.displayKind}
+      />
+    );
+  }
+  if (processNotification) {
+    return (
+      <MainProjectChatTimelineNotice
+        colors={colors}
+        headline={processNotification.headline}
+        detail={processNotification.detail || undefined}
+        kind="process_notification"
+      />
+    );
+  }
+  if (agentMessage) {
+    return (
+      <MainProjectChatAgentMessageNote
+        colors={colors}
+        message={agentMessage}
+        entityMatcher={entityMatcher}
+        onEntityFocus={onEntityFocus}
+      />
+    );
+  }
   return (
     <div
       style={{
@@ -539,10 +571,119 @@ function MainProjectChatMessageBubble({
   );
 }
 
+function MainProjectChatTimelineNotice({
+  colors,
+  headline,
+  detail,
+  kind,
+}: {
+  colors: MainProjectChatColors;
+  headline: string;
+  detail?: string;
+  kind: string;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div
+      data-testid="main-chat-timeline-notice"
+      data-display-kind={kind}
+      style={{
+        boxSizing: "border-box",
+        width: "100%",
+        color: colors.neutral,
+        fontSize: 12,
+        lineHeight: 1.45,
+        padding: "3px 4px",
+        overflowWrap: "break-word",
+      }}
+    >
+      <button
+        type="button"
+        disabled={!detail}
+        aria-expanded={detail ? open : undefined}
+        onClick={() => detail && setOpen((value) => !value)}
+        style={{
+          background: "transparent",
+          border: 0,
+          color: "inherit",
+          cursor: detail ? "pointer" : "default",
+          font: "inherit",
+          padding: 0,
+          textAlign: "left",
+        }}
+      >{headline}</button>
+      {open && detail ? (
+        <pre
+          data-testid="main-chat-timeline-detail"
+          style={{
+            margin: "6px 0 0",
+            padding: "8px 10px",
+            maxHeight: 260,
+            overflow: "auto",
+            whiteSpace: "pre-wrap",
+            overflowWrap: "anywhere",
+            border: `1px solid ${colors.border}`,
+            borderRadius: 8,
+            color: colors.text,
+            background: "rgba(20,22,26,.42)",
+            font: "inherit",
+            fontSize: 11.5,
+          }}
+        >{detail}</pre>
+      ) : null}
+    </div>
+  );
+}
+
+function MainProjectChatAgentMessageNote({
+  colors,
+  message,
+  entityMatcher,
+  onEntityFocus,
+}: {
+  colors: MainProjectChatColors;
+  message: { sender: string; handle: string; body: string };
+  entityMatcher?: CanonicalEntityMatcher | null;
+  onEntityFocus?: (target: CanonicalEntityFocusTarget) => void;
+}) {
+  return (
+    <div
+      data-testid="main-chat-agent-message-note"
+      style={{
+        boxSizing: "border-box",
+        width: "100%",
+        color: colors.neutral,
+        fontSize: 11.5,
+        lineHeight: 1.45,
+        padding: "3px 4px",
+        overflowWrap: "break-word",
+      }}
+    >
+      <div style={{ textAlign: "center" }}>Message from {message.sender}</div>
+      {message.body ? (
+        <details style={{ marginTop: 2, textAlign: "center" }}>
+          <summary style={{ cursor: "pointer", userSelect: "none" }}>show message</summary>
+          <div
+            style={{
+              marginTop: 5,
+              padding: "8px 10px",
+              border: `1px solid ${colors.border}`,
+              borderRadius: 8,
+              textAlign: "left",
+              color: colors.text,
+              background: "rgba(20,22,26,.42)",
+            }}
+          >{renderChatMarkdown(message.body, 'assistant', entityMatcher, onEntityFocus)}</div>
+        </details>
+      ) : null}
+    </div>
+  );
+}
+
 export default function MainProjectChat({
   messages,
   captureEnabled, onCaptureChange, savingCapture,
-  directChatTargets = [],
+  mentionTargets = [],
   onSend,
   knowledgeProjectId,
   colors,
@@ -568,7 +709,7 @@ export default function MainProjectChat({
   captureEnabled?: boolean | null;
   onCaptureChange?: (enabled: boolean) => void;
   savingCapture?: boolean;
-  directChatTargets?: DirectChatTarget[];
+  mentionTargets?: readonly HermesMentionTarget[];
   onSend: (t: string, runInput?: MainChatRunInput) => void | boolean | Promise<boolean | void>;
   knowledgeProjectId: string;
   colors: MainProjectChatColors;
@@ -687,7 +828,7 @@ export default function MainProjectChat({
   const addressPrefix = addressMatch?.[1]?.toLowerCase() ?? null;
   const addressSuggestions = addressPrefix === null
     ? []
-    : directChatTargets.filter((agent) => (
+    : mentionTargets.filter((agent) => (
       agent.address.toLowerCase() !== 'main'
       && agent.address.toLowerCase().startsWith(addressPrefix)
     ));
@@ -1063,7 +1204,7 @@ export default function MainProjectChat({
             >
               {addressSuggestions.map((agent, index) => (
                 <button
-                  key={agent.cardId}
+                  key={agent.profile}
                   type="button"
                   role="option"
                   aria-selected={index === boundedAddressIndex}

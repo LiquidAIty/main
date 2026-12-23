@@ -429,7 +429,7 @@ export function useTaskgraphStatus(profile: string, selectedRootId = '', scope?:
         return new Set<string>(value.rootIds);
       } : null;
       const [{ sessions }, observed] = await Promise.all([hermesRequest(profile, 'session.list', {
-        profile, title: 'Bot Chat', limit: 10, include_hidden: false,
+        profile, title: 'Bot Chat', limit: 10, include_hidden: true,
       }, STATUS_REQUEST_TIMEOUT_MS), allowedRoots?.()]);
       requestController.signal.throwIfAborted();
       const session = sessions[0];

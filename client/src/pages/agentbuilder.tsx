@@ -461,7 +461,7 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
     )) || null,
     [deck.nodes],
   );
-  const mainChatTargets = useMemo(() => {
+  const mentionTargets = useMemo(() => {
     if (!hermesBound || !mainCardId) return [];
     const cardById = new Map(deck.nodes.map((card) => [card.id, card] as const));
     const targets = new Set<string>();
@@ -499,7 +499,7 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
     mainChatCard ? canvasProjectId : '',
     mainChatCard?.runtime.kind === 'hermes' ? mainChatCard.runtime.profile : '',
     mainChatCard?.title || 'Main',
-    mainChatTargets,
+    mentionTargets,
   );
   const [worldViewBridge, setWorldViewBridge] = useState<GodsEyeBridge | null>(null);
   const worldViewCard = useMemo(
@@ -1398,7 +1398,7 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
       <div style={{ height: '100%', minHeight: 0 }}>
         <MainProjectChat
           messages={hermesBound ? mainChat.messages : []}
-          directChatTargets={mainChatTargets}
+          mentionTargets={mentionTargets}
           onSend={mainChat.send}
           captureEnabled={mainChat.captureEnabled}
           onCaptureChange={canChangeCapture ? mainChat.changeCapture : undefined}
