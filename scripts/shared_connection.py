@@ -101,17 +101,17 @@ def loopback_process(port,expected):
 
 def installation():
     root=Path(os.environ.get('CODEFOREST_HOME') or STATE.parent/'source')
-    ui=(root/'upstream/codebase-memory-mcp/graph-ui').resolve()
-    return ui if (ui/'creator/provider.mjs').is_file() else None
+    ui=(root/'graph-ui').resolve()
+    return ui if (ui/'server/provider.mjs').is_file() else None
 
 
 def provider_check(ui,rows):
     """Authenticate against the installed process, never an arbitrary receiver on this port."""
     proc=loopback_process(5292,'node')
     if not proc or Path(proc.cwd()).resolve()!=ui or not any(
-            (ui/part).resolve()==ui/'creator/provider.mjs' for part in proc.cmdline()[1:] if part.endswith('provider.mjs')):
+            (ui/part).resolve()==ui/'server/provider.mjs' for part in proc.cmdline()[1:] if part.endswith('provider.mjs')):
         return {'provider':'unverified','connectedCoders':0}
-    expected=read(ui/'creator/codeforest_v1.json',{})
+    expected=read(ui/'server/codeforest_v1.json',{})
     available=connected=0
     capabilities=set()
     for row in rows:
@@ -246,11 +246,11 @@ class Controller:
         rows=[b for b in read(STATE/'repositories.json',[]) if b.get('enabled') is True]
         if not ui or not rows:
             return {'provider':'not configured','connectedCoders':0}
-        workspace=request(5288,'/api/deepgraph/health',timeout=2)
+        workspace=request(5288,'/api/codeforest/health',timeout=2)
         graph='ready' if workspace[0]==200 and workspace[1].get('product')=='CodeForest' else 'closed' if workspace[0]==0 else 'unverified'
         if absent(5292, request(5292,'/mcp','HEAD',timeout=3)[0]):
             node=shutil.which('node')
-            state=self.attempt('provider',lambda:spawn([node,'creator/provider.mjs','serve'],ui)) if node else 'node unavailable'
+            state=self.attempt('provider',lambda:spawn([node,'server/provider.mjs','serve'],ui)) if node else 'node unavailable'
             return {'provider':state,'workspace':graph,'connectedCoders':0}
         details=provider_check(ui,rows)
         if details.get('provider')=='ready':

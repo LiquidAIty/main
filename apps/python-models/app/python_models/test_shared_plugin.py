@@ -126,7 +126,10 @@ def test_coding_identity_is_bound_to_the_authenticated_connector(access, monkeyp
         result = asyncio.run(gate.dispatch("coder_message", {**args, **invalid}))
         assert result.is_error
     assert "trust" not in gate.NAMES
-    assert len(gate.NAMES) == 15
+    assert gate.NAMES["coder_goal"] == "author_goal"
+    assert set(gate.CONTRACT["submit_prompt"]["inputSchema"]["properties"]["coderId"]["enum"]) == {"codex", "deepseek"}
+    assert gate.CONTRACT["author_goal"]["inputSchema"]["properties"]["coderId"]["const"] == "deepseek"
+    assert len(gate.NAMES) == 16
     row.update(enabled=False)
     enable()
     with pytest.raises(ValueError):

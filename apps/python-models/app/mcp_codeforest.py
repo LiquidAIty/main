@@ -25,7 +25,8 @@ STATUS = "connection_status"
 # Local graph, verification and interruption controls stay on the developer's computer.
 READS = {name for name, spec in CONTRACT.items() if not spec["write"]}
 NAMES = {"codeforest_" + name: name for name in sorted(READS - {"connected_coder", "work_status"})}
-NAMES.update(coder_status="connected_coder", coder_message="submit_prompt", coder_work_status="work_status")
+NAMES.update(coder_status="connected_coder", coder_message="submit_prompt", coder_work_status="work_status",
+             coder_goal="author_goal")
 SCHEMA = {"type": "object", "properties": {}, "additionalProperties": False}
 
 
@@ -204,7 +205,8 @@ async def _invoke(rid: str, operation: str, args: dict, timeout: float) -> dict:
         code = (data or {}).get("error") if isinstance(data, dict) else None
         if code in {"target_mismatch", "stale_revision", "thread_busy", "request_conflict", "path_unavailable",
                     "graph_unavailable", "baseline_unavailable", "unknown_request", "execution_not_authorized",
-                    "verification_unavailable", "repository_replaced", "invalid_arguments", "pending_or_conflicting_request"}:
+                    "verification_unavailable", "repository_replaced", "invalid_arguments", "pending_or_conflicting_request",
+                    "coder_does_not_support_native_goal", "goal_conflict", "goal_not_found", "goal_revision_required"}:
             return {"error": code}
         raise ValueError("provider_unavailable")
     return data
@@ -227,6 +229,10 @@ async def _status(rid: str, row: dict) -> dict | None:
         if len(results) > 1 and isinstance(results[1], dict) and results[1].get("repositoryId") == rid:
             base["coder"] = results[1]
             base["label"] = results[1].get("label")
+            goal = next((coder.get("goal") for coder in results[1].get("coders", [])
+                         if isinstance(coder, dict) and coder.get("goal")), None)
+            if goal:
+                base["goal"] = goal
         if isinstance(repo, dict) and repo.get("repositoryId") == rid:
             base.update({key: repo.get(key) for key in ("label", "branch", "head")})
             base.update(available=True, management=row["management"],
@@ -280,7 +286,7 @@ async def dispatch(name: str, args: dict) -> CallToolResult:
     schema_ = CONTRACT[op]["inputSchema"]
     if set(args) - schema_["properties"].keys() or not set(schema_["required"]) <= args.keys():
         return _result({"error": "invalid_arguments"}, True)
-    if op == "submit_prompt" and args.get("coderId") != "codex":
+    if op == "submit_prompt" and args.get("coderId") not in ("codex", "deepseek"):
         return _result({"error": "coder_required"}, True)
     if "approved" in schema_["required"] and args.get("approved") is not True:
         return _result({"error": "explicit_approval_required"}, True)
@@ -293,8 +299,8 @@ async def dispatch(name: str, args: dict) -> CallToolResult:
     if op not in available:
         return _result({"error": "provider_unavailable", "retryable": not CONTRACT[op]["write"]}, True)
     try:
-        budget = 22 if op in {"review_changes", "git_diff", "search_cbm", "list_entities", "read_wiki",
-                             "read_source", "get_entity", "file_context"} else 12
+        budget = 50 if op == "search_cbm" else 22 if op in {"review_changes", "git_diff", "list_entities", "read_wiki",
+                             "read_source", "get_entity", "file_context", "author_goal"} else 12
         data = await _invoke(rid, op, args, budget)
         if grants().get(rid) != row:
             return _result({"error": "revoked"}, True)

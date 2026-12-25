@@ -25,7 +25,7 @@
       "metadata.read",
       "coding.read"
     ],
-    "description": "Identify the exact local Codex thread, its origin, readiness and messagePolicy for this authenticated connector. Check the repository, branch and HEAD before sending.",
+    "description": "Discover the connected Codex thread and DeepSeek Harness session for this repository, including readiness, repository path, message policy and public Activity. Check the repository, branch and HEAD before sending.",
     "write": false,
     "inputSchema": {
       "type": "object",
@@ -472,7 +472,7 @@
       "coding.submit",
       "coding.read"
     ],
-    "description": "Send the user's requested text once to the exact repository and Codex thread. Set mode to message for an ordinary question or conversational follow-up. A locally trusted connection can deliver these without repeat review. Tasks, including edits, builds and tests, need local approval. A receipt is not an answer. Use coder_work_status. Never retry an uncertain delivery.",
+    "description": "Send the user's requested text once to the exact repository and supported connected coder (Codex thread or DeepSeek Harness session). Use message for an ordinary question or conversational follow-up. Tasks still require local approval. A receipt is not an answer. Use coder_work_status. Never retry an uncertain delivery.",
     "write": true,
     "inputSchema": {
       "type": "object",
@@ -484,7 +484,10 @@
         },
         "coderId": {
           "type": "string",
-          "const": "codex"
+          "enum": [
+            "codex",
+            "deepseek"
+          ]
         },
         "threadId": {
           "type": "string",
@@ -567,7 +570,7 @@
     "scope": [
       "coding.read"
     ],
-    "description": "Read the correlated request and native turn. Only completed finalResponse is an assistant reply. Report blocked, pending and uncertain states accurately. Do not resend.",
+    "description": "Read the correlated request and native coder turn or session. Only completed finalResponse is an assistant reply. Report blocked, pending and uncertain states accurately. Do not resend.",
     "write": false,
     "inputSchema": {
       "type": "object",
@@ -579,7 +582,10 @@
         },
         "coderId": {
           "type": "string",
-          "const": "codex"
+          "enum": [
+            "codex",
+            "deepseek"
+          ]
         },
         "threadId": {
           "type": "string",
@@ -605,7 +611,7 @@
       "coding.submit",
       "coding.read"
     ],
-    "description": "Interrupt the exact active turn with user confirmation.",
+    "description": "Interrupt the exact active Codex turn or DeepSeek Harness session with user confirmation.",
     "write": true,
     "inputSchema": {
       "type": "object",
@@ -617,7 +623,10 @@
         },
         "coderId": {
           "type": "string",
-          "const": "codex"
+          "enum": [
+            "codex",
+            "deepseek"
+          ]
         },
         "threadId": {
           "type": "string",
@@ -669,6 +678,65 @@
       "required": [
         "repositoryId",
         "threadId"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "author_goal": {
+    "scope": [
+      "coding.submit",
+      "coding.read"
+    ],
+    "description": "Create or revise the native Goal on a supported connected coder session. Send the complete PromptSpec as objective; there is no separate specification file. For an existing active Goal pass expectedGoalId and expectedRevision; an omitted reference may replace a completed Goal with a new one. Codex does not support this operation. approved must be true.",
+    "write": true,
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "repositoryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "coderId": {
+          "type": "string",
+          "const": "deepseek"
+        },
+        "threadId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "objective": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50000
+        },
+        "maxGoalRounds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "expectedGoalId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "expectedRevision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "approved": {
+          "type": "boolean",
+          "const": true
+        }
+      },
+      "required": [
+        "repositoryId",
+        "coderId",
+        "threadId",
+        "objective",
+        "approved"
       ],
       "additionalProperties": false
     }
