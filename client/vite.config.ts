@@ -9,7 +9,7 @@
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import postcss from 'postcss';
@@ -33,6 +33,39 @@ const WORLDVIEW_MOUNT_RESOLVED_ID = `\0${WORLDVIEW_MOUNT_ID}`;
 const WORLDVIEW_BUNDLED_MOUNT_ID = 'virtual:worldview-native-mount-bundled';
 const WORLDVIEW_PUBLIC_MOUNT_URL = 'http://127.0.0.1:4174/src/app/mount.js';
 const WORLDVIEW_SELECTOR = '#worldview-gods-eye-root';
+const CODEFOREST_ASSET = 'assets/codeforest-workbench.js';
+
+function codeForestWorkbenchPlugin(): Plugin {
+  const source=path.resolve(process.env.CODEFOREST_HOME||path.resolve(repoRoot,'../../CodeForest'),
+    'graph-ui/server/workbench-assets.mjs');
+  async function bundle() {
+    const {buildWorkbench}=await import(pathToFileURL(source).href) as {
+      buildWorkbench:()=>Promise<{outputFiles:Array<{path:string;contents:Uint8Array}>}>;
+    };
+    const result=await buildWorkbench();
+    const file=result.outputFiles.find(item=>item.path.endsWith('workbench.js'));
+    if(!file)throw new Error('CodeForest workspace bundle unavailable.');
+    return file.contents;
+  }
+  return {
+    name:'codeforest-workbench',
+    configureServer(server) {
+      server.middlewares.use(async(req,res,next)=>{
+        if(!(req.url||'').split('?')[0].endsWith('/'+CODEFOREST_ASSET))return next();
+        if(!fs.existsSync(source)){res.statusCode=404;res.end();return;}
+        try {
+          const bytes=await bundle();
+          res.setHeader('content-type','text/javascript; charset=utf-8');
+          res.setHeader('cache-control','no-store');
+          res.end(bytes);
+        } catch { res.statusCode=503;res.end('CodeForest workspace unavailable.'); }
+      });
+    },
+    async generateBundle() {
+      if(fs.existsSync(source))this.emitFile({type:'asset',fileName:CODEFOREST_ASSET,source:await bundle()});
+    },
+  };
+}
 
 export function worldviewNativeMountModuleSource(command: 'serve' | 'build'): string {
   const target = command === 'serve'
@@ -200,6 +233,7 @@ export default defineConfig(({ mode, command }) => {
       react(),
       worldviewNativeCssPlugin(),
       worldviewNativeMountPlugin(command),
+      codeForestWorkbenchPlugin(),
       cesiumPlugin({
         rebuildCesium: true,
         cesiumBuildRootPath: path.resolve(worldviewRoot, 'node_modules/cesium/Build'),
@@ -211,6 +245,10 @@ export default defineConfig(({ mode, command }) => {
       // The redistributable package must never inherit local provider credentials.
       'import.meta.env.GOOGLE_MAPS_API_KEY': JSON.stringify(mode === 'joomla' ? '' : googleMapsApiKey),
       'import.meta.env.CESIUM_ION_TOKEN': JSON.stringify(mode === 'joomla' ? '' : cesiumIonToken),
+      // The installed CodeForest service is the canonical local workspace. Its
+      // API is loopback-only and authorized by its own origin check.
+      'import.meta.env.VITE_CODEFOREST_REPOSITORY_ROOT': JSON.stringify((process.env.CODEFOREST_REPOSITORY_ROOT || repoRoot).replaceAll('\\', '/')),
+      'import.meta.env.VITE_CODEFOREST_API_ORIGIN': JSON.stringify(process.env.CODEFOREST_API_ORIGIN || 'http://127.0.0.1:5288'),
     },
     optimizeDeps: {
       include: [

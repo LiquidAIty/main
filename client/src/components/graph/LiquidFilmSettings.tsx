@@ -10,6 +10,7 @@ import './liquidFilm.css';
 
 type Settings = { film: Film; update: (value: Film | null) => void; saved: boolean; temporary: boolean };
 const Appearance = createContext<Settings | null>(null);
+export function useLiquidFilmAppearance() { return useContext(Appearance); }
 
 export function WorkspaceFilm({ projectId, style, children, ...props }: HTMLAttributes<HTMLDivElement> & { projectId: string }) {
   const key = filmPreferenceKey(projectId);

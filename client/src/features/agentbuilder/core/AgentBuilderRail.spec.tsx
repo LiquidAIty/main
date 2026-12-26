@@ -66,6 +66,16 @@ function render(node: React.ReactElement) {
 }
 
 describe('AgentBuilderRail Add Agent control', () => {
+  it('opens CodeForest from its own rail icon', () => {
+    const open=vi.fn();
+    const host=render(<AgentBuilderRail {...baseProps} visibleRailItems={baseVisibility}
+      workspaceView="codeforest" onShowCodeForestWorkspace={open}/>);
+    const button=host.querySelector<HTMLButtonElement>('[aria-label="CodeForest"]')!;
+    expect(button.getAttribute('aria-pressed')).toBe('true');
+    expect(button.querySelector('svg path')?.getAttribute('d')).toBe('M32 4.5L55.5 18V46L32 59.5L8.5 46V18Z');
+    act(()=>button.click());
+    expect(open).toHaveBeenCalledOnce();
+  });
   it('always has a circular Home mark, including after a custom image fails', () => {
     const props = {...baseProps, visibleRailItems:baseVisibility, onShowHomeWorkspace:vi.fn()};
     const host = render(<AgentBuilderRail {...props}/>);

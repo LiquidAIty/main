@@ -251,9 +251,10 @@ function hasTaskLedger(card: AgentCardInstance | null | undefined): boolean {
 // layers on one canvas; all three remain backed by their own provider authority.
 const PROJECTS_API = '/api/projects';
 const NrgsimWorkspace = lazy(() => import('../../../agent-products/nrgsim/client/src/components/energy/NrgsimWorkspace'));
+const CodeForestSurface = lazy(() => import('../features/agentbuilder/core/CodeForestSurface'));
 
 type WorkspaceView = 'chat' | 'canvas' | 'home' | 'knowledge' | 'trading' | 'quant'
-  | 'analyst' | 'hedger' | 'designer' | 'worldview' | 'nrgsim';
+  | 'analyst' | 'hedger' | 'designer' | 'worldview' | 'nrgsim' | 'codeforest';
 type ChatDrafts = Map<string, { cardId: string; text: string }>;
 
 export default function AgentBuilder({ embedded = false }: { embedded?: boolean } = {}): React.ReactElement {
@@ -268,6 +269,7 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
     if (params.get('workspace') === 'trading') return 'trading';
     if (params.get('workspace') === 'worldview') return 'worldview';
     if (params.get('workspace') === 'nrgsim') return 'nrgsim';
+    if (params.get('workspace') === 'codeforest') return 'codeforest';
     return params.get('projectId') ? 'canvas' : 'chat';
   });
   const project = useAgentBuilderProject({
@@ -461,6 +463,7 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
     )) || null,
     [deck.nodes],
   );
+  const [builderSessionId,setBuilderSessionId]=useState<string|null>(null);
   const mentionTargets = useMemo(() => {
     if (!hermesBound || !mainCardId) return [];
     const cardById = new Map(deck.nodes.map((card) => [card.id, card] as const));
@@ -495,6 +498,16 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
       return next;
     });
   }
+  const stageBuilderContext=useCallback((text:string)=>{
+    if(!canvasProjectId||!mainCardId)return;
+    setDrafts(current=>{
+      const entry=current.get(canvasProjectId);
+      const previous=entry?.cardId===mainCardId?entry.text:'';
+      const next=new Map(current);
+      next.set(canvasProjectId,{cardId:mainCardId,text:(previous.trim()?previous.trimEnd()+'\n\n':'')+'@Builder '+text});
+      return next;
+    });
+  },[canvasProjectId,mainCardId,setDrafts]);
   const mainChat = useHermesMainChat(
     mainChatCard ? canvasProjectId : '',
     mainChatCard?.runtime.kind === 'hermes' ? mainChatCard.runtime.profile : '',
@@ -1438,6 +1451,7 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
         >
           <AgentTerminalPanel
             key={`${canvasProjectId}:${builderCard.id}:${builderCard.runtime.profile}`}
+            onSession={setBuilderSessionId}
             identity={{
               projectId: canvasProjectId,
               deckId: BUILDER_DECK_ID,
@@ -1619,6 +1633,16 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
     );
   }, [closeInspectorDrawer]);
 
+  const showCodeForestWorkspace = useCallback(async () => {
+    if (!canvasProjectId) { setOpenDrawer('navigation'); return; }
+    if (!builderCard) { setDeckStatusMessage('Builder saved Card is unavailable.'); return; }
+    if (!(await closeInspectorDrawer())) return;
+    setWorkspaceView('codeforest');
+    const params = new URLSearchParams(window.location.search);
+    params.set('workspace', 'codeforest');
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}?${params}${window.location.hash}`);
+  }, [builderCard,canvasProjectId,closeInspectorDrawer,setDeckStatusMessage,setOpenDrawer]);
+
   const showTradingWorkspace = useCallback(async () => {
     if (cardLeaveRef.current && !(await cardLeaveRef.current())) return;
     if (!tradingCard?.id) return setDeckStatusMessage('Trading saved Card is unavailable.');
@@ -1718,6 +1742,7 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
       moonOrb={<WorldcyclerOrb />}
       onShowWorldviewWorkspace={showWorldviewWorkspace}
       onShowCanvasWorkspace={showCanvasWorkspace}
+      onShowCodeForestWorkspace={showCodeForestWorkspace}
       onShowHomeWorkspace={canvasProjectId ? showHomeWorkspace : undefined}
       onOpenAddAgent={handleOpenSavedCardChooser}
       onShowKnowledgeWorkspace={showKnowledgeWorkspace}
@@ -1740,6 +1765,10 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
       <NrgsimWorkspace key={canvasProjectId} projectId={canvasProjectId} inspectorContainer={modelingInspectorHost} />
     </Suspense> : <CompanionSurfaceHost
       workspaceView={workspaceView}
+      codeForestSurface={workspaceView === 'codeforest' && canvasProjectId
+        ? <Suspense fallback={null}><CodeForestSurface projectId={canvasProjectId} onDraft={stageBuilderContext}
+          profile={hermesBound&&builderCard?.runtime.kind==='hermes'?builderCard.runtime.profile:''}
+          sessionId={builderSessionId} sourceRevision={knowledgeGraphs.codeRevision} requestMessages={mainChat.messages}/></Suspense> : null}
       knowledgeSurface={
         renderKnowledgeGraphSurface({
           minHeight: 420,

@@ -40,6 +40,7 @@ type AgentBuilderRailProps = {
   agentsRunning?: boolean;
   onShowWorldviewWorkspace: () => void;
   onShowCanvasWorkspace: () => void;
+  onShowCodeForestWorkspace?: () => void;
   onShowHomeWorkspace?: () => void;
   projectSiteLogo?: string;
   onOpenAddAgent: () => void;
@@ -232,6 +233,7 @@ export default function AgentBuilderRail({
   agentsRunning = false,
   onShowWorldviewWorkspace,
   onShowCanvasWorkspace,
+  onShowCodeForestWorkspace,
   onShowHomeWorkspace,
   projectSiteLogo,
   onOpenAddAgent,
@@ -345,6 +347,19 @@ export default function AgentBuilderRail({
       >
         <HexPlusIcon />
       </button>
+      {onShowCodeForestWorkspace && (
+        <button type="button" title="CodeForest" aria-label="CodeForest"
+          aria-pressed={workspaceView === 'codeforest'} data-testid="rail-codeforest-button"
+          data-icon-state={stateFor('codeforest')} onClick={onShowCodeForestWorkspace}
+          className="p-2 rounded" style={{ color: CALM_STATE_COLORS[stateFor('codeforest')] }}
+          {...focusHandlers('codeforest')}>
+          <svg aria-hidden="true" width="26" height="26" viewBox="0 0 64 64" fill="none"
+            stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M32 4.5L55.5 18V46L32 59.5L8.5 46V18Z" strokeWidth="4.75" />
+            <path d="M29 20L25 44 M39 20L35 44 M21 27H44 M20 37H43" strokeWidth="4.1" />
+          </svg>
+        </button>
+      )}
       {visibleRailItems.showKnowledge ? (
         <button
           title="Graphs"
