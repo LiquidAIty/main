@@ -497,6 +497,19 @@ it('keeps legacy research and missing measurements intact',()=>{
   expect(b.pnl).toBe(-5);
 });
 
+it('projects fixed and searched parameters into native rows without double prefixes',()=>{
+  const study={id:'s',status:'completed',definition:{ticker:'SPY',bot:'swing_trend_vwap',first:'2026-01-01',
+    last:'2026-01-31',budget:3,name:'SPY parameter study',periodMode:'bot_only',timeframe:'1Day'}};
+  const bundle=nativeCatalog([study])[0];
+  const [row]=nativeRows([{...study,candidates:[{
+    id:'1',status:'completed',genes:{baseBot:'swing_trend_vwap','param:emaFast':8},
+    parameters:{emaFast:8,emaSlow:30},metrics:{pnl:12},
+  }]}],bundle);
+  expect(row['param:emaFast']).toBe(8);
+  expect(row['param:emaSlow']).toBe(30);
+  expect(row['param:param:emaFast']).toBeUndefined();
+});
+
 it('animates only newly completed receipts, retains signed dollar values and handles 2D and individual cases',()=>{
   const first={id:'first',ticker:'FSLR',bot:'a',mode:'original',pnl:-1200,gross_losses:1200};
   const second={...first,id:'second',bot:'b',pnl:2500,gross_losses:100};

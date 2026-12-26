@@ -17,7 +17,9 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from app.python_models.postgres import connect_postgres
-from app.python_models.quant_count_studies import DATA, FORMAT, cached, digest, evidence_version
+from app.python_models.quant_count_studies import (
+    ALGORITHM_ID, DATA, FORMAT, cached, digest, evidence_version,
+)
 from app.python_models.quant_study_archive import archive_hash, archive_receipt
 from app.python_models.quant_study_policy import compare_profit, original_policy, study_comparisons
 from app.python_models.quant_pine import run_batch
@@ -121,6 +123,10 @@ def evolutionary_run(db,cur,study_id,plan,scope,evaluator):
     validation_start=opts.get('validationStart')
     train_end=days[days.index(validation_start)-1] if validation_start else d['last']
     freeze=next(evaluator.iso(b['availableAfter']) for b in evaluator.engine.BARS if b['session']==train_end)
+    if validation_start:
+        validation_clock=next(b['timestamp'] for b in evaluator.engine.BARS if b['session']==validation_start)
+        if datetime.fromisoformat(evaluator.iso(validation_clock))<=datetime.fromisoformat(freeze):
+            raise ValueError('Validation must start after the final training candle became available.')
     directory=DATA/'evolution'/'project-studies'/str(study_id)
     directory.mkdir(exist_ok=True,parents=True)
     evo.save(directory/'definition.json',plan['definition'])
@@ -159,10 +165,16 @@ def evolutionary_run(db,cur,study_id,plan,scope,evaluator):
         evo.save(directory/'seed-evidence.json',dict(first=d['first'],through=train_end,baselines=seeds,order=d['trainingSeedOrder']))
     cur.execute('SELECT lifecycle_events,data_provenance FROM ag_catalog.trading_lifecycle_runs WHERE lifecycle_run_id=%s',(study_id,))
     current=cur.fetchone()
-    events=current['lifecycle_events']; history=current['data_provenance'].get('search',{}).get('generations',[])
-    start=monotonic(); base_seconds=current['data_provenance'].get('search',{}).get('seconds',0.)
+    saved_search=current['data_provenance'].get('search',{})
+    events=current['lifecycle_events']; history=saved_search.get('generations',[])
+    start=monotonic(); base_seconds=saved_search.get('seconds',0.)
+    recorded_holdout=saved_search.get('holdout')
+    training_stop_reason=saved_search.get('trainingStopReason') if recorded_holdout else None
     def checkpoint(extra=None):
-        search=dict(generations=history,seconds=base_seconds+monotonic()-start,**(extra or {}))
+        search=dict(generations=history,seconds=base_seconds+monotonic()-start,
+                    algorithmId=ALGORITHM_ID,algorithmVersion=opts.get('algorithmVersion') or 1,
+                    **({'trainingStopReason':training_stop_reason} if training_stop_reason else {}),
+                    **(extra or {}))
         cur.execute("UPDATE ag_catalog.trading_lifecycle_runs SET data_provenance=jsonb_set(data_provenance,'{search}',%s) WHERE lifecycle_run_id=%s RETURNING data_provenance->>'control' AS control",(Jsonb(search),study_id))
         if cur.fetchone()['control']=='stopping':
             cur.execute("UPDATE ag_catalog.trading_lifecycle_runs SET data_provenance=jsonb_set(data_provenance,'{control}','\"paused\"') WHERE lifecycle_run_id=%s",(study_id,))
@@ -241,6 +253,9 @@ def evolutionary_run(db,cur,study_id,plan,scope,evaluator):
                         event.update(receipt(rec,evaluator.engine.BARS),sourceReceipt=rec['id'],reused=bool(rec.get('replayedFromCache')),status='completed')
                 except Exception as exc:
                     event.update(status='failed',reason=f'{type(exc).__name__}: {exc}'[:500])
+            if phase=='validation' and event['status']=='completed':
+                if datetime.fromisoformat(event['clock']['start'])<=datetime.fromisoformat(freeze):
+                    raise ValueError('The validation receipt starts within the training information window.')
             if not bulk:
                 event['eligibility']=study_comparisons(plan,[*events,event])[key]
                 cur.execute('UPDATE ag_catalog.trading_lifecycle_runs SET lifecycle_events=lifecycle_events||%s WHERE lifecycle_run_id=%s',
@@ -248,7 +263,7 @@ def evolutionary_run(db,cur,study_id,plan,scope,evaluator):
         events.append(event)
         return event
     # Candle-only runs evaluate every selected original before breeding.
-    first_population=(len(set([d['bot'],*opts['baseBots']])) if screen else
+    first_population=(len(set([d['bot'],*opts['baseBots']])) if screen and not opts.get('parameterAlternatives') else
                       len(d.get('screenSurvivors',{})) or opts['population'])
     # A Count finalist uses a matched control on the holdout. A candle-only finalist uses one slot.
     can_compose=any(opts.get(k) for k in ('entrySources','exitSources','entryLengths','exitLengths','allocations','stopMultiples'))
@@ -257,15 +272,21 @@ def evolutionary_run(db,cur,study_id,plan,scope,evaluator):
     if portfolio:
         reserve=portfolio['selection']['validationBudget']
     training_budget=d['budget']-reserve
-    for gen in range(len(history),opts['generations']):
+    for gen in range(len(history),len(history) if recorded_holdout else opts['generations']):
         if (history and opts['patience'] and gen>plan.get('continueThrough',-1)
-                and history[-1]['stagnant']>=opts['patience']): break
+                and history[-1]['stagnant']>=opts['patience']):
+            training_stop_reason='frontier_patience'
+            break
         prior=[e for e in events if e['phase']=='training' and e['generation']<gen]
         n=min((opts.get('offspring') or opts['population']) if gen else first_population,training_budget-len(prior))
-        if n<=0: break
+        if n<=0:
+            training_stop_reason='training_budget_exhausted'
+            break
         children=(evo.next_portfolio_population(dict(d,weightPercents=portfolio['selection']['weightPercents']),
                    portfolio['pinned'],gen,prior,n) if portfolio else evo.next_population(d,gen,prior,n))
-        if not children: break
+        if not children:
+            training_stop_reason='population_exhausted'
+            break
         if screen:
             if not checkpoint(dict(currentGeneration=gen+1,phase='training')):return False
             if any(not original_policy(child['policy']) for child in children):
@@ -305,15 +326,27 @@ def evolutionary_run(db,cur,study_id,plan,scope,evaluator):
         evo.save(directory/f'generation-{gen+1:03}.json',dict(**summary,solutions=[dict(id=r['id'],genome=r['genome'],
             status=r['status'],metrics=r.get('metrics'),reason=r.get('reason'),sourceReceipt=r.get('sourceReceipt')) for r in trained]))
         if not checkpoint(): return False
-        if opts['patience'] and stagnant>=opts['patience']: break
-    training=evo.selectable([e for e in events if e['phase']=='training'],d['objectives'],d['limits'])
+        if opts['patience'] and stagnant>=opts['patience']:
+            training_stop_reason='frontier_patience'
+            break
+    training_events=[event for event in events if event['phase']=='training']
+    if training_stop_reason is None:
+        training_stop_reason=('training_budget_exhausted' if len(training_events)>=training_budget else 'generation_limit')
+    training=evo.selectable(training_events,d['objectives'],d['limits'])
+    training_counts=dict(budget=training_budget,attempted=len(training_events),eligible=len(training),
+                         completed=sum(event['status']=='completed' for event in training_events),
+                         controls=sum(bool(event.get('controlBaseline')) for event in training_events),
+                         reused=sum(bool(event.get('reused')) for event in training_events))
     if not validation_start:
         survivors=evo.select_parents(training,opts['population'],include_zero_fills=True)
         evo.save(directory/'research-selection.json',dict(through=train_end,qualification='in_sample',objectives=d['objectives'],
                  genomes=[r['genome'] for r in survivors],evaluated=len(events)))
-        checkpoint(dict(phase='finished',qualification='in_sample',survivors=[r['id'] for r in survivors]))
-        return True
-    if portfolio:
+        return checkpoint(dict(phase='finished',qualification='in_sample',survivors=[r['id'] for r in survivors],
+                               stopReason=training_stop_reason,trainingCounts=training_counts))
+    if recorded_holdout is not None:
+        eligible_by_id={row['id']:row for row in training}
+        frozen=[eligible_by_id[receipt_id] for receipt_id in recorded_holdout['trainingReceipts']]
+    elif portfolio:
         ranked=evo.select_parents(training,len(training),include_zero_fills=True)
         # Give distinct constituent sets a chance to validate before another weighting of the same set.
         by_members={}
@@ -331,7 +364,12 @@ def evolutionary_run(db,cur,study_id,plan,scope,evaluator):
             family=[r for r in training if r['genome']['category']==category and r['eligibility']['eligibleForValidation']]
             frozen.extend(evo.select_parents(family,1,include_zero_fills=True))
         if len(frozen)>reserve//2: frozen=evo.select_parents(frozen,reserve//2,include_zero_fills=True)
-    evo.save(directory/'frozen-selection.json',dict(trainingThrough=train_end,validation=[opts['validationStart'],d['last']],
+    holdout=dict(trainingThrough=train_end,evidenceCutoff=freeze,first=validation_start,last=d['last'],
+                 trainingReceipts=[e['id'] for e in frozen])
+    if recorded_holdout is not None and holdout!=recorded_holdout:
+        raise ValueError('The saved holdout selection or cutoff changed.')
+    if not checkpoint(dict(phase='validation',holdout=holdout)):return False
+    evo.save(directory/'frozen-selection.json',dict(trainingThrough=train_end,evidenceCutoff=freeze,validation=[opts['validationStart'],d['last']],
                                         objectives=d['objectives'],constraints=d['limits'],genomes=[e['genome'] for e in frozen],
                                         evidenceReference=reference,models=plan['models'],execution=plan['strategy'],validationMode='fresh_account',
                                         qualification='insufficient_independent_evidence'))
@@ -340,11 +378,11 @@ def evolutionary_run(db,cur,study_id,plan,scope,evaluator):
         validated={e['genome']['id'] for e in events if e['phase']=='validation'}
         pending=[row['genome'] for row in frozen if row['genome']['id'] not in validated]
         if pending:
-            if not checkpoint(dict(phase='validation')):return False
+            if not checkpoint(dict(phase='validation',holdout=holdout)):return False
             runs=run_batch(evaluator,[g['strategy'] for g in pending],validation_start,d['last'],plan['strategy']['startingCapital'])
             compiled.update((g['id'],run) for g,run in zip(pending,runs,strict=True))
     for row in frozen:
-        if not checkpoint(dict(phase='validation')): return False
+        if not checkpoint(dict(phase='validation',holdout=holdout)): return False
         saved=len(events)
         event=assess(row['genome'],len(history),'validation',reserve)
         if bulk and len(events)>saved:
@@ -352,7 +390,8 @@ def evolutionary_run(db,cur,study_id,plan,scope,evaluator):
             cur.execute('UPDATE ag_catalog.trading_lifecycle_runs SET lifecycle_events=lifecycle_events||%s WHERE lifecycle_run_id=%s',
                         (Jsonb([event]),study_id))
     final=[dict(id=e['id'],genome=e['genome'],metrics=e.get('metrics'),status=e['status'],
-                sourceReceipt=e.get('sourceReceipt'),reason=e.get('reason'),eligibility=e.get('eligibility'))
+                sourceReceipt=e.get('sourceReceipt'),reason=e.get('reason'),eligibility=e.get('eligibility'),
+                controlBaseline=bool(e.get('controlBaseline')))
            for e in events if e['phase']=='validation']
     evo.save(directory/'validation.json',dict(ticker=ticker,trainingThrough=train_end,validation=final,
                          evidence='Internal chronological holdout on previously examined annual history.'))
@@ -361,8 +400,12 @@ def evolutionary_run(db,cur,study_id,plan,scope,evaluator):
         import json
         master.execute('INSERT OR REPLACE INTO quant_evolution_study VALUES(?,?,?,?,?)',
                        (str(study_id),ticker,json.dumps(d),json.dumps(history),json.dumps(final)))
-    checkpoint(dict(phase='finished',frozen=[e['genome']['id'] for e in frozen]))
-    return True
+    validation_counts=dict(budget=reserve,attempted=len(final),completed=sum(
+        row['status']=='completed' and not row['controlBaseline'] for row in final))
+    return checkpoint(dict(phase='finished',holdout=holdout,frozen=[e['genome']['id'] for e in frozen],
+                           trainingCounts=training_counts,validationCounts=validation_counts,
+                           stopReason='validation_complete' if validation_counts['completed'] else
+                           'validation_incomplete' if frozen else 'no_validation_candidates'))
 
 
 def commitment(fills, start, end, *, include_peak=False, count_add_orders=(), reduction_orders=(), opening_fills=()):

@@ -100,7 +100,8 @@ class QuantStudyTests(TestCase):
                        dict(volatilityArms=[{}]),dict(alternatives={'length':[2,3]}),
                        dict(first='2026-11-30'),dict(timeframe='5Min'),dict(budget=5)):
             self.assertFalse(_comparison_member(dict(d,**change)))
-        for change in (dict(validationStart='2026-09-22'),dict(generations=2),dict(entryLengths=[10])):
+        for change in (dict(validationStart='2026-09-22'),dict(generations=2),dict(entryLengths=[10]),
+                       dict(parameterValues={'emaFast':15}),dict(parameterAlternatives={'emaSlow':[30]})):
             self.assertFalse(_comparison_member(dict(d,evolution=dict(d['evolution'],**change))))
         self.assertTrue(_comparison_member(dict(d,evolution=None,timeframe='5Min',screenBots=['b','c','d'])))
 
@@ -229,9 +230,9 @@ class QuantStudyTests(TestCase):
         from app.python_models.trading_contract import TradingBoundaryError
         study=StudyDefinition(name='Starter parameter study',ticker='SPY',bot=STARTER_BOT,first='2025-01-02',
             last='2026-11-30',alternatives={},budget=24,periodMode='bot_only',
-            evolution={'generations':2,'population':4,'baseBots':[], 'parameterAlternatives':{
-                'emaFast':[8,12],'macdFast':[8,12],'macdSignal':[7,9],'bollingerWindow':[18,20],
-                'bollingerStdev':[1.8,2.0],'vwapTolerance':[0.0,0.25],'atrMultiple':[1.5,2.0]}})
+             evolution={'generations':2,'population':4,'baseBots':[], 'parameterAlternatives':{
+                 'emaFast':[8,12],'macdFast':[8,12],'macdSignal':[7,9],'bollingerWindow':[18,20],
+                 'vwapTolerance':[0.0,0.25],'atrMultiple':[1.5,2.0]}})
         validate_evolution(study,[],set(optimizer_daily_roster({'botRoster':[]})),None)
         bad=study.model_copy(update={'evolution':study.evolution.model_copy(update={
             'parameterAlternatives':{'vwapTolerance':[3.0]}})})
@@ -246,6 +247,208 @@ class QuantStudyTests(TestCase):
         self.assertEqual(tuned[0]['strategy']['bot'],STARTER_BOT)
         self.assertEqual(tuned[0]['strategy']['engine'],STARTER_BOT)
         self.assertEqual(tuned[0]['strategy']['settings']['strategy']['entry']['rules'][0]['fastLength'],8)
+
+    def test_parameter_combinations_are_validated_together_and_diagnostic_fields_stay_fixed(self):
+        from app.python_models.indicator_bot_rules import STARTER_BOT, parameter_contract
+        from app.python_models.quant_count_studies import StudyDefinition, validate_evolution, optimizer_daily_roster
+        from app.python_models.trading_contract import TradingBoundaryError
+        study=StudyDefinition(name='Starter parameter validation',ticker='SPY',bot=STARTER_BOT,first='2025-01-02',
+            last='2026-11-30',alternatives={},budget=24,periodMode='bot_only',
+            evolution={'generations':2,'population':4,'baseBots':[]})
+        roster=set(optimizer_daily_roster({'botRoster':['ema_crossover','donchian_breakout']}))
+        for single in ({'smaFast':[40]},{'smaSlow':[35]}):
+            candidate=study.model_copy(update={'evolution':study.evolution.model_copy(
+                update={'parameterAlternatives':single})})
+            validate_evolution(candidate,[],roster,None)
+        bad=study.model_copy(update={'evolution':study.evolution.model_copy(update={
+            'parameterAlternatives':{'smaFast':[40],'smaSlow':[35]}})})
+        with self.assertRaisesRegex(TradingBoundaryError,'smaSlow must be greater than smaFast'):
+            validate_evolution(bad,[],roster,None)
+        diagnostic=next(field for field in parameter_contract(STARTER_BOT)['fields']
+                        if field['key']=='bollingerStdev')
+        self.assertFalse(diagnostic['searchable'])
+        self.assertIn('not the strategy decision',diagnostic['reason'])
+        bad=study.model_copy(update={'evolution':study.evolution.model_copy(update={
+            'parameterAlternatives':{'bollingerStdev':[1.8]}})})
+        with self.assertRaisesRegex(TradingBoundaryError,'fixed only'):
+            validate_evolution(bad,[],roster,None)
+
+    def test_fixed_non_default_parameters_survive_genome_assembly_without_search_genes(self):
+        from app.python_models.indicator_bot_rules import STARTER_BOT
+        from app.python_models.quant_count_studies import StudyDefinition
+        with patch.object(sys,'path',[str(DATA),*sys.path]):
+            from evolve_frogtrader import next_population
+        study=StudyDefinition(name='Fixed starter settings',ticker='SPY',bot=STARTER_BOT,first='2025-01-02',
+            last='2026-11-30',alternatives={},budget=24,periodMode='bot_only',
+            evolution={'generations':1,'population':4,'baseBots':[],
+                       'parameterValues':{'emaFast':15,'emaSlow':30}})
+        children=next_population(study.model_dump(),0,[],4)
+        self.assertEqual(len(children),1)
+        child=children[0]
+        self.assertEqual(child['parameters']['emaFast'],15)
+        self.assertEqual(child['parameters']['emaSlow'],30)
+        self.assertNotIn('param:emaFast',child['genes'])
+        rule=child['strategy']['settings']['strategy']['entry']['rules'][0]
+        self.assertEqual((rule['fastLength'],rule['length']),(15,30))
+
+    def test_fixed_parameters_survive_saved_view_as_effective_configuration(self):
+        from app.python_models.indicator_bot_rules import STARTER_BOT
+        from app.python_models.quant_count_studies import StudyDefinition, saved_view
+        from app.python_models.quant_optimization import DesignQuery
+        with patch.object(sys,'path',[str(DATA),*sys.path]):
+            from evolve_frogtrader import next_population
+        definition=StudyDefinition(name='Fixed readback',ticker='SPY',bot=STARTER_BOT,first='2026-01-02',
+            last='2026-11-30',alternatives={},budget=24,periodMode='bot_only',
+            evolution={'generations':1,'population':4,'baseBots':[],
+                       'parameterValues':{'emaFast':15,'emaSlow':30}}).model_dump(mode='json')
+        child=next_population(definition,0,[],4)[0]
+        event={'id':'r','status':'completed','phase':'training','generation':0,'genome':child,
+               'metrics':{'pnl':100.,'drawdown':.01,'peak_commitment':1000.,'fees':1.},
+               'equity':[{'session':'2026-11-30','equity':100100.}],'months':{'2026-11':100.},'fills':[],
+               'clock':{'start':'2026-11-01','end':'2026-11-30'}}
+        plan={'methodology':'evolution','definition':definition,'candidates':[],
+              'strategy':{'startingCapital':100000,'bot':STARTER_BOT},'models':{'directional':[],'volatility':[]},
+              'coverage':{},'reference':'x','search':{'generations':[]}}
+        study={'id':'study','status':'completed','design':plan,'receipts':[event],'error_code':None}
+        view=saved_view(study,DesignQuery(projectId='p',deckId='d',cardId='c',ticker='SPY',
+                                          objectives={'pnl':'max'}))
+        self.assertEqual(view['configurations']['r']['emaFast'],15)
+        self.assertEqual(view['configurations']['r']['emaSlow'],30)
+        self.assertNotIn('param:emaFast',view['configurations']['r'])
+        self.assertIn('emaFast',view['parameters'])
+        self.assertEqual(view['parameterLabels']['emaFast'],'EMA fast')
+        self.assertEqual([row['id'] for row in view['rows']],['r'])
+
+    def test_parameter_contract_covers_a_registered_template_and_rejects_donor_mixing(self):
+        from app.python_models.indicator_bot_rules import parameter_contract
+        from app.python_models.quant_count_studies import StudyDefinition, validate_evolution, optimizer_daily_roster
+        from app.python_models.trading_contract import TradingBoundaryError
+        self.assertEqual([field['key'] for field in parameter_contract('ema_crossover')['fields']],
+                         ['length','fastLength'])
+        study=StudyDefinition(name='EMA fixed fast length',ticker='SPY',bot='ema_crossover',first='2025-01-02',
+            last='2026-11-30',alternatives={},budget=24,periodMode='bot_only',
+            evolution={'generations':2,'population':4,'baseBots':[],
+                       'parameterValues':{'fastLength':10},'parameterAlternatives':{'length':[20,30]}})
+        roster=set(optimizer_daily_roster({'botRoster':['ema_crossover','donchian_breakout']}))
+        validate_evolution(study,[],roster,None)
+        mixed=study.model_copy(update={'evolution':study.evolution.model_copy(
+            update={'entrySources':['donchian_breakout']})})
+        with self.assertRaisesRegex(TradingBoundaryError,'cannot be combined'):
+            validate_evolution(mixed,[],roster,None)
+
+    def test_evolution_plan_versions_new_method_without_changing_the_requested_definition(self):
+        import json
+        from app.python_models.indicator_bot_rules import STARTER_BOT
+        from app.python_models.quant_count_studies import StudyDefinition, plan
+        scope=json.loads((DATA/'scope.json').read_bytes())
+        sessions=scope['scoredSessions']
+        study=StudyDefinition(name='Versioned starter study',ticker='SPY',bot=STARTER_BOT,
+            first=sessions[-30],last=sessions[-1],alternatives={},budget=24,periodMode='bot_only',
+            evolution={'generations':2,'population':4,'baseBots':[],'parameterValues':{'emaFast':15}})
+        preview=plan(study,scope)
+        self.assertEqual(preview['definition']['evolution']['algorithmVersion'],2)
+        self.assertIsNone(preview['requestedDefinition']['evolution'].get('algorithmVersion'))
+        self.assertEqual(preview['definition']['evolution']['parameterValues'],{'emaFast':15})
+        self.assertEqual(preview['definition']['evolution']['baseBots'],[])
+
+    def test_every_searchable_parameter_has_a_signal_or_exit_witness(self):
+        import json
+        from app.python_models.indicator_bot_rules import (
+            TEMPLATES, apply_template_parameters, parameter_contract, registered_daily_config,
+        )
+        from app.python_models.quant_pine import _signals
+        root=DATA/'market'
+        markets={path.stem.split('-')[0]:json.loads(path.read_text())['rows']
+                 for path in sorted(root.glob('*-daily.json'))}
+        starts=(300,400,600,800)
+        def candidates(field):
+            default=field['default']; low,high=field['bounds']
+            steps=((1,-1,2,-2,3,-3,4,-4,5,-5) if field['type']=='integer'
+                   else (default*.1+.1,-(default*.1+.1),.5,-.5,1,-1,2,-2,5,-5))
+            values=[]
+            for step in steps:
+                value=round(default+step) if field['type']=='integer' else default+step
+                if low<=value<=high and value!=default and value not in values:
+                    values.append(value)
+            return values
+        missing=[]; bases={}
+        for bot in TEMPLATES:
+            contract=parameter_contract(bot)
+            for field in contract['fields']:
+                if not field['searchable']:
+                    continue
+                base=registered_daily_config(bot)
+                found=None
+                for symbol,bars in markets.items():
+                    for start in starts:
+                        if len(bars)-start<40:
+                            continue
+                        key=(bot,symbol,start)
+                        if key not in bases:
+                            try:
+                                bases[key]=_signals(symbol,bars,start,base)[0]
+                            except Exception:
+                                bases[key]=None
+                        before=bases[key]
+                        if before is None:
+                            continue
+                        for value in candidates(field):
+                            try:
+                                rules=apply_template_parameters(bot,base['settings']['strategy'],
+                                                                {field['key']:value})
+                            except (TypeError,ValueError):
+                                continue
+                            config=dict(base);config['settings']=dict(
+                                base['settings'],strategy=rules.model_dump(mode='json'))
+                            try:
+                                after,_=_signals(symbol,bars,start,config)
+                            except (TypeError,ValueError):
+                                continue
+                            if after['entry']!=before['entry'] or after['exit']!=before['exit']:
+                                found=(symbol,start,value);break
+                        if found:
+                            break
+                    if found:
+                        break
+                if not found:
+                    missing.append((bot,field['key']))
+        self.assertEqual(missing,[])
+
+    def test_builtin_setting_parameter_contracts_change_the_actual_program_or_sizing(self):
+        import json
+        from app.python_models.indicator_bot_rules import (
+            apply_setting_parameters, parameter_contract,
+        )
+        from app.python_models.quant_pine import _signals
+        from app.python_models.workbench_bots import BotSettings
+        bars=json.loads((DATA/'market'/'GLD-daily.json').read_text())['rows']
+        changes={
+            'channel_20_10':{'system':2,'atrLength':21,'unitRiskPercent':1.5,
+                             'stopN':3.0,'addN':1.0,'maxUnits':5},
+            'supertrend_long':{'trendLength':12,'trendMultiplier':4.0},
+        }
+        for bot in changes:
+            base={'bot':bot,'engine':bot,'settings':BotSettings().model_dump(mode='json'),'allocation':None}
+            before,_=_signals('GLD',bars,300,base)
+            for field in parameter_contract(bot)['fields']:
+                after_config=dict(base)
+                after_config['settings']=apply_setting_parameters(
+                    bot,base['settings'],{field['key']:changes[bot][field['key']]})
+                after,_=_signals('GLD',bars,300,after_config)
+                self.assertTrue(any(before.get(key)!=after.get(key) for key in
+                                    ('entry','exit','atr','risk','units','addN','stopN')),
+                                (bot,field['key']))
+
+    def test_stop_alternatives_and_contract_stop_parameter_cannot_both_apply(self):
+        from app.python_models.quant_count_studies import StudyDefinition, validate_evolution, optimizer_daily_roster
+        from app.python_models.trading_contract import TradingBoundaryError
+        study=StudyDefinition(name='Turtle stop conflict',ticker='SPY',bot='channel_20_10',first='2026-01-02',
+            last='2026-11-30',alternatives={},budget=24,periodMode='bot_only',
+            evolution={'generations':2,'population':4,'baseBots':[],
+                       'parameterValues':{'stopN':3.0},'stopMultiples':[2.0]})
+        with self.assertRaisesRegex(TradingBoundaryError,'instead of ATR stop'):
+            validate_evolution(study,[],set(optimizer_daily_roster(
+                {'botRoster':['channel_20_10']})),None)
 
     def test_mcp_campaign_requires_quant_and_declines_mixed_arguments(self):
         import asyncio
@@ -643,6 +846,53 @@ class QuantStudyTests(TestCase):
             self.assertEqual(select({'peak_commitment':'min'},{}),['small'])
             self.assertEqual(select({'pnl':'max'},{'peak_commitment':(None,50)}),['small'])
             self.assertEqual({r['genome']['id'] for r in next(evo.fronts(evo.selectable(records,{'pnl':'max','peak_commitment':'min'},{})))},{'large','small'})
+        finally:
+            sys.path.remove(str(DATA))
+    def test_training_objectives_change_offspring_but_validation_rows_never_do(self):
+        sys.path.insert(0,str(DATA))
+        try:
+            import evolve_frogtrader as evo
+            records=[
+                dict(genome={'id':'profit','genes':{'x':0}},status='completed',metrics={'pnl':10.,'risk':5.}),
+                dict(genome={'id':'safer','genes':{'x':1}},status='completed',metrics={'pnl':9.,'risk':1.}),
+            ]
+            definition={'ticker':'SPY','evolution':{'seed':443,'population':1,'tournament':2,
+                                                     'crossover':0,'mutation':0},'limits':{}}
+            def run(objectives,extra=()):
+                return evo.breed_population(dict(definition,objectives=objectives),{'x':[0,1]},[],1,
+                    [*records,*extra],1,lambda genes,parents:{'id':'child-'+str(genes['x']),'genes':dict(genes),'parents':parents})
+            profit=run({'pnl':'max'})
+            self.assertEqual(profit[0]['genes'],{'x':0})
+            self.assertEqual(profit[0]['parents'],['profit'])
+            self.assertEqual(run({'risk':'min'})[0]['genes'],{'x':1})
+            holdout=dict(records[1],phase='validation',genome={'id':'held-out','genes':{'x':1}},
+                         metrics={'pnl':100.,'risk':0.})
+            self.assertEqual(run({'pnl':'max'},[holdout]),profit)
+            self.assertEqual(run({'pnl':'max'}),profit)
+        finally:
+            sys.path.remove(str(DATA))
+    def test_split_front_crowding_keeps_extremes_and_a_default_search_value_adds_no_candidate(self):
+        from app.python_models.indicator_bot_rules import STARTER_BOT
+        from app.python_models.quant_count_studies import StudyDefinition
+        sys.path.insert(0,str(DATA))
+        try:
+            import evolve_frogtrader as evo
+            records=[dict(genome={'id':name},status='completed',
+                          metrics={'pnl':pnl,'risk':risk})
+                     for name,pnl,risk in [('a',10.,1.),('b',8.,4.),('c',1.,10.)]]
+            selected=evo.selectable(records,{'pnl':'max','risk':'max'}, {})
+            first=next(evo.fronts(selected))
+            self.assertEqual({row['genome']['id'] for row in first},{'a','b','c'})
+            survivors=evo.select_parents(selected,2,include_zero_fills=True)
+            self.assertEqual([row['genome']['id'] for row in survivors],['a','c'])
+            study=StudyDefinition(name='Default search duplicate',ticker='SPY',bot=STARTER_BOT,first='2025-01-02',
+                last='2026-11-30',alternatives={},budget=24,periodMode='bot_only',
+                evolution={'generations':1,'population':4,'baseBots':[],
+                           'parameterAlternatives':{'emaFast':[12,13]}})
+            children=evo.next_population(study.model_dump(),0,[],4)
+            self.assertEqual(len(children),2)
+            self.assertEqual(len({child['id'] for child in children}),2)
+            self.assertEqual({child['parameters']['emaFast'] for child in children},{12,13})
         finally:
             sys.path.remove(str(DATA))
     def test_inactive_choices_do_not_charge_another_slot(self):

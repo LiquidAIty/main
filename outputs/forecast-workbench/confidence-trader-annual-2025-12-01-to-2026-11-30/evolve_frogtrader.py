@@ -81,7 +81,8 @@ def design_space(definition):
             'entryLength':[None,*e['entryLengths']], 'exitLength':[None,*e['exitLengths']],
             'allocation':[None,*e.get('allocations',[])],'stopMultiple':[None,*e.get('stopMultiples',[])]}
     for key, values in (e.get('parameterAlternatives') or {}).items():
-        space['param:'+key]=[None,*values]
+        options=values if e.get('algorithmVersion') == 2 else [None,*values]
+        space['param:'+key]=list(dict.fromkeys(options))
     return space
 
 
@@ -91,7 +92,15 @@ def assemble(definition,genes,parents):
         source=definition['screenSurvivors'][genes['sourceReceipt']]
         g=genome(copy.deepcopy(source['strategy']),policy,parents,composed=source['composed'])
         return dict(g,genes={**genes,'baseBot':source['baseBot']})
+    evolution=definition.get('evolution') or {}
+    declared_parameters=bool(evolution.get('parameterAlternatives') or evolution.get('parameterValues'))
+    contract_bot=definition['bot']
     bot=genes['baseBot']; config=copy.deepcopy(runs.baseline_config(bot))
+    if declared_parameters and (bot!=contract_bot or
+            genes.get('entrySource') or genes.get('exitSource') or
+            genes.get('entryLength') is not None or genes.get('exitLength') is not None or
+            genes.get('stopMultiple') is not None):
+        return None
     if genes.get('forecastRoster')=='reduced':
         policy=recipe({**asdict(policy),'omit':sorted(set(policy.omit)|set(definition['evolution']['rosterOmissions']))})
     rules=as_rules(config); changed=False
@@ -116,22 +125,34 @@ def assemble(definition,genes,parents):
         if rules and rules.get('atrStop') is not True:
             rules['atrStop']=True
             changed=True
-    parameter_values={key[6:]:value for key,value in genes.items() if key.startswith('param:') and value is not None}
-    parameter_changed=bool(parameter_values)
-    if parameter_values:
+    parameter_values={}
+    if declared_parameters:
+        from app.python_models.indicator_bot_rules import (
+            apply_setting_parameters, apply_template_parameters, default_parameter_values,
+        )
+        parameter_values=default_parameter_values(contract_bot)
+        parameter_values.update(evolution.get('parameterValues') or {})
+        parameter_values.update({key[6:]:value for key,value in genes.items()
+                                 if key.startswith('param:') and value is not None})
         try:
-            from app.python_models.indicator_bot_rules import apply_template_parameters
-            rules=apply_template_parameters(bot,rules or TEMPLATES[bot]['template'],parameter_values).model_dump(mode='json')
+            if contract_bot in TEMPLATES:
+                rules=apply_template_parameters(contract_bot,rules or TEMPLATES[contract_bot]['template'],
+                                                parameter_values).model_dump(mode='json')
+            else:
+                config['settings']=apply_setting_parameters(contract_bot,config['settings'],parameter_values)
             changed=True
         except (ValueError,KeyError,IndexError,TypeError):
             return None
     if changed:
-        if not parameter_changed:
+        if not declared_parameters:
             if bot in SCOPE['cashSizingStudyBots']: config['allocation']=SCOPE['cashSizingStudyAllocation']*100
             config.update(bot='evolved',engine='custom_indicator')
-        config['settings']['strategy']=StrategyRules.model_validate(rules).model_dump(mode='json')
+        if contract_bot in TEMPLATES or not declared_parameters:
+            config['settings']['strategy']=StrategyRules.model_validate(rules).model_dump(mode='json')
     if genes['allocation'] is not None: config['allocation']=genes['allocation']
     g=genome(config,policy,parents,composed=changed or genes['allocation'] is not None or genes['stopMultiple'] is not None)
+    if declared_parameters:
+        g['parameters']=parameter_values
     if definition.get('periodMode')=='bot_only':
         g['id']=stable_id([bot,g['id']])
     return dict(g,genes=genes)
@@ -156,6 +177,11 @@ def next_population(definition,generation,records,count):
     """Sample the declared space without constructing its Cartesian product."""
     space=design_space(definition)
     base={k:v[0] for k,v in space.items()}
+    options=definition['evolution']
+    if not generation and options.get('algorithmVersion') == 2 and options.get('parameterAlternatives'):
+        from app.python_models.indicator_bot_rules import parameter_seed
+        base.update({'param:'+key:value for key,value in parameter_seed(
+            definition['bot'],options.get('parameterValues') or {},options['parameterAlternatives']).items()})
     if definition.get('screenSurvivors'):
         seeds=[dict(base,sourceReceipt=key) for key in space['sourceReceipt']]
         return breed_population(definition,space,seeds,generation,records,count,
@@ -175,10 +201,13 @@ def next_population(definition,generation,records,count):
 def breed_population(definition,space,seeds,generation,records,count,build):
     e=definition['evolution']
     rng=random.Random(f"{e['seed']}/{definition['ticker']}/{generation}")
-    prior=selectable(records,definition['objectives'],definition['limits'])
+    # Only completed training observations may steer the next generation.
+    # Validation rows remain readable evidence and never enter this mating pool.
+    training=[row for row in records if row.get('phase','training')=='training']
+    prior=selectable(training,definition['objectives'],definition['limits'])
     pool=select_parents(prior,e['population'],include_zero_fills=True)
     if generation and not pool: return []
-    seen={r['genome']['id'] for r in records}; children=[]
+    seen={r['genome']['id'] for r in training}; children=[]
 
     def tournament():
         sample=rng.sample(pool,min(len(pool),e['tournament']))

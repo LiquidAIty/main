@@ -30,10 +30,15 @@ export async function submitWithReceipt(scope:Scope,studyId:string,definition:De
 }
 
 type Alternatives=Record<string,(string|number)[]>;
+type ParameterField={key:string;label:string;type:'integer'|'number';default:number;bounds:[number,number];
+  searchable:boolean;reason?:string|null};
+type ParameterContract={version:string;bot:string;evaluator:string;searchable:boolean;fields:ParameterField[];
+  maxParametersPerStudy:number;maxAlternativesPerParameter:number;reason?:string};
 type DateWindow={first:string;last:string};
 type Limits=Record<string,[number|null,number|null]>;
 type Evolution={population:number;generations:number;crossover:number;mutation:number;tournament:number;cores:number;seed:number;
-  patience:number;validationStart:string|null;offspring?:number;rosterOmissions?:string[];baseBots?:string[];entrySources:string[];exitSources:string[];entryLengths:number[];exitLengths:number[];allocations?:number[];stopMultiples?:number[]};
+  patience:number;validationStart:string|null;offspring?:number;rosterOmissions?:string[];baseBots?:string[];entrySources:string[];exitSources:string[];entryLengths:number[];exitLengths:number[];allocations?:number[];stopMultiples?:number[];
+  parameterValues?:Record<string,number>;parameterAlternatives?:Record<string,number[]>;algorithmVersion?:number};
 type Definition={name:string;ticker:string;bot:string;first:string;last:string;budget:number;
   evolution?:Evolution|null;alternatives:Alternatives;objectives:Record<string,string>;limits:Limits;
   countProfile?:'profit16'|'legacy';timeframe?:string;screenBots?:string[];periodMode?:'saved_count'|'bot_only';parentStudyId?:string|null;countWindow?:DateWindow|null;replayFrom?:string|null};
@@ -44,7 +49,8 @@ type Catalog={annualName?:string;defaultCampaignId?:string|null;annualStudies?:R
   bots:string[];sessions:string[];botSessions?:Record<string,string[]>;metrics:Record<string,string>;
   recentSessions?:Record<string,string[]>;
   intraday?:{bots:string[];period:[string,string];coverage:Record<string,{complete:number;sessions:number}>;engine:string};
-  objectives:Record<string,string>;parameterStatus?:{fixed:string[];researchOnly:string[];requiresImplementation:string[]}};
+  objectives:Record<string,string>;parameterStatus?:{fixed:string[];researchOnly:string[];requiresImplementation:string[]};
+  parameterContracts?:Record<string,ParameterContract>};
 type Preview={executionEngine?:string;requested:number;distinct:number;reused:number;new:number;method?:string;existingStudyId?:string;existingName?:string;initialBots?:number;inheritedConfigurations?:number;
   baselineAdded?:boolean;
   coverage?:{marketAvailable:string[];forecastEvaluation:string[]|null;evaluationSessions:number;marketBarsBeforeStart:number;newForecasts:number};
@@ -72,7 +78,8 @@ const choices:Record<string,string>={agreement_double:'Both GARCH votes double t
 
 function evolutionDefaults(botOnly:boolean):Evolution{
   return {population:6,generations:3,crossover:.8,mutation:.35,tournament:2,cores:1,seed:443,patience:2,
-    validationStart:null,entrySources:[],exitSources:[],entryLengths:[],exitLengths:[],allocations:botOnly?[10,25]:[]};
+    validationStart:null,entrySources:[],exitSources:[],entryLengths:[],exitLengths:[],allocations:botOnly?[10,25]:[],
+    parameterValues:{},parameterAlternatives:{}};
 }
 
 async function request<T>(scope:Scope,body:object,signal?:AbortSignal):Promise<T>{
@@ -221,6 +228,18 @@ export function QuantStudyControls({scope,selected,reference,onOpen,studySlot,an
   const continuing=!!definition?.replayFrom;
   const defaults=studied?{...catalog?.studiedProfile?.policy,opening_allocation:1,agreement_multiplier:2,pyramid_strength:1}:catalog?.defaults;
   const setEvo=(delta:Partial<Evolution>)=>{if(evo)edit({evolution:{...evo,...delta}});};
+  const parameterContract=definition&&catalog?.parameterContracts?.[definition.bot];
+  const fixedParameters=evo?.parameterValues??{};
+  const searchedParameters=evo?.parameterAlternatives??{};
+  const selectedParameterCount=new Set([...Object.keys(fixedParameters),...Object.keys(searchedParameters)]).size;
+  function changeParameterMode(key:string,mode:'default'|'fixed'|'search',defaultValue:number){
+    if(!evo)return;
+    const fixed={...fixedParameters},searched={...searchedParameters};
+    delete fixed[key];delete searched[key];
+    if(mode==='fixed')fixed[key]=defaultValue;
+    if(mode==='search')searched[key]=[];
+    setEvo({parameterValues:fixed,parameterAlternatives:searched});
+  }
   async function run(submit:boolean){
     setBusy(true);setError('');
     try{
@@ -277,7 +296,8 @@ export function QuantStudyControls({scope,selected,reference,onOpen,studySlot,an
             <label>Study name <input value={definition.name} maxLength={100} onChange={e=>edit({name:e.target.value})}/></label>
             <label>Base bot <select value={definition.bot} onChange={e=>{
               const screenBots=definition.screenBots?.filter(b=>b!==e.target.value);
-              edit({bot:e.target.value,...(screenBots&&!evo&&botOnly?{screenBots,budget:screenBots.length+1}:{})});
+              edit({bot:e.target.value,...(screenBots&&!evo&&botOnly?{screenBots,budget:screenBots.length+1}:{}),
+                ...(evo?{evolution:{...evo,parameterValues:{},parameterAlternatives:{}}}:{})});
             }}>{roster.map(b=><option key={b}>{b}</option>)}</select></label>
             <label>Study market <select value={definition.ticker} onChange={e=>{
               const ticker=e.target.value;
@@ -346,6 +366,29 @@ export function QuantStudyControls({scope,selected,reference,onOpen,studySlot,an
                 onChange={e=>{const key=`${role}Sources` as const;setEvo({[key]:e.target.checked?[...evo[key],b]:evo[key].filter(v=>v!==b)});}}/>{b.replaceAll('_',' ')}</label>)}
               <label>Alternative lengths (space separated) <input key={definition.name+role+'-length'} defaultValue={evo[`${role}Lengths`].join(' ')}
                 onBlur={e=>setEvo({[`${role}Lengths`]:e.target.value.trim().split(/[ ,]+/).filter(Boolean).map(Number)})}/></label></fieldset>)}</div>}
+            {!continuing&&parameterContract&&parameterContract.fields.length>0&&<details><summary>Bot parameters</summary>
+              <div className="lab-parameters">{parameterContract.fields.map(field=>{
+                const mode=Object.hasOwn(fixedParameters,field.key)?'fixed':Object.hasOwn(searchedParameters,field.key)?'search':'default';
+                const label=field.label;
+                return <fieldset key={field.key}><legend>{label} <small>{field.key}</small></legend>
+                  <select aria-label={label+' mode'} value={mode} disabled={mode==='default'&&selectedParameterCount>=parameterContract.maxParametersPerStudy}
+                    onChange={e=>changeParameterMode(field.key,e.target.value as 'default'|'fixed'|'search',field.default)}>
+                    <option value="default">Default</option><option value="fixed">Fixed</option>
+                    {field.searchable&&<option value="search">Search</option>}
+                  </select>
+                  {mode==='fixed'&&<input aria-label={label+' fixed value'} type="number" step={field.type==='integer'?1:'any'}
+                    min={field.bounds[0]} max={field.bounds[1]} value={fixedParameters[field.key]} onChange={e=>{
+                      if(Number.isFinite(e.target.valueAsNumber))setEvo({parameterValues:{...fixedParameters,[field.key]:e.target.valueAsNumber}});
+                    }}/>}
+                  {mode==='search'&&<input key={definition.name+'|'+field.key+'-search'} aria-label={label+' alternatives'}
+                    defaultValue={(searchedParameters[field.key]??[]).join(' ')} onBlur={e=>{
+                      const values=e.target.value.trim().split(/[ ,]+/).filter(Boolean).map(Number).filter(Number.isFinite);
+                      setEvo({parameterAlternatives:{...searchedParameters,[field.key]:values}});
+                    }}/>}
+                  {!field.searchable&&<small>{field.reason}</small>}
+                </fieldset>;
+              })}</div>
+            </details>}
           </>}
           {!botOnly&&<><div className="lab-parameters">{Object.entries(studied?catalog.studiedDomains??{}:catalog.domains).filter(([key])=>{
             if(continuing)return ['agreement_multiplier','pyramid_strength'].includes(key);

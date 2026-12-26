@@ -32,7 +32,8 @@ from app.python_models.quant_optimization import METRICS, equity_curve, frontier
 from app.python_models.quant_pine import SESSION_ENGINE
 from app.python_models.daily_strategy_rules import DISABLED_DEFAULT_DAILY_BOTS
 from app.python_models.indicator_bot_rules import (
-    DAILY_RULES, OPTIMIZER_TEMPLATE_BOTS, TEMPLATES, registered_daily_config, validate_template_parameters,
+    DAILY_RULES, OPTIMIZER_TEMPLATE_BOTS, TEMPLATES, parameter_contract,
+    registered_daily_config, validate_parameterization,
 )
 from app.python_models.quant_study_policy import EXIT_COUNT_RULES, CountStudyPolicy, PROFIT_GATE, constraint_failures, opportunity_impact, original_policy, study_comparisons
 from app.python_models.quant_study_archive import (
@@ -44,6 +45,8 @@ from app.python_models.trading_forecast_store import _require_forecast_card
 
 
 FORMAT = 'quant.count-study.v1'
+ALGORITHM_VERSION = 2
+ALGORITHM_ID = 'archive-genetic-nsga2'
 PACKAGE = Path(__file__).resolve().parent
 DATA = PACKAGE.parents[3] / 'outputs' / 'forecast-workbench' / ANNUAL_STUDY
 EXIT_COUNT_EVIDENCE = DATA/'volatility-sensitivity'/'raw-pyramid-followup'/'exit-count-study'/'evidence.json.gz'
@@ -115,6 +118,8 @@ class EvolutionSettings(BaseModel):
     allocations: list[float] = Field(default_factory=list)
     stopMultiples: list[float] = Field(default_factory=list)
     parameterAlternatives: dict[str, list[int | float]] = Field(default_factory=dict, max_length=8)
+    parameterValues: dict[str, int | float] = Field(default_factory=dict, max_length=8)
+    algorithmVersion: Literal[1, 2] | None = None
 
 
 class VolatilityArm(BaseModel):
@@ -375,6 +380,7 @@ def optimizer_roster(project, family='swing'):
     return dict(status='available',ids=ids,total=len(ids),timeframe='1Day',executionEngine=ENGINE,
                 archived=[b for b in daily_bot_roster(manifest,include_disabled=True) if b not in ids],
                 researchIds=[*daily_bot_roster(manifest,include_disabled=True),UNDERLYING],
+                parameterContracts={bot: parameter_contract(bot) for bot in ids},
                 parameterStudies={bot:TEMPLATES[bot].get('optimization') for bot in OPTIMIZER_TEMPLATE_BOTS},
                 source='Quant Optimization',method='trading.backtest with study.action plan or submit and study.originals')
 
@@ -407,7 +413,7 @@ def fixed_bot_selection(d,roster):
             and not any(d.get(k) for k in ('alternatives','volatilityArms','countWindow','replayFrom'))
             and not any(e.get(k) for k in ('entrySources','exitSources','entryLengths',
                                           'exitLengths','stopMultiples','allocations','rosterOmissions',
-                                          'parameterAlternatives')))
+                                          'parameterAlternatives','parameterValues')))
 
 
 def _matches_original(d,roster):
@@ -582,20 +588,18 @@ def validate_evolution(d,sessions,available_bots,profile):
     if any(not 2<=n<=120 for n in e.entryLengths+e.exitLengths):
         raise TradingBoundaryError('Rule lengths must be inside the executable template bounds (2–120).')
     if any(not 0<n<=100 for n in e.allocations): raise TradingBoundaryError('Opening allocation must be a positive percentage at most 100.')
-    if e.stopMultiples and d.bot not in {*TEMPLATES,'channel_20_10'}: raise TradingBoundaryError('No verified ATR stop parameter for this bot.')
+    if e.stopMultiples and d.bot != 'channel_20_10':
+        raise TradingBoundaryError('ATR stop alternatives apply only to the Turtle engine.')
     if any(not 0<n<=10 for n in e.stopMultiples): raise TradingBoundaryError('Check the ATR stop multiples (over zero, up to 10).')
-    if e.parameterAlternatives:
-        if d.bot not in OPTIMIZER_TEMPLATE_BOTS or not TEMPLATES[d.bot].get('parameters'):
-            raise TradingBoundaryError('This strategy has no declared optimizable parameter template.')
-        if len(e.parameterAlternatives)>8: raise TradingBoundaryError('Choose at most eight starter parameters for one study.')
-        for key,values in e.parameterAlternatives.items():
-            if key not in TEMPLATES[d.bot]['parameters'] or not values or len(values)>6:
-                raise TradingBoundaryError('Unknown or oversized starter parameter alternative.')
-            if any(isinstance(value,bool) or not isinstance(value,(int,float)) for value in values):
-                raise TradingBoundaryError('Starter parameter values must be finite numbers.')
-            for value in values:
-                reason=validate_template_parameters(d.bot,{key:value})
-                if reason: raise TradingBoundaryError(reason)
+    if e.parameterAlternatives or e.parameterValues:
+        reason=validate_parameterization(d.bot,e.parameterValues,e.parameterAlternatives)
+        if reason: raise TradingBoundaryError(reason)
+        if d.screenBots or e.baseBots or e.entrySources or e.exitSources or e.entryLengths or e.exitLengths:
+            raise TradingBoundaryError(
+                'Rule parameters cannot be combined with alternative base bots or donor rule groups.')
+        if e.stopMultiples:
+            raise TradingBoundaryError(
+                'Use a fixed or searched stop parameter instead of ATR stop alternatives in one study.')
 
 
 def retained_screen_survivors(parent, definition):
@@ -607,7 +611,7 @@ def retained_screen_survivors(parent, definition):
             or definition.countProfile!='profit16' or not definition.evolution):
         raise TradingBoundaryError('Use an evolutionary Profit 16 study on the same market and timeframe as the original swarm.')
     options=definition.evolution
-    if any(getattr(options, field) for field in ('baseBots','entrySources','exitSources','entryLengths','exitLengths','allocations','stopMultiples','parameterAlternatives')):
+    if any(getattr(options, field) for field in ('baseBots','entrySources','exitSources','entryLengths','exitLengths','allocations','stopMultiples','parameterAlternatives','parameterValues')):
         raise TradingBoundaryError('The inherited bot rules and allocation are pinned. Vary Count or forecast management in this study.')
     generations=source.get('search',{}).get('generations',[])
     if not generations:
@@ -636,10 +640,13 @@ def screen_plan(d,scope):
     request=d.model_dump(mode='json')
     ticker,first,last=study_interval(d)
     d=d.model_copy(update={'ticker':ticker})
+    if d.evolution and d.evolution.algorithmVersion is None:
+        d=d.model_copy(update={'evolution':d.evolution.model_copy(
+            update={'algorithmVersion':ALGORITHM_VERSION})})
     roster=optimizer_daily_roster(scope)
     if not d.evolution and UNDERLYING in [d.bot,*d.screenBots]:
         roster=[*roster,UNDERLYING]
-    if d.evolution and not d.evolution.baseBots and not d.evolution.parameterAlternatives:
+    if d.evolution and not (d.evolution.baseBots or d.evolution.parameterAlternatives or d.evolution.parameterValues):
         options=d.evolution
         additional=[bot for bot in roster if bot!=d.bot]
         holdout=2 if options.validationStart else 0
@@ -806,7 +813,7 @@ def plan(definition, scope, *, parent=None):
         if (not profile or new_evidence or not d.evolution or d.evolution.validationStart or d.calibrationThrough
                 or d.replayFrom!=scope['scoredSessions'][0] or d.first<=d.replayFrom
                 or set(d.alternatives)-{'pyramid_strength','agreement_multiplier'}
-                or any(getattr(d.evolution,key) for key in ('entrySources','exitSources','entryLengths','exitLengths','allocations','stopMultiples','rosterOmissions','parameterAlternatives'))):
+                or any(getattr(d.evolution,key) for key in ('entrySources','exitSources','entryLengths','exitLengths','allocations','stopMultiples','rosterOmissions','parameterAlternatives','parameterValues'))):
             raise TradingBoundaryError('Continuous Profit 16 starts at the saved annual open and varies only pyramid sizing during the comparison period.')
     if profile and (d.volatilityArms or d.exitCountStudy):
         raise TradingBoundaryError('Choose the studied profile alternatives for a Profit 16 comparison.')
@@ -876,10 +883,14 @@ def plan(definition, scope, *, parent=None):
         fresh=dict(forecastBars=parent['screenBars'],marketFeed=parent.get('marketFeed',scope['feed']),
                    screenSource=source_ticker,forecastFirst=first_forecast,fitnessFirst=fit_first)
         reference=digest([provenance,d.ticker,parent['screenBars'],profile['recipes'],first_forecast,fit_first])
+    if d.evolution and d.evolution.algorithmVersion is None:
+        d=d.model_copy(update={'evolution':d.evolution.model_copy(
+            update={'algorithmVersion':ALGORITHM_VERSION})})
     if d.evolution:
         validate_evolution(d,sessions,available_bots,profile)
         e=d.evolution
         return dict(format=FORMAT,profitGate=PROFIT_GATE,definition=d.model_dump(),locked=['side','timeframe']+([] if e.stopMultiples else ['risk'])+([] if e.allocations else ['base investment']),
+                    requestedDefinition=definition.model_dump(mode='json'),
                     strategy=execution,methodology='evolution',seed=e.seed,submitted=d.budget,candidates=[],
                     evidence=provenance,reference=reference,models=models,coverage=coverage,
                     **({'studiedProfile':profile} if profile else {}),**fresh)
@@ -1011,7 +1022,7 @@ def saved_view(study,query,*,frontier_only=False):
         raise TradingBoundaryError('Unknown saved study metric.')
     if any(lo is not None and hi is not None and lo>hi for lo,hi in query.limits.values()):
         raise TradingBoundaryError('A lower constraint exceeds its upper bound.')
-    configurations={}; rows=[]; detail=None
+    configurations={}; rows=[]; detail=None; parameter_columns=set()
     choices={c['id']:c for c in p['candidates']}
     # The Optimizer's feasible frontier uses measured metrics and constraints.
     # Validation eligibility and opportunity impact require complete accounts.
@@ -1021,12 +1032,36 @@ def saved_view(study,query,*,frontier_only=False):
     pilot=p.get('pilot') or {}
     pilot_ids={cell['receipt'] for cells in pilot.get('cells',{}).values() for cell in cells if cell['receipt']}
     pilot_only=query.pilotOnly and pilot.get('ticker')==d['ticker'] and bool(pilot_ids)
+    def effective_dimensions(genome):
+        genes={key:value for key,value in genome.get('genes',{}).items() if not key.startswith('param:')}
+        parameters=dict(genome.get('parameters') or {})
+        for key,value in genome.get('genes',{}).items():
+            if key.startswith('param:') and key[6:] not in parameters:
+                parameters[key[6:]]=value
+        return genes,parameters
+    def changed_dimensions(left,right):
+        left_genes,left_parameters=effective_dimensions(left)
+        right_genes,right_parameters=effective_dimensions(right)
+        return (sum(left_genes.get(key)!=right_genes.get(key) for key in set(left_genes)|set(right_genes))+
+                sum(left_parameters.get(key)!=right_parameters.get(key)
+                    for key in set(left_parameters)|set(right_parameters)))
     for event in study['receipts']:
         if event['status']!='completed': continue
         key=event['id']; choice=choices.get(key,{})
         if pilot_only and key not in pilot_ids: continue
         config=event.get('effective') if event.get('genome') else choice.get('display',choice.get('effective',{}))
-        if event.get('genome'): config={**config,**event['genome']['genes'],'family':event['genome']['category']}
+        config=dict(config or {})
+        if event.get('genome'):
+            genome=event['genome']
+            config={**config,**{k:v for k,v in genome['genes'].items() if not k.startswith('param:')},
+                    'family':genome['category']}
+            for parameter_key,value in genome['genes'].items():
+                if parameter_key.startswith('param:') and value is not None:
+                    config[parameter_key[6:]]=value
+                    parameter_columns.add(parameter_key[6:])
+            for parameter_key,value in (genome.get('parameters') or {}).items():
+                config[parameter_key]=value
+                parameter_columns.add(parameter_key)
         configurations[key]=config
         if any(values and str(config.get(k,'unspecified')) not in values for k,values in query.parameters.items()): continue
         bot=(event.get('genome',{}).get('genes',{}).get('baseBot') or choice.get('strategy',{}).get('bot') or d['bot'])+'/long'
@@ -1079,6 +1114,7 @@ def saved_view(study,query,*,frontier_only=False):
                             {**p['models'],'directional':[m for m in p['models']['directional'] if m not in ((event.get('genome') or {}).get('policy') or choice.get('policy') or {}).get('omit',())]}),
                         validation=validation+' Independent trading qualification is outstanding.',
                         eligibility=reviews[key], savedCandidate=p.get('savedSolutions',{}).get(key),
+                        parameters=event.get('genome',{}).get('parameters',{}),
                         impact=impact.get(reviews[key]['baselineId']),
                         realizedPnl=event.get('realized'),openPnl=event.get('unrealized'),
                         months=[dict(month=m,pnl=v,equity=next(x['equity'] for x in reversed(event['equity']) if x['session'].startswith(m)))
@@ -1100,9 +1136,8 @@ def saved_view(study,query,*,frontier_only=False):
                 detail['statistics']=dict(stats) if stats else None
             if event.get('genome') and not p.get('executionEngine'):
                 from statistics import median
-                center=event['genome']['genes']
                 neighbors=[r['metrics'] for r in study['receipts'] if r.get('phase')=='training' and r['status']=='completed'
-                    and sum(center.get(k)!=v for k,v in r['genome']['genes'].items())==1]
+                    and changed_dimensions(event['genome'],r['genome'])==1]
                 detail['neighborhood']=dict(trainingNeighbors=len(neighbors),
                     medianTrainingPnl=median(m['pnl'] for m in neighbors) if neighbors else None,
                     worstTrainingDrawdown=max((m['drawdown'] for m in neighbors),default=None))
@@ -1124,9 +1159,16 @@ def saved_view(study,query,*,frontier_only=False):
     market_studies=({s['definition']['ticker']:s['id'] for s in archive_examples(completed_archive())}
                     if p.get('archivedDemo') else study.get('marketStudies',{}))
     feasible=[row for row in rows if row['comparisonFilterPass'] and not constraint_failures(row,d['limits'])]
+    contract_fields={field['key']:field['label'] for field in parameter_contract(d['bot'])['fields']}
     return dict(period=[first,last],markets=list(market_studies) or [d['ticker']],marketStudies=market_studies,bots=bots,metrics=metrics,
                 accountBasis=('Shared account' if p.get('portfolio') else 'Carried positions' if d.get('replayFrom') else 'Separate cash accounts'),
-                parameters=list(STUDIED_DIMENSIONS if p.get('archivedDemo') else d['alternatives'])+(['entrySource','exitSource','family'] if d.get('evolution') else []),
+                parameters=list(dict.fromkeys([
+                    *(STUDIED_DIMENSIONS if p.get('archivedDemo') else d['alternatives']),
+                    *(['entrySource','exitSource','family'] if d.get('evolution') else []),
+                    *sorted(parameter_columns),
+                ])),
+                parameterLabels={key:contract_fields.get(key,key.replace('_',' '))
+                                 for key in sorted(parameter_columns)},
                 configurations=configurations,rows=rows,detail=detail,frontier=frontier(feasible,query.objectives),
                 feasibleIds=[row['id'] for row in feasible],
                 eligibility=reviews, eligibleIds=[row['id'] for row in eligible],
@@ -1215,6 +1257,7 @@ def read_study_summary(project, deck, card_id, study_id, *, solution=None, offse
                 engine=row['engine'],executionPath=event.get('executionPath'),metrics=metrics,
                 strategy=genome.get('strategy') or config.get('strategy') or row['strategy'],
                 policy=event.get('effective',config.get('effective')),parameters=genome.get('genes'),
+                effectiveParameters=genome.get('parameters'),
                 realizedPnl=event.get('realized'),unrealizedPnl=event.get('unrealized'),
                 fillCount=len(fills),fills=fills[offset:offset+limit],
                 nextOffset=offset+limit if offset+limit<len(fills) else None)
@@ -1327,7 +1370,8 @@ def annual_campaign_members(cur,scope,manifest):
 
 def extend_evolution(plan, receipts, budget, generations):
     d=plan['definition']; options=d.get('evolution')
-    if not options or any(row.get('phase')=='validation' for row in receipts):
+    if (not options or plan.get('search',{}).get('holdout') is not None
+            or any(row.get('phase')=='validation' for row in receipts)):
         raise TradingBoundaryError('Extend training before holdout evaluation, or derive a study with a new holdout.')
     previous=dict(budget=d['budget'],generations=options['generations'])
     budget=previous['budget'] if budget is None else budget
@@ -1440,6 +1484,7 @@ def study_action(req, *, source_turn=None, remaining_originals=None, overview=Fa
             if bundle:
                 studies=[*archive_examples(bundle),*studies]
             coverage=session_coverage()
+            optimizer_bots=optimizer_daily_roster(manifest)
             recent={}
             for symbol in coverage:
                 snapshot=_read_report(SESSION_ROOT,f'market/{symbol}/market.json')
@@ -1448,8 +1493,9 @@ def study_action(req, *, source_turn=None, remaining_originals=None, overview=Fa
                                     if SESSION_PERIOD[0]<=b['session']<=SESSION_PERIOD[1]]
             return dict(studies=studies,annualName=manifest['title'],domains=DIMENSIONS,defaults=DEFAULTS,parameterStatus=PARAMETER_STATUS,
                         defaultCampaignId=campaign,annualStudies=annual_studies,
-                        templates=[b for b in daily_bot_roster(manifest) if b in TEMPLATES],
-                        markets=manifest['symbols'],bots=daily_bot_roster(manifest),
+                        templates=[b for b in optimizer_bots if b in TEMPLATES],
+                        markets=manifest['symbols'],bots=optimizer_bots,
+                        parameterContracts={bot: parameter_contract(bot) for bot in optimizer_bots},
                         intraday=dict(bots=session_roster(),period=SESSION_PERIOD,coverage=coverage,engine=SESSION_ENGINE),
                         recentSessions=recent,
                         disabledBots=sorted(DISABLED_DEFAULT_DAILY_BOTS),

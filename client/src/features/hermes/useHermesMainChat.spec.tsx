@@ -341,6 +341,57 @@ describe('Hermes Main chat binding', () => {
     expect(visible).not.toContain('@builder answered');
   });
 
+  it('keeps a batched human prompt as the user message when the row also carries a machine-notice display kind', async () => {
+    const human = 'run that audit again, mcp should be back up';
+    const raw = [
+      '[Internal notification, not user input]',
+      '[IMPORTANT: Background process proc_abc completed normally (exit code 0).',
+      'Command: python.exe]',
+      '',
+      '[User message]',
+      human,
+    ].join('\n');
+    let submissionId = '';
+    let stored: any[] = [];
+    host.request.mockImplementation(async (method: string, params: Record<string, unknown>) => {
+      if (method === 'session.list') return { sessions: [{ id: 'main-session' }] };
+      if (method === 'session.resume') return { session_id: 'main-session', messages: [], running: false };
+      if (method === 'prompt.submit') {
+        submissionId = String(params.submission_id || '');
+        return { admission_id: 'adm-1', status: 'started' };
+      }
+      if (method === 'session.history') return { messages: stored };
+      throw new Error(`Unexpected method ${method}`);
+    });
+    const { result } = renderHook(() => useHermesMainChat('isolated-project'));
+    await waitFor(() => expect(result.current.historyLoading).toBe(false));
+
+    await act(async () => { expect(await result.current.send(human)).toBe(true); });
+    expect(result.current.messages.filter(message => message.text === human)).toHaveLength(1);
+
+    stored = [{
+      role: 'user', text: raw, row_id: 2400, display_kind: 'process_complete',
+      display_metadata: {
+        submission_id: submissionId, submission_ids: [submissionId],
+        display_text: 'Background Process Finished: python.exe',
+      },
+    }, { role: 'assistant', text: 'Audited.', row_id: 2401 }];
+    act(() => {
+      host.handlers.get('message.start')?.({ session_id: 'main-session', payload: { turn_id: 't1' } });
+      host.handlers.get('message.complete')?.({ session_id: 'main-session', payload: { text: 'Audited.', status: 'complete' } });
+    });
+    await waitFor(() => expect(result.current.messages.some(message => message.rowId === 2400)).toBe(true));
+
+    const userRows = result.current.messages.filter(message => message.role === 'user');
+    expect(userRows).toHaveLength(1);
+    expect(userRows[0]).toMatchObject({ role: 'user', text: human, submissionId, humanSubmission: true });
+    expect(result.current.messages.some(message => message.role === 'system')).toBe(false);
+    expect(result.current.messages.some(message => message.displayKind === 'process_complete')).toBe(false);
+    const visible = JSON.stringify(result.current.messages);
+    expect(visible).not.toContain('Background Process Finished');
+    expect(visible).not.toContain('[Internal notification, not user input]');
+  });
+
   it('submits repeated literal Main inputs using the native queue', async () => {
     host.request.mockImplementation(async (method: string) => {
       if (method === 'session.list') return { sessions: [{ id: 'existing' }] };
@@ -836,6 +887,58 @@ describe('Hermes Main chat binding', () => {
       .toEqual(['First prompt\n\nSecond prompt', 'Answer to the queued prompts']));
     expect(result.current.messages.filter(message => message.role === 'user')).toHaveLength(1);
     expect(result.current.messages.filter(message => message.local)).toHaveLength(0);
+  });
+
+  it('does not show the original prompt below its reply before system submission metadata arrives', async () => {
+    const prompt = 'Keep this prompt above its reply';
+    let submissionId = '';
+    let historyCalls = 0;
+    host.request.mockImplementation(async (method: string, params: Record<string, unknown>) => {
+      if (method === 'session.list') return { sessions: [{ id: 'main-session' }] };
+      if (method === 'session.resume') return { session_id: 'main-session', messages: [], running: false };
+      if (method === 'prompt.submit') {
+        submissionId = String(params.submission_id);
+        return { accepted: true };
+      }
+      if (method === 'session.history') {
+        historyCalls += 1;
+        if (historyCalls === 1) return { messages: [
+          { role: 'user', text: prompt, row_id: 1 },
+          { role: 'assistant', text: 'Stored reply', row_id: 2 },
+        ] };
+        return { messages: [
+          { role: 'user', text: prompt, row_id: 1, display_metadata: { submission_id: submissionId } },
+          { role: 'assistant', text: 'Stored reply', row_id: 2 },
+          {
+            role: 'user', text: '[IMPORTANT: Background process completed]',
+            display_kind: 'process_complete', row_id: 3,
+            display_metadata: { display_text: 'Background Process Finished' },
+          },
+        ] };
+      }
+      throw new Error('Unexpected method ' + method);
+    });
+    const { result } = renderHook(() => useHermesMainChat('isolated-project'));
+    await waitFor(() => expect(result.current.historyLoading).toBe(false));
+    await act(async () => { expect(await result.current.send(prompt)).toBe(true); });
+    act(() => {
+      host.handlers.get('message.start')?.({ session_id: 'main-session', payload: {} });
+      host.handlers.get('message.complete')?.({ session_id: 'main-session',
+        payload: { text: 'Stored reply', status: 'complete' } });
+    });
+    await waitFor(() => expect(historyCalls).toBe(1));
+    expect(result.current.messages.map(message => message.text))
+      .toEqual([prompt, 'Stored reply']);
+    expect(result.current.messages.filter(message => message.role === 'user')).toHaveLength(1);
+    act(() => host.handlers.get('session.replay_gap')?.({ session_id: 'main-session' }));
+    await waitFor(() => expect(result.current.messages.map(message => message.text))
+      .toEqual([prompt, 'Stored reply', 'Background Process Finished']));
+    expect(historyCalls).toBe(2);
+    expect(result.current.messages.at(-1)).toMatchObject({
+      role: 'system', displayKind: 'process_complete',
+    });
+    expect(result.current.messages.filter(message => message.role === 'user')).toHaveLength(1);
+    expect(host.request.mock.calls.filter(([method]) => method === 'prompt.submit')).toHaveLength(1);
   });
 
   it('does not reopen a completed Main turn when the submission acknowledgement arrives last', async () => {

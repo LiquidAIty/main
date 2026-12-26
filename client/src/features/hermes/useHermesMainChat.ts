@@ -288,10 +288,17 @@ export default function useHermesMainChat(
         ? Math.max(latest, row.timestamp) : latest
     ), Number.NEGATIVE_INFINITY);
     const lastHistoryAssistant = rows.slice().reverse().find(row => row.role === 'assistant');
-    const keptLocal = current.filter((row) => {
+    const keptLocal = current.filter((row, index) => {
       if (!row.local || row.rowId !== undefined || row.status === 'pending') return false;
       if (row.role === 'user') {
         if (!row.submissionId || historySubmissions.has(row.submissionId)) return false;
+        // The stored reply already completed this optimistic prompt. Its submission
+        // metadata can arrive with a later system row, so do not restore the prompt
+        // below that reply in the meantime.
+        if (lastHistoryAssistant && current.slice(index + 1).some(localRow => (
+          localRow.local && localRow.role === 'assistant'
+          && localRow.text === lastHistoryAssistant.text
+        ))) return false;
         // A server history already containing rows newer than this local prompt has
         // placed it. Re-appending it after those rows is stale frontend state.
         return typeof row.timestamp !== 'number' || row.timestamp >= newestHistoryTimestamp;

@@ -177,22 +177,28 @@ export function projectHermesDisplayRow(row: {
   const rawContent = typeof row.text === 'string' ? row.text
     : typeof row.content === 'string' ? row.content : '';
   const content = row.role === 'user' ? hermesVisibleUserText(rawContent) : rawContent;
+  // Hermes batches a person's prompt with automation notices in one row when the
+  // session is busy. The row keeps the prompt's submission id, so a machine-notice
+  // display kind on that row must never turn the person's own words into a system
+  // notice (which would then replace their message in the transcript).
+  const humanBatch = row.role === 'user' && content !== rawContent;
   if (row.role === 'user' && LEGACY_HEARTBEAT_ROW_RE.test(content.trim())) return null;
   if (!content.trim()) return null;
-  const machineNotice = HERMES_MACHINE_NOTICE_DISPLAY_KINDS.has(displayKind);
+  const machineNotice = HERMES_MACHINE_NOTICE_DISPLAY_KINDS.has(displayKind) && !humanBatch;
   if (!machineNotice && row.role !== 'user' && row.role !== 'assistant' && row.role !== 'system') {
     return null;
   }
-  const text = hermesTimelineDisplayText(displayKind, content, metadata);
-  const asyncResult = displayKind === 'process_complete' || displayKind === 'async_delegation_complete'
-    ? hermesAsyncResultBody(content)
-    : displayKind === 'internal_notification' && timelineDisplayText(metadata) !== undefined
-      ? content.trim() || undefined
-      : undefined;
+  const text = machineNotice ? hermesTimelineDisplayText(displayKind, content, metadata) : content;
+  const asyncResult = !machineNotice ? undefined
+    : displayKind === 'process_complete' || displayKind === 'async_delegation_complete'
+      ? hermesAsyncResultBody(content)
+      : displayKind === 'internal_notification' && timelineDisplayText(metadata) !== undefined
+        ? content.trim() || undefined
+        : undefined;
   return {
     role: machineNotice ? 'system' : row.role,
     text,
-    ...(displayKind ? { displayKind } : {}),
+    ...(machineNotice && displayKind ? { displayKind } : {}),
     ...(asyncResult ? { asyncResult } : {}),
   };
 }

@@ -17,6 +17,7 @@ type Checkpoint=[session:string,peak:number,fees:number,realized:number,grossLos
 export type Accounts=Record<string,Checkpoint[]>;
 type MarketResult={rows:Point[];timeline:Timeline;accounts:Accounts};
 type RecordRow={id:string;phase?:string;status:string;family?:string;genes?:Record<string,string|number|null>;
+  parameters?:Record<string,number|null>|null;
   strategyCategory?:string;timeframe?:string;metrics?:Record<string,number|null>};
 type Bundle={id:string;name:string;studies:Study[];matrix:boolean;sessionData?:boolean};
 export const nativeNames:Record<string,string>={
@@ -143,6 +144,10 @@ export function nativeRows(studies:(Study&{candidates:RecordRow[]})[],bundle:Bun
       point.profit_factor=m.gross_losses===0?null:m.profit_factor??
         (m.gross_wins!=null&&m.gross_losses!=null&&m.gross_losses>0?m.gross_wins/m.gross_losses:null);
       for(const [key,value] of Object.entries(trial.genes??{})){
+        if(typeof value==='number'&&Number.isFinite(value))
+          point[key.startsWith('param:')?key:'param:'+key]=value;
+      }
+      for(const [key,value] of Object.entries(trial.parameters??{})){
         if(typeof value==='number'&&Number.isFinite(value))point['param:'+key]=value;
       }
       rows.push(point);
@@ -199,6 +204,7 @@ export function useNativeTrials(scope:Scope,enabled:boolean){
   const {projectId,deckId,cardId}=scope;
   const [catalog,setCatalog]=useState<Bundle[]>([]);
   const [sessions,setSessions]=useState<Record<string,string[]>>({});
+  const [parameterLabels,setParameterLabels]=useState<Record<string,string>>({});
   const [choice,setChoice]=useState(()=>new URLSearchParams(location.search).get('quantStudy')??'');
   const [parts,setParts]=useState<Record<string,MarketResult>>({});
   const [error,setError]=useState('');
@@ -219,10 +225,13 @@ export function useNativeTrials(scope:Scope,enabled:boolean){
     if(!enabled)return;
     const controller=new AbortController();
     setError('');
-    read<{studies:Study[];botSessions?:Record<string,string[]>}>({projectId,deckId,cardId},{action:'catalog'},controller.signal).then(data=>{
+    read<{studies:Study[];botSessions?:Record<string,string[]>;parameterContracts?:Record<string,{
+      fields:{key:string;label:string}[]}>}>({projectId,deckId,cardId},{action:'catalog'},controller.signal).then(data=>{
       if(controller.signal.aborted)return;
       const available=nativeCatalog(data.studies);
       setSessions(data.botSessions??{});
+      setParameterLabels(Object.fromEntries(Object.values(data.parameterContracts??{}).flatMap(
+        contract=>contract.fields.map(field=>[field.key,field.label]))));
       if(!available.length)setError('No saved bot studies for this Quant card.');
       setChoice(prev=>prev&&(!available.length||available.some(b=>b.id===prev)||revision>0)?prev:available[0]?.id??'');
       setCatalog(previous=>{
@@ -297,5 +306,6 @@ export function useNativeTrials(scope:Scope,enabled:boolean){
     }
     return {metrics,parameters:[...parameters]};
   },[data]);
-  return {catalog,bundle,data,timeline,accounts,calendar,expected,pending,error,choose,refresh:()=>reload(n=>n+1),...dimensions};
+  return {catalog,bundle,data,timeline,accounts,calendar,expected,pending,error,choose,refresh:()=>reload(n=>n+1),
+    parameterLabels,...dimensions};
 }

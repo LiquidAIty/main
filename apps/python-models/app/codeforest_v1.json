@@ -25,7 +25,7 @@
       "metadata.read",
       "coding.read"
     ],
-    "description": "Discover the connected Codex thread and DeepSeek Harness session for this repository, including readiness, repository path, message policy and public Activity. Check the repository, branch and HEAD before sending.",
+    "description": "Discover connected coders for this repository. DeepSeek is ready only for the actual session whose CodeForest panel is open; candidates lists same-repository sessions without choosing one. Codex exposes its explicitly selected idle conversation and never creates one for discovery. Includes repository, session ID, title, harness, model, permissions, native Goal capability, task status and public Activity. Check branch and HEAD before sending.",
     "write": false,
     "inputSchema": {
       "type": "object",
@@ -472,7 +472,7 @@
       "coding.submit",
       "coding.read"
     ],
-    "description": "Send the user's requested text once to the exact repository and supported connected coder (Codex thread or DeepSeek Harness session). Use message for an ordinary question or conversational follow-up. Tasks still require local approval. A receipt is not an answer. Use coder_work_status. Never retry an uncertain delivery.",
+    "description": "Send the user's requested text once to the exact repository and currently connected coder (Codex thread or DeepSeek Harness session). Only the session selected for this repository is accepted; switching sessions never redirects an accepted request. Use message for an ordinary question or conversational follow-up. Tasks still require local approval. A receipt is not an answer. Use coder_work_status. Never retry an uncertain delivery.",
     "write": true,
     "inputSchema": {
       "type": "object",
@@ -570,7 +570,7 @@
     "scope": [
       "coding.read"
     ],
-    "description": "Read the correlated request and native coder turn or session. Only completed finalResponse is an assistant reply. Report blocked, pending and uncertain states accurately. Do not resend.",
+    "description": "Read the correlated request and its original native coder turn or session, including after the connected session changes. Only a completed finalResponse is an assistant reply. Report blocked, pending and uncertain states accurately. Do not resend.",
     "write": false,
     "inputSchema": {
       "type": "object",

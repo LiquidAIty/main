@@ -1,5 +1,5 @@
 # Entity: Automated Trading Bots
-# Relationship: Defines the executable indicator-bot rule presets (EMA, SMA, RSI, MACD, Bollinger, Donchian and volume trend) used by the registered strategy dispatch.
+# Relationship: Defines executable indicator-bot rule presets, their optimizer parameter contracts, and the registered strategy dispatch.
 # Entity: Trading
 # Relationship: Shares original completed-bar indicator comparisons with charts, trading and the Quant Optimizer.
 # Entity: EMA crossover
@@ -17,6 +17,8 @@
 # Entity: Volume trend
 # Relationship: Defines the on-balance volume crossover entry and exit preset with a 20-period window.
 
+import copy
+from itertools import product
 from functools import lru_cache
 from inspect import Parameter, signature
 from math import isfinite
@@ -121,45 +123,407 @@ def _starter_rules():
     }
 
 
-def validate_template_parameters(bot, values):
-    """Return a concise reason when a starter parameter assignment is outside its schema."""
-    if bot not in OPTIMIZER_TEMPLATE_BOTS:
-        return 'This bot has no declared optimizable rule parameters.'
-    if not isinstance(values, dict) or len(values) > 8:
-        return 'Choose at most eight starter parameters for one study.'
-    for key, value in values.items():
-        spec = STARTER_PARAMETERS.get(key)
-        if spec is None:
-            return 'Unknown starter parameter: ' + str(key)
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not isfinite(float(value)):
-            return 'Starter parameter values must be finite numbers.'
-        low, high = spec['bounds']
-        if not low <= float(value) <= high:
-            return f'{key} must be between {low} and {high}.'
-    combined = {name: spec['default'] for name, spec in STARTER_PARAMETERS.items()}
-    combined.update(values)
-    for fast, slow in (('emaFast', 'emaSlow'), ('smaFast', 'smaSlow'), ('macdFast', 'macdSlow')):
-        if combined[slow] <= combined[fast]:
-            return f'{slow} must be greater than {fast}.'
-    if combined['atrLength'] < 2 or combined['atrChannel'] < 2 or combined['atrMultiple'] <= 0:
-        return 'ATR length, channel and multiple must be positive.'
+PARAMETER_CONTRACT_VERSION = 'quant.parameters.v1'
+MAX_PARAMETERS_PER_STUDY = 8
+MAX_ALTERNATIVES_PER_PARAMETER = 6
+_PARAMETER_INTEGER_FIELDS = frozenset({'length', 'fastLength', 'signalLength', 'lookback', 'output'})
+_PARAMETER_INTEGER_LEVEL_INDICATORS = frozenset({
+    'displaced_ma_ribbon', 'rsi_pivot_divergence', 'connors_multiple_days_down',
+})
+_PARAMETER_LEVEL_BOUNDS = {
+    'rsi': (0.0, 100.0),
+    'bands': (0.25, 10.0),
+    'percentage_reversal_filter': (0.1, 99.9),
+    'displaced_ma_ribbon': (1.0, 30.0),
+    'wave_trend_turn': (0.5, 100.0),
+    'chandelier_close_flip': (0.1, 10.0),
+    'compressed_channel_break': (0.1, 50.0),
+    'rsi_pivot_divergence': (1.0, 60.0),
+    'daily_weekly_rsi_agreement': (1.0, 99.0),
+    'mass_index_reversal': (1.0, 100.0),
+    'synthetic_volatility_recovery': (0.1, 99.9),
+    'connors_multiple_days_down': (1.0, 120.0),
+    'connors_r3': (0.1, 59.9),
+    'alvarez_pullback_open': (15.1, 99.9),
+    'ehlers_autolength_cci': (20.1, 200.0),
+    'kaufman_wide_range': (0.1, 10.0),
+    'ehlers_fisher_deviation': (0.1, 10.0),
+    'ehlers_correlation_trend': (0.0, 1.0),
+    'weinstein_weekly_breakout': (0.1, 10.0),
+    'vcp_closing_breakout': (0.1, 10.0),
+    'sma_percent_band': (0.1, 50.0),
+    'katsanos_fve_divergence': (0.01, 10.0),
+    'dual_thrust_close': (0.01, 5.0),
+    'alvarez_low_hv_trend': (0.1, 5.0),
+    'ta4j_cci_correction': (1.0, 200.0),
+    'ta4j_macdv_momentum': (0.1, 100.0),
+    'ta4j_moving_momentum': (0.1, 99.9),
+}
+_STARTER_PARAMETER_LABELS = {
+    'emaFast': 'EMA fast', 'emaSlow': 'EMA slow', 'smaFast': 'SMA fast', 'smaSlow': 'SMA slow',
+    'macdFast': 'MACD fast', 'macdSlow': 'MACD slow', 'macdSignal': 'MACD signal',
+    'bollingerWindow': 'Bollinger window', 'bollingerStdev': 'Bollinger standard deviations',
+    'bollingerLookback': 'Bollinger width lookback', 'vwapTolerance': 'VWAP tolerance (%)',
+    'atrLength': 'ATR length', 'atrChannel': 'ATR channel', 'atrMultiple': 'ATR multiple',
+}
+_STARTER_FIXED_ONLY = {
+    'bollingerStdev': 'Changes displayed Bollinger readings only, not the strategy decision.',
+    'bollingerLookback': 'Changes the displayed Bollinger-width comparison only, not the strategy decision.',
+}
+_SETTING_PARAMETER_BOTS = frozenset({'channel_20_10', 'supertrend_long'})
+_SETTING_PARAMETERS = {
+    'channel_20_10': (
+        ('system', 'Turtle channel system', 'integer', 1, [1, 2]),
+        ('atrLength', 'ATR length', 'integer', 20, [2, 60]),
+        ('unitRiskPercent', 'Unit risk (%)', 'number', 1.0, [0.001, 5.0]),
+        ('stopN', 'Stop N', 'number', 2.0, [0.001, 10.0]),
+        ('addN', 'Add N', 'number', 0.5, [0.001, 5.0]),
+        ('maxUnits', 'Maximum units', 'integer', 4, [1, 8]),
+    ),
+    'supertrend_long': (
+        ('trendLength', 'Supertrend length', 'integer', 10, [2, 60]),
+        ('trendMultiplier', 'Supertrend multiplier', 'number', 3.0, [0.001, 12.0]),
+    ),
+}
+
+
+def _parameter_label(key):
+    if key in _STARTER_PARAMETER_LABELS:
+        return _STARTER_PARAMETER_LABELS[key]
+    prefix = ''
+    name = key
+    for role in ('entry', 'exit', 'short', 'indicators'):
+        if key.startswith(role) and len(key) > len(role) and key[len(role)].isupper():
+            prefix = role.capitalize() + ' '
+            name = key[len(role):]
+            break
+    return prefix + {
+        'length': 'lookback', 'fastLength': 'fast lookback',
+        'signalLength': 'signal lookback', 'level': 'level',
+    }.get(name, name[:1].lower() + name[1:].replace('_', ' '))
+
+
+def _integer_parameter(field, indicator):
+    return field in _PARAMETER_INTEGER_FIELDS or (
+        field == 'level' and indicator in _PARAMETER_INTEGER_LEVEL_INDICATORS
+    )
+
+
+def _used_rule_fields(indicator, rule):
+    """Return only fields the executing indicator or daily-rule branch consumes."""
+    if indicator in DAILY_RULES:
+        used = [] if indicator in FIXED_LOOKBACK_RULES else ['length']
+        if DAILY_RULES[indicator][3] != 0:
+            used.append('level')
+        return used
+    if indicator in ('ema', 'sma'):
+        return ['length'] + (['fastLength'] if rule.get('fastLength', 0) >= 2 else [])
+    if indicator in ('macd', 'macd_histogram'):
+        used = ['length']
+        if rule.get('fastLength', 0) >= 2:
+            used.append('fastLength')
+        if rule.get('signalLength', 0) >= 2:
+            used.append('signalLength')
+        return used
+    if indicator in ('rsi', 'bands', 'adx'):
+        return ['length'] + (['level'] if rule.get('level', 0) != 0 else [])
+    if indicator in ('donchian', 'obv'):
+        return ['length']
+    return []
+
+
+def _parameter_bounds(indicator, field, default):
+    if field in ('length', 'fastLength', 'signalLength'):
+        if field == 'length' and indicator in DAILY_LENGTH_BOUNDS:
+            return list(DAILY_LENGTH_BOUNDS[indicator])
+        return [2, 120]
+    if field == 'level':
+        return list(_PARAMETER_LEVEL_BOUNDS.get(indicator, (default, default)))
+    return [default, default]
+
+
+def _template_parameter_fields(bot):
+    template = TEMPLATES.get(bot, {}).get('template') or {}
+    occurrences = {}
+    for group in ('entry', 'short', 'exit', 'indicators'):
+        for index, rule in enumerate(template.get(group, {}).get('rules', [])):
+            indicator = rule['indicator']
+            for field in _used_rule_fields(indicator, rule):
+                occurrences.setdefault(field, []).append(
+                    (group, index, field, rule[field], indicator)
+                )
+    fields = {}
+
+    def add(key, rows):
+        first = rows[0]
+        field = first[2]
+        indicator = first[4]
+        bounds = _parameter_bounds(indicator, field, first[3])
+        searchable = field != 'level' or indicator in _PARAMETER_LEVEL_BOUNDS
+        fields[key] = {
+            'key': key,
+            'label': _parameter_label(key),
+            'type': 'integer' if _integer_parameter(field, indicator) else 'number',
+            'default': first[3],
+            'bounds': bounds,
+            'targets': [[row[0], row[1], row[2]] for row in rows],
+            'searchable': searchable,
+            'reason': None if searchable else 'No verified executable search domain for this field.',
+        }
+
+    for field, rows in occurrences.items():
+        distinct = {row[3] for row in rows}
+        if len(distinct) == 1:
+            add(field, rows)
+            continue
+        by_role = {}
+        for row in rows:
+            by_role.setdefault(row[0], []).append(row)
+        if all(len({row[3] for row in role_rows}) == 1 for role_rows in by_role.values()):
+            for role, role_rows in by_role.items():
+                add(role + field[0].upper() + field[1:], role_rows)
+        else:
+            for row in rows:
+                add(f'{row[0]}{row[1]}{field[0].upper()}{field[1:]}', [row])
+    return fields
+
+
+def _parameter_fields(bot):
+    if bot == STARTER_BOT:
+        fields = {}
+        for key, spec in STARTER_PARAMETERS.items():
+            first = spec['targets'][0]
+            field = first[2]
+            template = TEMPLATES[STARTER_BOT]['template']
+            rule = (template['indicators'][first[1]] if first[0] == 'indicators'
+                    else template[first[0]]['rules'][first[1]])
+            indicator = rule['indicator']
+            reason = _STARTER_FIXED_ONLY.get(key)
+            fields[key] = {
+                'key': key,
+                'label': _parameter_label(key),
+                'type': 'integer' if _integer_parameter(field, indicator) else 'number',
+                'default': spec['default'],
+                'bounds': list(spec['bounds']),
+                'targets': [list(target) for target in spec['targets']],
+                'searchable': reason is None,
+                'reason': reason,
+            }
+        return fields
+    if bot in _SETTING_PARAMETERS:
+        return {
+            key: {
+                'key': key,
+                'label': label,
+                'type': kind,
+                'default': default,
+                'bounds': list(bounds),
+                'targets': [['settings', 0, key]],
+                'searchable': True,
+                'reason': None,
+            }
+            for key, label, kind, default, bounds in _SETTING_PARAMETERS[bot]
+        }
+    return _template_parameter_fields(bot)
+
+
+def default_parameter_values(bot):
+    return {key: spec['default'] for key, spec in _parameter_fields(bot).items()}
+
+
+def parameter_contract(bot):
+    fields = list(_parameter_fields(bot).values())
+    return {
+        'version': PARAMETER_CONTRACT_VERSION,
+        'bot': bot,
+        'evaluator': 'pinewasm.daily.v1',
+        'searchable': any(field['searchable'] for field in fields),
+        'fields': fields,
+        'maxParametersPerStudy': MAX_PARAMETERS_PER_STUDY,
+        'maxAlternativesPerParameter': MAX_ALTERNATIVES_PER_PARAMETER,
+        **({'reason': 'No executable rule-parameter contract is registered for this strategy.'}
+           if not fields else {}),
+    }
+
+
+def _parameter_value_reason(key, spec, value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not isfinite(float(value)):
+        return 'Parameter values must be finite numbers.'
+    if spec['type'] == 'integer' and float(value) != int(value):
+        return f'{key} must be an integer.'
+    low, high = spec['bounds']
+    if not low <= float(value) <= high:
+        return f'{key} must be between {low:g} and {high:g}.'
     return None
 
 
-def apply_template_parameters(bot, rules, values):
-    """Apply only declared starter parameters and return a strict validated StrategyRules."""
-    import copy
-    reason = validate_template_parameters(bot, values)
-    if reason:
-        raise ValueError(reason)
-    data = rules.model_dump(mode='json') if isinstance(rules, StrategyRules) else copy.deepcopy(rules)
+def _apply_template_values(bot, data, values):
+    fields = _parameter_fields(bot)
     for key, value in values.items():
-        for group, index, field in STARTER_PARAMETERS[key]['targets']:
+        if fields[key]['type'] == 'integer':
+            value = int(value)
+        for group, index, field in fields[key]['targets']:
             if group == 'indicators':
                 data['indicators'][index][field] = value
             else:
                 data.setdefault(group, {}).setdefault('rules', [])[index][field] = value
+
+
+def _rule_constraint_reason(bot, rule):
+    indicator = rule['indicator']
+    fast = rule.get('fastLength', 0)
+    if (indicator in ('ema', 'sma') and fast or indicator in ('macd', 'macd_histogram')) and not 2 <= fast < rule['length']:
+        if bot == STARTER_BOT:
+            name = 'macd' if indicator == 'macd_histogram' else indicator
+            return f'{name}Slow must be greater than {name}Fast.'
+        return 'The fast length must be smaller than the slow length.'
+    if indicator in ('macd', 'macd_histogram') and rule.get('signalLength', 0) < 2:
+        return 'The MACD signal length must be at least 2.'
+    level = rule.get('level', 0)
+    if indicator in ('bands', 'atr_stop') and level <= 0:
+        return f'{indicator} multiplier must be positive.'
+    if indicator == 'connors_multiple_days_down' and not 0 < level <= rule['length']:
+        return 'connors_multiple_days_down level must be no greater than its length.'
+    if indicator == 'synthetic_volatility_recovery' and not 0 < level < 100:
+        return 'synthetic_volatility_recovery level must be between 0 and 100.'
+    if indicator == 'connors_r3' and not 0 < level < 60:
+        return 'connors_r3 level must be between 0 and 60.'
+    if indicator == 'alvarez_pullback_open' and not 15 < level < 100:
+        return 'alvarez_pullback_open level must be between 15 and 100.'
+    if indicator == 'ehlers_autolength_cci' and level <= 20:
+        return 'ehlers_autolength_cci level must be greater than 20.'
+    return None
+
+
+def _parameter_rules(bot, fixed):
+    if bot in _SETTING_PARAMETERS:
+        return {}
+    data = copy.deepcopy(TEMPLATES[bot]['template'])
+    _apply_template_values(bot, data, fixed)
+    rules = {(role, i): rule for role in ('entry', 'short', 'exit')
+             for i, rule in enumerate(data.get(role, {}).get('rules', []))}
+    rules.update({('indicators', i): rule for i, rule in enumerate(data.get('indicators', []))})
+    return rules
+
+
+def parameter_seed(bot, fixed, alternatives):
+    """Find one complete feasible seed, joining small per-rule value tables."""
+    fields = _parameter_fields(bot)
+    result = {key: values[0] for key, values in alternatives.items()}
+    restrictions = []
+    for target, rule in _parameter_rules(bot, fixed).items():
+        bound = {key: field for key in alternatives for group, index, field in fields[key]['targets']
+                 if (group, index) == target}
+        keys = tuple(sorted(bound))
+        valid = []
+        reason = None
+        for values in product(*(alternatives[key] for key in keys)):
+            candidate = {**rule, **{bound[key]: value for key, value in zip(keys, values)}}
+            problem = _rule_constraint_reason(bot, candidate)
+            if problem is None:
+                valid.append(values)
+            else:
+                reason = problem
+        if not valid:
+            raise ValueError(reason)
+        if keys and reason:
+            restrictions.append((keys, valid))
+
+    def join(index, selected):
+        if index == len(restrictions):
+            return selected
+        keys, choices = restrictions[index]
+        for choice in choices:
+            assignment = dict(zip(keys, choice))
+            if all(selected.get(key, value) == value for key, value in assignment.items()):
+                seed = join(index + 1, selected | assignment)
+                if seed is not None:
+                    return seed
+        return None
+
+    selected = join(0, {})
+    if selected is None:
+        raise ValueError('No complete parameter combination satisfies the strategy rules.')
+    return result | selected
+
+
+def validate_parameterization(bot, fixed, alternatives):
+    """Validate fixed/search parameter domains, including interacting fields."""
+    fields = _parameter_fields(bot)
+    if not fields:
+        return 'This bot has no declared optimizable rule parameters.'
+    if not isinstance(fixed, dict) or not isinstance(alternatives, dict):
+        return 'Parameter values and alternatives must be objects.'
+    if set(fixed) & set(alternatives):
+        return 'A parameter must be fixed or searched, not both.'
+    if len(set(fixed) | set(alternatives)) > MAX_PARAMETERS_PER_STUDY:
+        return f'Choose at most {MAX_PARAMETERS_PER_STUDY} parameters for one study.'
+    for key, value in fixed.items():
+        spec = fields.get(key)
+        if spec is None:
+            return 'Unknown parameter: ' + str(key)
+        reason = _parameter_value_reason(key, spec, value)
+        if reason:
+            return reason
+    for key, values in alternatives.items():
+        spec = fields.get(key)
+        if spec is None:
+            return 'Unknown parameter: ' + str(key)
+        if not spec['searchable']:
+            return f'{key} is fixed only: {spec["reason"]}'
+        if not isinstance(values, list) or not values or len(values) > MAX_ALTERNATIVES_PER_PARAMETER:
+            return f'{key} needs between 1 and {MAX_ALTERNATIVES_PER_PARAMETER} alternatives.'
+        for value in values:
+            reason = _parameter_value_reason(key, spec, value)
+            if reason:
+                return reason
+    try:
+        parameter_seed(bot, fixed, alternatives)
+    except ValueError as error:
+        return str(error)
+    return None
+
+
+def validate_template_parameters(bot, values):
+    """Return a concise reason when a template assignment is outside its contract."""
+    fields = _parameter_fields(bot)
+    if not fields:
+        return 'This bot has no declared optimizable rule parameters.'
+    if not isinstance(values, dict):
+        return 'Parameter values must be an object.'
+    for key, value in values.items():
+        spec = fields.get(key)
+        if spec is None:
+            return 'Unknown parameter: ' + str(key)
+        reason = _parameter_value_reason(key, spec, value)
+        if reason:
+            return reason
+    for rule in _parameter_rules(bot, values).values():
+        if reason := _rule_constraint_reason(bot, rule):
+            return reason
+    return None
+
+
+def apply_template_parameters(bot, rules, values):
+    """Apply only declared template parameters and return strict StrategyRules."""
+    reason = validate_template_parameters(bot, values)
+    if reason:
+        raise ValueError(reason)
+    data = rules.model_dump(mode='json') if isinstance(rules, StrategyRules) else copy.deepcopy(rules)
+    _apply_template_values(bot, data, values)
     return StrategyRules.model_validate(data)
+
+
+def apply_setting_parameters(bot, settings, values):
+    """Apply declared setting targets and return the strict BotSettings payload."""
+    reason = validate_template_parameters(bot, values)
+    if reason:
+        raise ValueError(reason)
+    from app.python_models.workbench_bots import BotSettings
+    data = copy.deepcopy(settings)
+    for key, value in values.items():
+        data[key] = value
+    return BotSettings.model_validate(data).model_dump(mode='json')
 
 
 def archived_daily_strategy(bot, strategy=None):

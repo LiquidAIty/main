@@ -35,7 +35,7 @@ type Detail = {simulation:Point; configuration:Record<string,string>; strategy:{
   months:{month:string;pnl:number;equity:number}[];
   fills:{order_id:string;session:string;side:string;quantity:number;price:number;fee:number}[]};
 type Results = {period:string[]; markets:string[]; bots:string[]; parameters:string[]; metrics:Record<string,string>;
-  botLabels?:Record<string,string>;
+  botLabels?:Record<string,string>;parameterLabels?:Record<string,string>;
   accountBasis?:string;combinedMarkets?:boolean;
   coverage?:{originals?:number;profit16?:number};hasValidation?:boolean;
   archivedDemo?:boolean;marketStudies?:Record<string,string>;references?:Record<string,number>;
@@ -43,12 +43,13 @@ type Results = {period:string[]; markets:string[]; bots:string[]; parameters:str
   studiedProfile?:{title:string;directional:string[];volatility:string[];referencePnl:number;policy:Record<string,unknown>;recipes:Record<string,unknown>;
     capitalPerAccount:number;accounts?:{ticker:string;bot:string;netProfit:number;endingEquity:number}[]};
   pilot?:{ticker:string;budget:number;newEvaluations:number;cells:Record<string,{opening_allocation:number;agreement_multiplier:number;kronos:string;receipt:string|null}[]>};
-  search?:{phase?:string;currentGeneration?:number;seconds?:number};studyStatus?:string;expected?:number;settled?:number;reused?:number;failures?:string[];failure?:string;
+  search?:{phase?:string;currentGeneration?:number;seconds?:number;algorithmId?:string;algorithmVersion?:number;
+    trainingStopReason?:string;stopReason?:string};studyStatus?:string;expected?:number;settled?:number;reused?:number;failures?:string[];failure?:string;
   configurations:Record<string,Record<string,string|number|boolean|null>>;rows:Point[];frontier:string[];detail:Detail|null;
   feasibleIds?:string[];eligibleIds?:string[];eligibility?:Record<string,Eligibility>;outcomeCounts?:Record<string,number>;
   generations:{train_end:string;generation:number;evaluated:number;pareto:number;bestPnl:number|null;frontierChanged?:boolean;population?:string[]}[]};
 const initial:Design = {ticker:'',bot:'',parameters:{},objectives:{peak_commitment:'min',pnl:'max'},limits:{}};
-const names:Record<string,string>={entry:'Entry',pyramid:'Pyramiding',exit:'Exit',volatilityPyramid:'Volatility sizing',kronos:'Kronos',
+const baseNames:Record<string,string>={entry:'Entry',pyramid:'Pyramiding',exit:'Exit',volatilityPyramid:'Volatility sizing',kronos:'Kronos',
   pyramid_strength:'Pyramid strength',opening_allocation:'Opening allocation',agreement_multiplier:'GARCH agreement multiplier',
   entryLength:'Entry lookback',exitLength:'Exit lookback',allocation:'Allocation',stopMultiple:'ATR stop multiplier'};
 const pct = new Intl.NumberFormat(undefined,{style:'percent',maximumFractionDigits:2});
@@ -183,8 +184,9 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
       (!category||r.category===category)&&(!timeframe||r.timeframe===timeframe));
     return {period:[date.first,date.last],markets:Array.from(new Set(group.studies.map(s=>s.definition.ticker))).sort(),
       bots:Array.from(new Set(native.data.map(r=>r.bot))).sort(),rows:trials,parameters:[],metrics:native.metrics,frontier:[],
-      configurations:{},detail:nativeDetail,generations:[],studyStatus:group.studies.find(s=>['running','stopping'].includes(s.status))?.status??group.studies[0].status};
-  },[native.bundle,native.data,nativeDetail,markets,bots,surface,category,timeframe,native.metrics]);
+      configurations:{},detail:nativeDetail,generations:[],parameterLabels:native.parameterLabels,
+      studyStatus:group.studies.find(s=>['running','stopping'].includes(s.status))?.status??group.studies[0].status};
+  },[native.bundle,native.data,nativeDetail,native.parameterLabels,markets,bots,surface,category,timeframe,native.metrics]);
   const [parallelAxes,setParallelAxes]=useState(['peak_commitment','drawdown','peak_efficiency','pnl']);
   const [plot,setPlot]=useState<SVGSVGElement|null>(null);
   const [plotWidth,setPlotWidth]=useState(720);
@@ -284,6 +286,7 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
   const requestScope=JSON.stringify([projectId,deckId,cardId,studyId,annualProfile,population,design,cohort]);
   useEffect(()=>{setSelectedGroup([]);},[requestScope]);
   const result=nativeMode?nativeResult:loaded?.scope===requestScope?loaded.response:undefined;
+  const names:Record<string,string>={...baseNames,...result?.parameterLabels};
   const nativeOrigin=nativeMode&&solution?native.data.find(r=>r.id===solution):undefined;
   function changeNative(){
     select('');inspect(false);setNativeDetail(null);setOverlap([]);setSelectedGroup([]);setError('');
@@ -795,7 +798,7 @@ surface?[...Object.keys(native.metrics),...native.parameters].filter(k=>k!=='pro
         onChange={e=>{if(e.target.validity.valid)change({profitRetention:e.target.value===''?null:Number(e.target.value)/100});}}/>
         <button type="button" onClick={()=>change({profitRetention:.95})}>95%</button></label>}
       {result.studyStatus&&<p role="status">{result.studyStatus} · {result.settled}/{result.expected} settled · {result.reused} reused
-        {result.search?.phase&&' · '+result.search.phase}{result.search?.currentGeneration&&' · generation '+result.search.currentGeneration}{result.search?.seconds!=null&&' · '+Math.round(result.search.seconds)+' seconds'}{result.failure&&' · '+result.failure}{result.failures?.map((msg,i)=><span key={i}> · {msg}</span>)}</p>}
+        {result.search?.phase&&' · '+result.search.phase}{result.search?.currentGeneration&&' · generation '+result.search.currentGeneration}{result.search?.seconds!=null&&' · '+Math.round(result.search.seconds)+' seconds'}{result.search?.stopReason&&' · '+result.search.stopReason.replaceAll('_',' ')}{result.failure&&' · '+result.failure}{result.failures?.map((msg,i)=><span key={i}> · {msg}</span>)}</p>}
       {result.studiedProfile?.accounts&&<details><summary>Reference accounts ({result.studiedProfile.accounts.length}) · {displayValue('pnl',result.studiedProfile.referencePnl)} combined net P&amp;L</summary>
         <table className="options-table"><thead><tr><th>Market</th><th>Strategy</th><th>Starting capital</th><th>Net profit</th><th>Final equity</th></tr></thead>
           <tbody>{result.studiedProfile.accounts.map(a=><tr key={a.ticker+a.bot}><td>{a.ticker}</td><td>{a.bot.replaceAll('_',' ')}</td>

@@ -102,7 +102,8 @@ def _comparison_member(definition):
     return (days >= 350 and evolution.get('generations') == 1 and not evolution.get('validationStart')
             and d.get('budget', 0) >= 4 and d['budget'] == 1 + len(evolution.get('baseBots') or [])
             and not any(evolution.get(k) for k in ('entryLengths','exitLengths','allocations',
-                                                   'stopMultiples','entrySources','exitSources')))
+                                                   'stopMultiples','entrySources','exitSources',
+                                                   'parameterAlternatives','parameterValues')))
 
 
 def _comparison_page(studies, events, timeframe, period, offset, limit, bot):
@@ -234,7 +235,8 @@ def ticker_results(project, deck, card, ticker='', mode='', result_id='', *, inc
             r.data_provenance->'definition' AS definition,r.data_provenance->'savedSolutions' AS selected,
             (SELECT coalesce(jsonb_agg(jsonb_build_object('id',e->'id','status',e->'status','metrics',e->'metrics','reason',e->'reason',
                          'eligibility',e->'eligibility',
-                         'phase',e->'phase','family',e->'genome'->'category','genes',e->'genome'->'genes','receipt',e->'sourceReceipt')),'[]')
+                         'phase',e->'phase','family',e->'genome'->'category','genes',e->'genome'->'genes',
+                         'parameters',e->'genome'->'parameters','receipt',e->'sourceReceipt')),'[]')
              FROM jsonb_array_elements(r.lifecycle_events) e) AS candidates
             FROM ag_catalog.trading_lifecycle_runs r JOIN ag_catalog.agent_card_revisions rev ON rev.revision_id=r.card_revision_id
             WHERE r.project_id=%s AND r.deck_id=%s AND rev.runtime_profile='quant-analyst' AND r.mode='workbench'
