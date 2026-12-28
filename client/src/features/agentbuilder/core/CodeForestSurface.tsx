@@ -3,7 +3,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {useLiquidFilmAppearance} from '../../../components/graph/LiquidFilmSettings';
 import type {Film} from '../../../components/graph/liquidFilm';
-import useCodeForestActivity,{type BuilderActivity,type BuilderGoal,type BuilderMessage} from './useCodeForestActivity';
+import useCodeForestActivity,{type BuilderActivity,type BuilderMessage} from './useCodeForestActivity';
 
 type RequestMessage={id?:string;submissionId?:string;rowId?:number;role:string;text:string;speaker?:string;timestamp?:number;displayKind?:string};
 type Props={projectId:string;onDraft:(text:string)=>void;profile:string;sessionId:string|null;sourceRevision:number;requestMessages?:RequestMessage[];
@@ -15,8 +15,6 @@ type MountOptions={
   shareContext:(text:string)=>Promise<void>;
   draftPrompt:(text:string)=>Promise<void>;
   liveWork:BuilderActivity;
-  nativeGoal:BuilderGoal|null;
-  nativeTodos:Array<{content:string;status:'pending'|'completed'}>;
   sessionId?:string;
   sessionTitle?:string;
   hostRevision:number;
@@ -34,7 +32,7 @@ export default function CodeForestSurface({projectId,onDraft,profile,sessionId,s
   const mounted=useRef<Mounted|null>(null);
   const [error,setError]=useState('');
   const appearance=useLiquidFilmAppearance();
-  const {liveWork,nativeGoal,nativeTodos}=useCodeForestActivity(profile,sessionId);
+  const {liveWork,nativeGoal}=useCodeForestActivity(profile,sessionId);
   const codingActive=liveWork.active>0||nativeGoal?.goal.phase==='active';
   const activityBusyRef=useRef(onActivityBusy);activityBusyRef.current=onActivityBusy;
   useEffect(()=>{activityBusyRef.current?.(codingActive);},[codingActive]);
@@ -48,7 +46,7 @@ export default function CodeForestSurface({projectId,onDraft,profile,sessionId,s
   const stage=async(text:string)=>{onDraft(text);};
   options.current={repositoryId:repositoryRoot,apiBase,
     film:appearance?{...appearance.film,graph:false}:undefined,shareContext:stage,draftPrompt:stage,
-    liveWork:{...liveWork,messages:chatMessages},nativeGoal,nativeTodos,sessionId:sessionId||undefined,sessionTitle:'Builder',hostRevision:sourceRevision,
+    liveWork:{...liveWork,messages:chatMessages},sessionId:sessionId||undefined,sessionTitle:'Builder',hostRevision:sourceRevision,
     onRepositoryChange};
 
   useEffect(()=>{
@@ -66,7 +64,7 @@ export default function CodeForestSurface({projectId,onDraft,profile,sessionId,s
       if(options.current)mounted.current?.update(options.current);
     }
   },[sourceRevision]);
-  useEffect(()=>{if(options.current)mounted.current?.update(options.current);},[appearance?.film,onDraft,liveWork,chatMessages,nativeGoal,nativeTodos,sessionId,sourceRevision,repositoryRoot]);
+  useEffect(()=>{if(options.current)mounted.current?.update(options.current);},[appearance?.film,onDraft,liveWork,chatMessages,sessionId,sourceRevision,repositoryRoot]);
 
   return <div style={{height:'100%',width:'100%',minWidth:0,minHeight:0}}>
     {error&&<p role="alert">CodeForest is unavailable. {error}</p>}
