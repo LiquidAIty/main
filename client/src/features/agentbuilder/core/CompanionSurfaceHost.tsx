@@ -14,7 +14,6 @@ type CompanionSurfaceHostProps = {
   hedgerSurface?: ReactNode;
   tradingSurface: ReactNode;
   worldviewSurface?: ReactNode;
-  codeForestSurface?: ReactNode;
 };
 
 export default function CompanionSurfaceHost({
@@ -24,7 +23,6 @@ export default function CompanionSurfaceHost({
   hedgerSurface,
   tradingSurface,
   worldviewSurface,
-  codeForestSurface,
 }: CompanionSurfaceHostProps) {
   if (workspaceView === 'canvas' || workspaceView === 'chat') {
     return null;
@@ -56,7 +54,6 @@ export default function CompanionSurfaceHost({
           {workspaceView === 'hedger' && hedgerSurface}
           {(workspaceView === 'trading' || workspaceView === 'quant' || workspaceView === 'designer') && tradingSurface}
           {workspaceView === 'worldview' && worldviewSurface}
-          {workspaceView === 'codeforest' && codeForestSurface}
         </div>
       </div>
     </aside>
