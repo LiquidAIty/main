@@ -1,5 +1,5 @@
 // Entity: Card Terminals
-// Relationship: Attaches xterm to the authenticated Hermes profile and keeps Builder's selected folders on separate terminal attachments.
+// Relationship: Attaches xterm to the authenticated Hermes profile and reports the terminal's resumed session to the workbench.
 
 import { useEffect, useRef, useState } from 'react';
 import { Terminal } from '@xterm/xterm';
@@ -18,6 +18,7 @@ type AgentTerminalIdentity = {
 
 type AgentTerminalPanelProps = {
   identity: AgentTerminalIdentity;
+  onSession?: (sessionId:string|null)=>void;
 };
 
 const KEEPALIVE_MS = 20_000;
@@ -33,17 +34,18 @@ function attachToken(identity: AgentTerminalIdentity): string {
   return created;
 }
 
-function resumeControl(value: string): boolean {
+function resumeControl(value: string): string | null {
   try {
     const parsed = JSON.parse(value);
-    return parsed?.type === 'resume' && typeof parsed.id === 'string';
+    return parsed?.type === 'resume' && typeof parsed.id === 'string' ? parsed.id : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
-export default function AgentTerminalPanel({ identity }: AgentTerminalPanelProps) {
+export default function AgentTerminalPanel({ identity, onSession }: AgentTerminalPanelProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const sessionCallback=useRef(onSession);sessionCallback.current=onSession;
   const [status, setStatus] = useState<'opening' | 'connected' | 'closed' | 'failed'>('opening');
   const [error, setError] = useState<string | null>(null);
 
@@ -94,6 +96,7 @@ export default function AgentTerminalPanel({ identity }: AgentTerminalPanelProps
     scheduleResize();
     setStatus('opening');
     setError(null);
+    sessionCallback.current?.(null);
     const channel = `card:${identity.projectId}:${identity.deckId}:${identity.cardId}`;
     void hermesPtyUrl(identity.profile, {
       channel,
@@ -114,7 +117,10 @@ export default function AgentTerminalPanel({ identity }: AgentTerminalPanelProps
       };
       ws.onmessage = (event) => {
         if (disposed) return;
-        if (typeof event.data === 'string' && resumeControl(event.data)) return;
+        if (typeof event.data === 'string') {
+          const sessionId=resumeControl(event.data);
+          if(sessionId!==null){sessionCallback.current?.(sessionId||null);return;}
+        }
         const output = typeof event.data === 'string'
           ? event.data
           : decoder.decode(new Uint8Array(event.data as ArrayBuffer), { stream: true });
@@ -127,6 +133,7 @@ export default function AgentTerminalPanel({ identity }: AgentTerminalPanelProps
         if (keepalive) clearInterval(keepalive);
         keepalive = null;
         if (disposed) return;
+        sessionCallback.current?.(null);
         const expected = event.code === 1000 || event.code === 4409 || event.code === 4410;
         setStatus(expected ? 'closed' : 'failed');
         if (!expected) setError(event.reason || `Hermes terminal closed (${event.code}).`);
@@ -138,6 +145,7 @@ export default function AgentTerminalPanel({ identity }: AgentTerminalPanelProps
     });
     return () => {
       disposed = true;
+      sessionCallback.current?.(null);
       if (frame !== null) window.cancelAnimationFrame(frame);
       if (keepalive) clearInterval(keepalive);
       observer?.disconnect();

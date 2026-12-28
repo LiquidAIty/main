@@ -10,7 +10,7 @@
  * Entity: KnowGraph
  * Relationship: Validates Entity-only Graphiti projections, bounds read retries, and refreshes on KnowGraph change notifications or confirmed Know removal.
  * Entity: CodeGraph
- * Relationship: Refreshes loaded CodeGraph views on scoped checkout changes and reconciles coverage, files and selections after recovery.
+ * Relationship: Refreshes CodeGraph on scoped checkout changes and exposes those changes to the CodeForest workbench.
  * Entity: Jev Decisions
  * Relationship: This file applies validated Jev relationship physics locally to the KnowGraph presentation without modifying provider data.
  * Entity: WorldView
@@ -35,6 +35,7 @@ import type { GodsEyeBridge } from '../../../components/worldsignal/GodsEyeSurfa
 
 type KnowledgeGraphState = {
   activityRevision: number;
+  codeRevision: number;
   viewRevision: number;
   deepthought: string | null;
   clearDeepthought: () => void;
@@ -208,6 +209,7 @@ export default function useAgentBuilderKnowledgeGraphs({
   worldViewRef.current = worldView;
   const [projections, setProjections] = useState(() => emptyGraphs(projectId));
   const [activityRevision, setActivityRevision] = useState(0);
+  const [codeRevision, setCodeRevision] = useState(0);
   const [streamPaused, setStreamPaused] = useState(false);
   useEffect(() => {
     const foreground = () => setStreamPaused(document.hidden);
@@ -439,7 +441,10 @@ export default function useAgentBuilderKnowledgeGraphs({
     };
     const refreshActivity = () => setActivityRevision(revision => revision + 1);
     const sourceChanged = (event: MessageEvent) => {
-      if (!disposed && JSON.parse(event.data).projectId === projectId) refreshCodeRef.current();
+      if (!disposed && JSON.parse(event.data).projectId === projectId) {
+        setCodeRevision(revision=>revision+1);
+        refreshCodeRef.current();
+      }
     };
     const refreshKnow = () => {
       void refreshKnowGraph();
@@ -750,6 +755,7 @@ export default function useAgentBuilderKnowledgeGraphs({
     removeKnowGraphEvidence,
     removeEmptyEntity,
     activityRevision,
+    codeRevision,
     viewRevision,
     refreshThinkGraph,
     codeGraph,
