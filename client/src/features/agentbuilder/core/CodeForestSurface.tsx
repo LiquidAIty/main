@@ -6,8 +6,7 @@ import type {Film} from '../../../components/graph/liquidFilm';
 import useCodeForestActivity,{type BuilderActivity,type BuilderGoal,type BuilderMessage} from './useCodeForestActivity';
 
 type RequestMessage={id?:string;submissionId?:string;rowId?:number;role:string;text:string;speaker?:string;timestamp?:number;displayKind?:string};
-type Props={projectId:string;onDraft:(text:string)=>void;profile:string;sessionId:string|null;sourceRevision:number;requestMessages?:RequestMessage[];
-  repositoryRoot?:string;onRepositoryChange?:(root:string)=>void;onActivityBusy?:(busy:boolean)=>void};
+type Props={projectId:string;onDraft:(text:string)=>void;profile:string;sessionId:string|null;sourceRevision:number;requestMessages?:RequestMessage[]};
 type MountOptions={
   repositoryId:string;
   apiBase:string;
@@ -20,24 +19,20 @@ type MountOptions={
   sessionId?:string;
   sessionTitle?:string;
   hostRevision:number;
-  onRepositoryChange?:(root:string)=>void;
 };
 type Mounted={update:(options:MountOptions)=>void;dispose:()=>void};
 type WorkbenchModule={mountCodeForest:(element:HTMLElement,options:MountOptions)=>Mounted};
 
 const moduleUrl=import.meta.env.BASE_URL+'assets/codeforest-workbench.js';
-export const DEFAULT_CODEFOREST_REPOSITORY_ROOT=String(import.meta.env.VITE_CODEFOREST_REPOSITORY_ROOT||'').replaceAll('\\','/');
+const repositoryRoot=String(import.meta.env.VITE_CODEFOREST_REPOSITORY_ROOT||'').replaceAll('\\','/');
 const apiBase=String(import.meta.env.VITE_CODEFOREST_API_ORIGIN||'http://127.0.0.1:5288');
 
-export default function CodeForestSurface({projectId,onDraft,profile,sessionId,sourceRevision,requestMessages=[],repositoryRoot=DEFAULT_CODEFOREST_REPOSITORY_ROOT,onRepositoryChange,onActivityBusy}:Props) {
+export default function CodeForestSurface({projectId,onDraft,profile,sessionId,sourceRevision,requestMessages=[]}:Props) {
   const element=useRef<HTMLDivElement>(null);
   const mounted=useRef<Mounted|null>(null);
   const [error,setError]=useState('');
   const appearance=useLiquidFilmAppearance();
   const {liveWork,nativeGoal,nativeTodos}=useCodeForestActivity(profile,sessionId);
-  const codingActive=liveWork.active>0||nativeGoal?.goal.phase==='active';
-  const activityBusyRef=useRef(onActivityBusy);activityBusyRef.current=onActivityBusy;
-  useEffect(()=>{activityBusyRef.current?.(codingActive);},[codingActive]);
   const chatMessages=useMemo<BuilderMessage[]>(()=>requestMessages.filter(message=>message.text).slice(-60).map((message,index)=>({
     id:String(message.id??message.submissionId??message.rowId??index),
     kind:message.role==='user'?'user':message.displayKind==='reasoning'?'reasoning':message.role==='assistant'?'assistant':'context',
@@ -48,8 +43,7 @@ export default function CodeForestSurface({projectId,onDraft,profile,sessionId,s
   const stage=async(text:string)=>{onDraft(text);};
   options.current={repositoryId:repositoryRoot,apiBase,
     film:appearance?{...appearance.film,graph:false}:undefined,shareContext:stage,draftPrompt:stage,
-    liveWork:{...liveWork,messages:chatMessages},nativeGoal,nativeTodos,sessionId:sessionId||undefined,sessionTitle:'Builder',hostRevision:sourceRevision,
-    onRepositoryChange};
+    liveWork:{...liveWork,messages:chatMessages},nativeGoal,nativeTodos,sessionId:sessionId||undefined,sessionTitle:'Builder',hostRevision:sourceRevision};
 
   useEffect(()=>{
     let active=true;
@@ -66,7 +60,7 @@ export default function CodeForestSurface({projectId,onDraft,profile,sessionId,s
       if(options.current)mounted.current?.update(options.current);
     }
   },[sourceRevision]);
-  useEffect(()=>{if(options.current)mounted.current?.update(options.current);},[appearance?.film,onDraft,liveWork,chatMessages,nativeGoal,nativeTodos,sessionId,sourceRevision,repositoryRoot]);
+  useEffect(()=>{if(options.current)mounted.current?.update(options.current);},[appearance?.film,onDraft,liveWork,chatMessages,nativeGoal,nativeTodos,sessionId,sourceRevision]);
 
   return <div style={{height:'100%',width:'100%',minWidth:0,minHeight:0}}>
     {error&&<p role="alert">CodeForest is unavailable. {error}</p>}

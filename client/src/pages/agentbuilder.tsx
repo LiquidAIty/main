@@ -464,11 +464,6 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
     [deck.nodes],
   );
   const [builderSessionId,setBuilderSessionId]=useState<string|null>(null);
-  const defaultCodeForestWorkspace=String(import.meta.env.VITE_CODEFOREST_REPOSITORY_ROOT||'').replaceAll('\\','/');
-  const [codeForestWorkspaceRoot,setCodeForestWorkspaceRoot]=useState(defaultCodeForestWorkspace);
-  const [builderWorkspaceRoot,setBuilderWorkspaceRoot]=useState(defaultCodeForestWorkspace);
-  const [pendingBuilderWorkspaceRoot,setPendingBuilderWorkspaceRoot]=useState<string|null>(null);
-  const [builderCodingActive,setBuilderCodingActive]=useState(false);
   const mentionTargets = useMemo(() => {
     if (!hermesBound || !mainCardId) return [];
     const cardById = new Map(deck.nodes.map((card) => [card.id, card] as const));
@@ -519,17 +514,6 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
     mainChatCard?.title || 'Main',
     mentionTargets,
   );
-  function changeCodeForestRepository(root:string){
-    if(!root)return;
-    if(mainChat.busy||builderCodingActive){setPendingBuilderWorkspaceRoot(root);return;}
-    setCodeForestWorkspaceRoot(root);setBuilderWorkspaceRoot(root);setPendingBuilderWorkspaceRoot(null);
-  }
-  useEffect(()=>{
-    if(!pendingBuilderWorkspaceRoot||mainChat.busy||builderCodingActive)return;
-    setCodeForestWorkspaceRoot(pendingBuilderWorkspaceRoot);
-    setBuilderWorkspaceRoot(pendingBuilderWorkspaceRoot);
-    setPendingBuilderWorkspaceRoot(null);
-  },[pendingBuilderWorkspaceRoot,mainChat.busy,builderCodingActive]);
   const [worldViewBridge, setWorldViewBridge] = useState<GodsEyeBridge | null>(null);
   const worldViewCard = useMemo(
     () => {
@@ -1473,7 +1457,6 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
               deckId: BUILDER_DECK_ID,
               cardId: builderCard.id,
               profile: builderCard.runtime.profile,
-              ...(builderWorkspaceRoot&&builderWorkspaceRoot!==defaultCodeForestWorkspace?{cwd:builderWorkspaceRoot}:{}),
             }}
           />
         </div>
@@ -1785,9 +1768,7 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
       codeForestSurface={workspaceView === 'codeforest' && canvasProjectId
         ? <Suspense fallback={null}><CodeForestSurface projectId={canvasProjectId} onDraft={stageBuilderContext}
           profile={hermesBound&&builderCard?.runtime.kind==='hermes'?builderCard.runtime.profile:''}
-          sessionId={builderSessionId} sourceRevision={knowledgeGraphs.codeRevision} requestMessages={mainChat.messages}
-          repositoryRoot={codeForestWorkspaceRoot} onRepositoryChange={changeCodeForestRepository}
-          onActivityBusy={setBuilderCodingActive}/></Suspense> : null}
+          sessionId={builderSessionId} sourceRevision={knowledgeGraphs.codeRevision} requestMessages={mainChat.messages}/></Suspense> : null}
       knowledgeSurface={
         renderKnowledgeGraphSurface({
           minHeight: 420,
