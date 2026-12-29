@@ -421,7 +421,11 @@ async def list_tools() -> list[Tool]:
         # client cancellation, then return only its frozen terminal catalog.
         await asyncio.shield(start_catalog_initialization())
     ordinary = mcp_catalog_projection.catalog_for_request(catalog_or_error())
-    if mcp_codeforest.actor():
+    if mcp_codeforest.card_profile():
+        ordinary.extend(await mcp_codeforest.card_tools())
+    elif mcp_codeforest.catalog_reader():
+        ordinary.extend(await mcp_codeforest.catalog_tools())
+    elif mcp_codeforest.actor():
         ordinary.extend(await mcp_codeforest.tools())
     return ordinary
 

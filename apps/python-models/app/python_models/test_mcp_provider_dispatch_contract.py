@@ -182,7 +182,10 @@ def test_shared_project_bearer_requires_exact_saved_card_context(monkeypatch):
         mcp_auth.reset_requested_card_profile(profile_context)
 
 
-def test_catalog_preserves_provider_annotations_and_adds_only_source_identity():
+def test_catalog_preserves_provider_annotations_and_adds_only_source_identity(monkeypatch):
+    from app.python_models import codegraph_repository
+
+    monkeypatch.setattr(codegraph_repository, "scoped", lambda: False)
     providerTool = Tool(
         name="search_graph",
         description="providerTool",
@@ -294,7 +297,7 @@ def test_ungranted_and_destructive_tools_are_not_callable(
         Tool(
             name="search_graph",
             description="Search the current CBM graph.",
-            inputSchema={"type": "object"},
+            inputSchema={"type": "object", "properties": {"project": {"type": "string"}}},
             annotations={"readOnlyHint": True},
         ),
     ]))
@@ -406,6 +409,9 @@ def test_authenticated_catalog_keeps_external_main_entries_outside_saved_grants(
 
 def test_cbm_dispatch_preserves_provider_arguments_schema_and_description(monkeypatch):
     import asyncio
+    from app.python_models import codegraph_repository
+
+    monkeypatch.setattr(codegraph_repository, "scoped", lambda: False)
 
     calls = []
     providerTool = Tool(name="search_graph", description="Provider search", inputSchema={

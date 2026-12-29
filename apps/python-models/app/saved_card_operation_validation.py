@@ -136,13 +136,15 @@ def _validate_card_runtime_authority(
         raise ApplicationToolError(str(error)) from error
 
 
-def _validate_tool_selections(tool_ids: list[str], *, operation: str) -> None:
+def _validate_tool_selections(
+    tool_ids: list[str], *, operation: str, profile: str | None = None,
+) -> None:
     from app.python_models.tool_registry import card_tool_selection_is_eligible
 
     invalid = [
         tool_id
         for tool_id in tool_ids
-        if not card_tool_selection_is_eligible(tool_id)
+        if not card_tool_selection_is_eligible(tool_id, profile=profile)
     ]
     if invalid:
         raise ApplicationToolError(f"{operation}_tool_unavailable:{invalid[0]}")

@@ -208,16 +208,20 @@ def tool_access(name: str) -> str | None:
     return definition.access if definition is not None else None
 
 
-def card_tool_selection_is_eligible(name: str) -> bool:
+def card_tool_selection_is_eligible(name: str, *, profile: str | None = None) -> bool:
     """Return whether one exact live definition may be saved as a Card grant."""
 
     definition = operation_definition(name)
-    return bool(
+    if (
         definition is not None
         and definition.available
         and definition.grant_eligible
-        and bool(
-            definition.publishers
-            & {"internal-plugin", "internal-runtime", "external-mcp"}
-        )
-    )
+        and definition.publishers
+        & {"internal-plugin", "internal-runtime", "external-mcp"}
+    ):
+        return True
+    if profile:
+        from app import mcp_codeforest
+
+        return mcp_codeforest.card_tool_available_for_profile(profile, name)
+    return False

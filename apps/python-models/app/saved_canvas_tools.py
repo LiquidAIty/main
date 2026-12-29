@@ -92,6 +92,7 @@ def _require(arguments: dict[str, Any], *keys: str) -> None:
 
 async def canvas_inspect(args: dict[str, Any]) -> dict[str, Any]:
     _require(args, "projectId", "deckId")
+    from app import mcp_codeforest
     from app.python_models.tool_registry import operation_definition
 
     project_id = str(args["projectId"]).strip()
@@ -113,20 +114,25 @@ async def canvas_inspect(args: dict[str, Any]) -> dict[str, Any]:
             )
             if str(value).strip()
         ]
-        resolved = {
-            name: operation_definition(name) for name in configured_tools
-        }
+        profile = str((node.get("runtime") or {}).get("profile") or "")
+        resolved: dict[str, str | None] = {}
+        for name in configured_tools:
+            definition = operation_definition(name)
+            resolved[name] = (
+                definition.access if definition is not None and definition.available
+                else mcp_codeforest.card_tool_access_for_profile(profile, name)
+            )
         cards.append({
             "id": str(node.get("id") or ""),
             "title": str(node.get("title") or ""),
             "runtime": node.get("runtime"),
             "tools": [
                 name for name in configured_tools
-                if resolved[name] is not None and resolved[name].available
+                if resolved[name] is not None
             ],
             "savedWriteTools": [
                 name for name in configured_tools
-                if resolved[name] is not None and resolved[name].access == "write"
+                if resolved[name] == "write"
             ],
             "unknownConfiguredTools": [
                 name for name in configured_tools if resolved[name] is None

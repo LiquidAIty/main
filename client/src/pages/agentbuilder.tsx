@@ -1768,6 +1768,7 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
       onShowAnalystWorkspace={showAnalystWorkspace}
       onShowHedgerWorkspace={canvasProjectId && hedgerCard ? ()=>void showHedgerWorkspace() : undefined}
       onShowDesignerWorkspace={canvasProjectId && designerCard ? showDesignerWorkspace : undefined}
+      navigationOpen={openDrawer === 'navigation'}
       onOpenNavigationDrawer={() => setOpenDrawer('navigation')}
     />
   );

@@ -20,6 +20,7 @@ from app import (
     mcp_auth,
     mcp_catalog_runtime,
     mcp_cbm_provider,
+    mcp_codeforest,
     mcp_graphiti_provider,
     mcp_observability,
 )
@@ -441,6 +442,7 @@ def test_http_listener_and_health_are_live_while_catalog_is_slow(monkeypatch):
     monkeypatch.setattr(mcp_graphiti_provider, "close_graphiti", closed_graphiti)
     monkeypatch.setattr(mcp_cbm_provider, "start_cbm_client", no_cbm)
     monkeypatch.setattr(mcp_cbm_provider, "close_cbm", no_cbm)
+    monkeypatch.setattr(mcp_codeforest, "catalog_reader", lambda: False)
     monkeypatch.setattr(mcp_catalog_runtime, "_CATALOG_STATE", "initializing")
     monkeypatch.setattr(mcp_catalog_runtime, "_CATALOG_FAILURE", None)
     monkeypatch.setattr(mcp_catalog_runtime, "_CATALOG_TOOLS", None)

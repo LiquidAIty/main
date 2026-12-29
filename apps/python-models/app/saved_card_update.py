@@ -73,8 +73,6 @@ async def card_update_configuration(
             **updates,
             field: values,
         }
-    if "tools" in updates:
-        _validate_tool_selections(updates["tools"], operation="card_update")
     if "skills" in updates and len(updates["skills"]) != 1:
         raise ApplicationToolError("card_update_skill_exactly_one_required")
     if "configuration" in updates and not isinstance(updates["configuration"], dict):
@@ -134,6 +132,12 @@ async def card_update_configuration(
 
         require_builder_worker_update(caller_card_id, deck, card_id)
         card = _find_saved_card(deck, card_id)
+        if "tools" in updates:
+            runtime = card.get("runtime") or {}
+            profile = str(runtime.get("profile") or "") if runtime.get("kind") == "hermes" else None
+            _validate_tool_selections(
+                updates["tools"], operation="card_update", profile=profile,
+            )
         if (
             args.get("expectedRevision") is not None
             and args["expectedRevision"] != revision

@@ -52,6 +52,8 @@ def request_tool_is_allowed(
     name: str,
     definition: OperationDefinition | None = None,
 ) -> bool:
+    if mcp_codeforest.is_card_tool_name(name):
+        return mcp_codeforest.card_tool_is_allowed(name)
     if name == mcp_codeforest.STATUS or name in mcp_codeforest.NAMES:
         if not mcp_codeforest.actor():
             return False
@@ -138,6 +140,8 @@ async def dispatch_tool(
     arguments: dict[str, Any],
     *, metadata: dict[str, Any] | None = None,
 ) -> Any:
+    if mcp_codeforest.is_card_tool_name(name):
+        return await mcp_codeforest.dispatch_card_tool(name, arguments)
     if name == mcp_codeforest.STATUS or name in mcp_codeforest.NAMES:
         return await mcp_codeforest.dispatch(name, arguments)
     context = mcp_auth.authenticated_project_context()
@@ -302,6 +306,8 @@ async def dispatch_tool(
 
 
 def mcp_tool_timeout_seconds(name: str) -> float:
+    if name == "codeforest_run_tests" and mcp_codeforest.card_tool_is_allowed(name):
+        return 270.0
     if name in {"documents.ingest", "documents.import_pdf"}:
         # Bounded sequential embedding batches can exceed ordinary read latency.
         # Finish below the existing 300 s Hermes MCP/server HTTP budget.

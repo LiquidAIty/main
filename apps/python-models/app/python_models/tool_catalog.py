@@ -14,7 +14,7 @@ class ToolCatalogError(ValueError):
     """Secret-safe structural error in one authoritative live tool catalog."""
 
 
-_CATALOG_PUBLICATIONS = frozenset({"card-profile", "external-mcp"})
+_CATALOG_PUBLICATIONS = frozenset({"card-profile", "external-mcp", "private-runtime"})
 _CATALOG_ANNOTATIONS = frozenset({
     "readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint",
 })
@@ -23,7 +23,7 @@ _CARD_CATALOG_EXCLUDED_IDS = frozenset({
     "engraphis_conflict_review",
     "engraphis_session",
 })
-_LIVE_PROVIDER_CATALOG_SOURCES = frozenset({"cbm", "graphiti", "openstudio"})
+_LIVE_PROVIDER_CATALOG_SOURCES = frozenset({"cbm", "graphiti", "openstudio", "codeforest"})
 
 
 def project_server_injected_schema(
@@ -155,8 +155,8 @@ def provider_tool_catalog_descriptor(raw: Any) -> dict[str, Any] | None:
         not canonical_id
         or not provider_tool_name
         or not namespace
-        or connection_kind != "external-mcp"
-        or publication != "external-mcp"
+        or connection_kind not in {"external-mcp", "private-runtime"}
+        or publication != connection_kind
         or not title
         or not isinstance(description, str)
         or not isinstance(available, bool)
@@ -190,7 +190,10 @@ def provider_tool_catalog_descriptor(raw: Any) -> dict[str, Any] | None:
         "provider": source_id,
         "providerToolName": provider_tool_name,
         "namespace": namespace,
-        "publications": ["card-profile", "external-mcp"],
+        "publications": (
+            ["card-profile", "external-mcp"]
+            if connection_kind == "external-mcp" else ["card-profile"]
+        ),
         "displayName": title,
         "description": description,
         "available": available,

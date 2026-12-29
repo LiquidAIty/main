@@ -72,22 +72,28 @@ describe('AgentBuilderRail Add Agent control', () => {
       workspaceView="codeforest" onShowCodeForestWorkspace={open}/>);
     const button=host.querySelector<HTMLButtonElement>('[aria-label="CodeForest"]')!;
     expect(button.getAttribute('aria-pressed')).toBe('true');
-    expect(button.querySelector('svg path')?.getAttribute('d')).toBe('M32 4.5L55.5 18V46L32 59.5L8.5 46V18Z');
+    expect(button.querySelector('svg path:nth-child(2)')?.getAttribute('d'))
+      .toBe('M29 20L25 44 M39 20L35 44 M21 27H44 M20 37H43');
     act(()=>button.click());
     expect(open).toHaveBeenCalledOnce();
   });
-  it('always has a circular Home mark, including after a custom image fails', () => {
-    const props = {...baseProps, visibleRailItems:baseVisibility, onShowHomeWorkspace:vi.fn()};
+  it('opens Presentation Home and falls back to the equals mark after a custom image fails', () => {
+    const onShowHomeWorkspace = vi.fn();
+    const props = {...baseProps, visibleRailItems:baseVisibility, onShowHomeWorkspace};
     const host = render(<AgentBuilderRail {...props}/>);
-    const home = host.querySelector('[aria-label="Project Home"]')!;
+    const home = host.querySelector<HTMLButtonElement>('[aria-label="Project Home"]')!;
     expect(home.querySelector('img')).toBeNull();
-    expect(home.querySelector('svg')?.getAttribute('viewBox')).toBe('0 0 32 32');
+    expect(home.querySelector('svg')?.getAttribute('width')).toBe('26');
+    expect(home.style.color).toBe('rgb(208, 208, 208)');
+    act(() => home.click());
+    expect(onShowHomeWorkspace).toHaveBeenCalledOnce();
     act(() => mountedRoot?.render(<AgentBuilderRail {...props} workspaceView="home" projectSiteLogo="/broken.svg"/>));
     act(() => { home.querySelector('img')!.dispatchEvent(new Event('error')); });
     expect(home.querySelector('img')).toBeNull();
-    expect(home.querySelector('circle')?.getAttribute('r')).toBe('14');
+    expect(home.querySelector('svg path:nth-child(2)')?.getAttribute('d')).toBe('M20 27H44 M20 37H44');
+    expect(home.style.color).toBe('rgb(221, 167, 125)');
   });
-  it('uses the rail mark for the Presenter Card glyph and keeps the Property icon available', () => {
+  it('keeps the Presenter Card and Property glyphs independent of the rail', () => {
     const host = render(<>
       <AgentBuilderRail {...baseProps} visibleRailItems={baseVisibility} onShowHomeWorkspace={() => undefined} />
       <ProfessionalGlyph icon="presenter" size={20} inheritColor />
@@ -96,7 +102,8 @@ describe('AgentBuilderRail Add Agent control', () => {
     const rail = host.querySelector('[aria-label="Project Home"] svg');
     const presenter = host.querySelector('svg[data-professional-icon="presenter"][width="20"]');
     expect(presenter?.querySelector('circle')?.getAttribute('r')).toBe('14');
-    expect(presenter?.querySelector('path')?.getAttribute('d')).toBe(rail?.querySelector('path')?.getAttribute('d'));
+    expect(presenter?.querySelector('path')?.getAttribute('d')).toBe('M9.5 13h13 M9.5 19h13');
+    expect(rail?.getAttribute('viewBox')).toBe('0 0 64 64');
     expect(host.querySelector('[data-professional-icon="home"] circle')).toBeNull();
   });
   it('keeps Agent Canvas but hides disconnected optional icons even in an open workspace', () => {
@@ -108,7 +115,7 @@ describe('AgentBuilderRail Add Agent control', () => {
     }
   });
 
-  it('shows the hex-plus Agents control with CalmTech gray, orange and blue states', () => {
+  it('shows the Hex × Agents control with CalmTech gray, orange and blue states', () => {
     const rail = (workspaceView: string, agentsRunning = false) => (
       <AgentBuilderRail
         {...baseProps}
@@ -121,6 +128,7 @@ describe('AgentBuilderRail Add Agent control', () => {
     const button = host.querySelector('[data-testid="rail-plus-button"]') as HTMLButtonElement;
     expect(button).not.toBeNull();
     expect(button.getAttribute('aria-label')).toBe('Agents');
+    expect(button.querySelector('svg path:nth-child(2)')?.getAttribute('d')).toBe('M22 22L42 42 M22 42L42 22');
     expect(button.dataset.iconState).toBe('inactive');
     expect(button.style.color).toBe('rgb(208, 208, 208)');
 
@@ -130,7 +138,7 @@ describe('AgentBuilderRail Add Agent control', () => {
 
     act(() => mountedRoot?.render(rail('canvas', true)));
     expect(button.dataset.iconState).toBe('running');
-    expect(button.style.color).toBe('rgb(135, 190, 211)');
+    expect(button.style.color).toBe('rgb(79, 162, 173)');
 
     act(() => mountedRoot?.render(rail('home', true)));
     expect(button.dataset.iconState).toBe('running');
@@ -346,7 +354,7 @@ describe('AgentBuilderRail product destinations', () => {
     expect(worldcyclerFrameAt(later, worldcyclerEclipses(later, reference), false).phase01).toBe(frame.phase01);
   });
 
-  it('shows the Knowledge Triad in the existing combined graph launcher with CalmTech state color', () => {
+  it('opens Combined Graph with the original Hex + and CalmTech state color', () => {
     const onOpen = vi.fn();
     const host = render(
       <AgentBuilderRail {...baseProps} workspaceView="knowledge" visibleRailItems={baseVisibility}
@@ -357,26 +365,39 @@ describe('AgentBuilderRail product destinations', () => {
     expect(button.getAttribute('aria-label')).toBe('Graphs');
     expect(button.getAttribute('title')).toBe('Graphs');
     expect(button.dataset.iconState).toBe('selected');
-    const glyph = button.querySelector('[data-professional-icon="knowledge"]') as HTMLElement;
-    expect(glyph.dataset.iconState).toBe('selected');
-    expect(glyph.style.color).toBe('rgb(221, 167, 125)');
-    const triad = button.querySelector('svg');
-    expect(triad?.getAttribute('width')).toBe('22');
-    expect(triad?.getAttribute('height')).toBe('22');
-    expect(triad?.querySelector('path')?.getAttribute('stroke')).toBe('currentColor');
+    expect(button.style.color).toBe('rgb(221, 167, 125)');
+    const glyph = button.querySelector('svg');
+    expect(glyph?.getAttribute('width')).toBe('28');
+    expect(glyph?.getAttribute('height')).toBe('28');
+    expect(glyph?.getAttribute('stroke')).toBe('currentColor');
+    expect(glyph?.querySelector('path:nth-child(2)')?.getAttribute('d')).toBe('M32 19V45 M19 32H45');
     act(() => button.click());
     expect(onOpen).toHaveBeenCalledOnce();
 
     act(() => mountedRoot?.render(<AgentBuilderRail {...baseProps} workspaceView="canvas"
       visibleRailItems={baseVisibility} />));
     expect(button.dataset.iconState).toBe('inactive');
-    const inactiveTriad = host.querySelector('[data-testid="rail-graphs-button"] svg');
-    expect(button.querySelector('[data-professional-icon="knowledge"]')?.getAttribute('data-icon-state')).toBe('inactive');
-    expect((button.querySelector('[data-professional-icon="knowledge"]') as HTMLElement).style.color)
-      .toBe('rgb(208, 208, 208)');
-    expect(inactiveTriad?.querySelector('path')?.getAttribute('stroke')).toBe('currentColor');
-    expect(Array.from(inactiveTriad?.querySelectorAll('circle') ?? [], (circle) =>
-      circle.getAttribute('fill'))).toEqual(['currentColor', 'currentColor', 'currentColor']);
+    expect(button.style.color).toBe('rgb(208, 208, 208)');
+  });
+
+  it('uses the Git hex outline for all four canvas buttons and keeps WorldView next', () => {
+    const host = render(<AgentBuilderRail {...baseProps}
+      visibleRailItems={{ ...baseVisibility, showWorldview: true }}
+      onShowHomeWorkspace={() => undefined} onShowCodeForestWorkspace={() => undefined} />);
+    const rail = host.querySelector('aside')!;
+    const buttons = Array.from(rail.children).slice(0, 5);
+    expect(buttons.map(button => button.getAttribute('aria-label')))
+      .toEqual(['Graphs', 'Agents', 'Project Home', 'CodeForest', 'WorldView']);
+    expect(buttons.slice(0, 4).map(button => button.querySelector('svg')?.getAttribute('width')))
+      .toEqual(['28', '26', '26', '26']);
+    for (const button of buttons.slice(0, 4)) {
+      expect(button.querySelector('svg path')?.getAttribute('d'))
+        .toBe('M32 4.5L55.5 18V46L32 59.5L8.5 46V18L32 4.5Z');
+    }
+    expect(rail.classList.contains('gap-3')).toBe(true);
+    expect(rail.style.scrollbarWidth).toBe('none');
+    expect(rail.lastElementChild?.getAttribute('data-testid')).toBe('rail-three-lines-button');
+    expect(rail.lastElementChild?.previousElementSibling?.tagName).toBe('BUTTON');
   });
 
   it('uses gray, orange selection/focus, blue running and restores state on rail glyphs', () => {
@@ -392,13 +413,13 @@ describe('AgentBuilderRail product destinations', () => {
     const host = render(rail('canvas'));
     const button = host.querySelector('[data-testid="rail-trading-button"]') as HTMLButtonElement;
     expect(button.dataset.iconState).toBe('inactive');
-    expect((button.querySelector('[data-professional-icon="trading"]') as HTMLElement).style.color)
+    expect(getComputedStyle(button.querySelector('[data-professional-icon="trading"]')!).color)
       .toBe('rgb(208, 208, 208)');
+    expect(button.style.color).toBe('rgb(208, 208, 208)');
 
     act(() => button.dispatchEvent(new FocusEvent('focusin', { bubbles: true })));
     expect(button.dataset.iconState).toBe('selected');
-    expect((button.querySelector('[data-professional-icon="trading"]') as HTMLElement).style.color)
-      .toBe('rgb(221, 167, 125)');
+    expect(button.style.color).toBe('rgb(221, 167, 125)');
     act(() => button.dispatchEvent(new FocusEvent('focusout', { bubbles: true })));
     expect(button.dataset.iconState).toBe('inactive');
 
@@ -406,19 +427,17 @@ describe('AgentBuilderRail product destinations', () => {
     expect(button.dataset.iconState).toBe('selected');
     act(() => mountedRoot?.render(rail('trading', true)));
     expect(button.dataset.iconState).toBe('running');
-    expect((button.querySelector('[data-professional-icon="trading"]') as HTMLElement).style.color)
-      .toBe('rgb(34, 184, 199)');
+    expect(button.style.color).toBe('rgb(79, 162, 173)');
     act(() => mountedRoot?.render(rail('canvas', true)));
     expect(button.dataset.iconState).toBe('running');
     act(() => mountedRoot?.render(rail('trading', false)));
     expect(button.dataset.iconState).toBe('selected');
-    expect((button.querySelector('[data-professional-icon="trading"]') as HTMLElement).style.color)
-      .toBe('rgb(221, 167, 125)');
+    expect(button.style.color).toBe('rgb(221, 167, 125)');
     act(() => mountedRoot?.render(rail('canvas', false)));
     expect(button.dataset.iconState).toBe('inactive');
   });
 
-  it('renders the configured glyph on the rail and keeps No Icon navigable', () => {
+  it('renders the configured worker glyph and keeps the Combined Graph hex', () => {
     const onDesigner = vi.fn();
     const host = render(
       <AgentBuilderRail
@@ -435,7 +454,7 @@ describe('AgentBuilderRail product destinations', () => {
     expect(designer.querySelector('[data-professional-icon="presenter"]')).not.toBeNull();
     expect(designer.dataset.iconState).toBe('inactive');
     const graphs = host.querySelector('[data-testid="rail-graphs-button"]') as HTMLButtonElement;
-    expect(graphs.querySelector('[data-professional-icon="none"]')).not.toBeNull();
+    expect(graphs.querySelector('svg')?.getAttribute('width')).toBe('28');
     expect(graphs.querySelector('[data-professional-icon="knowledge"]')).toBeNull();
     expect(graphs.dataset.iconState).toBe('inactive');
     act(() => designer.dispatchEvent(new MouseEvent('click', { bubbles: true })));
