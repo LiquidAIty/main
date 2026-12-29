@@ -34,6 +34,17 @@ type ParameterField={key:string;label:string;type:'integer'|'number';default:num
   searchable:boolean;reason?:string|null};
 type ParameterContract={version:string;bot:string;evaluator:string;searchable:boolean;fields:ParameterField[];
   maxParametersPerStudy:number;maxAlternativesPerParameter:number;reason?:string};
+
+function parameterRange(field:ParameterField, minimum:number, maximum:number, limit:number):number[]{
+  if(minimum===maximum)return [minimum];
+  const count=field.type==='integer'?Math.min(limit,maximum-minimum+1):limit;
+  return Array.from({length:count},(_,index)=>{
+    if(index===0)return minimum;
+    if(index===count-1)return maximum;
+    const value=minimum+(maximum-minimum)*index/(count-1);
+    return field.type==='integer'?Math.round(value):Number(value.toPrecision(12));
+  });
+}
 type DateWindow={first:string;last:string};
 type Limits=Record<string,[number|null,number|null]>;
 type Evolution={population:number;generations:number;crossover:number;mutation:number;tournament:number;cores:number;seed:number;
@@ -95,6 +106,7 @@ export function QuantStudyControls({scope,selected,reference,onOpen,studySlot,an
   const {projectId,deckId,cardId}=scope;
   const [catalog,setCatalog]=useState<Catalog>();
   const [definition,setDefinition]=useState<Definition>();
+  const [parameterStudy,setParameterStudy]=useState(false);
   const [preview,setPreview]=useState<Preview>();
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
@@ -125,6 +137,7 @@ export function QuantStudyControls({scope,selected,reference,onOpen,studySlot,an
   },[projectId,deckId,cardId,reload]);
   function edit(delta:Partial<Definition>){
     if(!definition)return;
+    if(delta.periodMode||delta.evolution===null)setParameterStudy(false);
     setDefinition({...definition,...delta});setPreview(undefined);setError('');setToken(crypto.randomUUID());
   }
   async function control(action:'stop'|'resume'){
@@ -232,15 +245,31 @@ export function QuantStudyControls({scope,selected,reference,onOpen,studySlot,an
   const fixedParameters=evo?.parameterValues??{};
   const searchedParameters=evo?.parameterAlternatives??{};
   const selectedParameterCount=new Set([...Object.keys(fixedParameters),...Object.keys(searchedParameters)]).size;
+  const needsParameters=parameterStudy&&!selectedParameterCount;
+  const invalidParameter=parameterContract?.fields.find(field=>Object.hasOwn(fixedParameters,field.key)&&
+    (!Number.isFinite(fixedParameters[field.key])||fixedParameters[field.key]<field.bounds[0]||
+      fixedParameters[field.key]>field.bounds[1]||(field.type==='integer'&&!Number.isInteger(fixedParameters[field.key]))));
   function changeParameterMode(key:string,mode:'default'|'fixed'|'search',defaultValue:number){
     if(!evo)return;
     const fixed={...fixedParameters},searched={...searchedParameters};
     delete fixed[key];delete searched[key];
     if(mode==='fixed')fixed[key]=defaultValue;
-    if(mode==='search')searched[key]=[];
+    if(mode==='search')searched[key]=[defaultValue];
     setEvo({parameterValues:fixed,parameterAlternatives:searched});
   }
+  function optimizeParameters(){
+    if(!definition||!catalog||!parameterContract?.searchable)return;
+    const days=dailySessions(definition.ticker);
+    const available=days.length?days:catalog.sessions;
+    const first=available.includes(definition.first)?definition.first:available[0];
+    const last=available.includes(definition.last)&&definition.last>=first?definition.last:available.at(-1)!;
+    edit({name:`${definition.ticker} · ${definition.bot.replaceAll('_',' ')} parameters`.slice(0,100),
+      timeframe:'1Day',periodMode:'bot_only',first,last,budget:16,screenBots:[],parentStudyId:null,
+      replayFrom:null,countWindow:null,alternatives:{},evolution:{...evolutionDefaults(true),allocations:[]}});
+    setParameterStudy(true);
+  }
   async function run(submit:boolean){
+    if(invalidParameter||needsParameters)return;
     setBusy(true);setError('');
     try{
       if(submit){
@@ -299,6 +328,7 @@ export function QuantStudyControls({scope,selected,reference,onOpen,studySlot,an
               edit({bot:e.target.value,...(screenBots&&!evo&&botOnly?{screenBots,budget:screenBots.length+1}:{}),
                 ...(evo?{evolution:{...evo,parameterValues:{},parameterAlternatives:{}}}:{})});
             }}>{roster.map(b=><option key={b}>{b}</option>)}</select></label>
+            {!intraday&&!evo&&parameterContract?.searchable&&<button type="button" onClick={optimizeParameters}>Optimize bot parameters</button>}
             <label>Study market <select value={definition.ticker} onChange={e=>{
               const ticker=e.target.value;
               const available=dailySessions(ticker);
@@ -341,12 +371,47 @@ export function QuantStudyControls({scope,selected,reference,onOpen,studySlot,an
             <input type="checkbox" checked={definition.screenBots?.includes(b)??false} onChange={e=>{
               const bots=e.target.checked?[...(definition.screenBots??[]),b]:(definition.screenBots??[]).filter(v=>v!==b);edit({screenBots:bots,budget:1+bots.length});}}/>{b.replaceAll('_',' ')}</label>)}</div></details>}
           {definition.parentStudyId&&<p>Source study {definition.parentStudyId==='annual-study'?'Annual reference':definition.parentStudyId}</p>}
-          {evo&&<><div className="lab-parameters">{([['population','Population'],['generations','Maximum generations'],['crossover','Crossover probability'],
+          {evo&&<>
+            {!continuing&&parameterContract&&parameterContract.fields.length>0&&<details open>
+              <summary>Bot parameters</summary>
+              <div className="lab-parameters">{parameterContract.fields.map(field=>{
+                const mode=Object.hasOwn(fixedParameters,field.key)?'fixed':Object.hasOwn(searchedParameters,field.key)?'search':'default';
+                const label=field.label;
+                const values=searchedParameters[field.key]?.length?searchedParameters[field.key]:[field.default];
+                const minimum=Math.min(...values),maximum=Math.max(...values);
+                const changeRange=(low:number,high:number)=>setEvo({
+                  parameterAlternatives:{...searchedParameters,[field.key]:parameterRange(field,low,high,parameterContract.maxAlternativesPerParameter)},
+                });
+                return <fieldset key={field.key}><legend>{label}</legend>
+                  <select aria-label={label+' mode'} value={mode} disabled={mode==='default'&&selectedParameterCount>=parameterContract.maxParametersPerStudy}
+                    onChange={e=>changeParameterMode(field.key,e.target.value as 'default'|'fixed'|'search',field.default)}>
+                    <option value="default">Default</option><option value="fixed">Fixed</option>
+                    {field.searchable&&<option value="search">Search range</option>}
+                  </select>
+                  {mode==='default'&&<small>Default {field.default}</small>}
+                  {mode==='fixed'&&<input aria-label={label+' fixed value'} type="number" step={field.type==='integer'?1:'any'}
+                    min={field.bounds[0]} max={field.bounds[1]} aria-invalid={invalidParameter?.key===field.key}
+                    value={Number.isFinite(fixedParameters[field.key])?fixedParameters[field.key]:''}
+                    onChange={e=>setEvo({parameterValues:{...fixedParameters,[field.key]:e.target.valueAsNumber}})}/>}
+                  {mode==='search'&&<>
+                    <label>Minimum {minimum} <input type="range" aria-label={label+' search minimum'}
+                      min={field.bounds[0]} max={field.bounds[1]} step={field.type==='integer'?1:'any'} value={minimum}
+                      onChange={e=>changeRange(e.target.valueAsNumber,Math.max(e.target.valueAsNumber,maximum))}/></label>
+                    <label>Maximum {maximum} <input type="range" aria-label={label+' search maximum'}
+                      min={field.bounds[0]} max={field.bounds[1]} step={field.type==='integer'?1:'any'} value={maximum}
+                      onChange={e=>changeRange(Math.min(minimum,e.target.valueAsNumber),e.target.valueAsNumber)}/></label>
+                    <small>{values.length} candidate {values.length===1?'value':'values'}</small>
+                  </>}
+                  {!field.searchable&&<small>{field.reason}</small>}
+                </fieldset>;
+              })}</div>
+            </details>}
+            <div className="lab-parameters">{([['population','Population'],['generations','Maximum generations'],['crossover','Crossover probability'],
             ['mutation','Mutation probability per variable'],['tournament','Tournament size'],['cores','CPU cores'],['seed','Random seed'],['patience','Unchanged generations before stopping (0 disables)']] as const).map(([k,label])=>
             <label key={k}>{label} <input type="number" step={k==='mutation'||k==='crossover'?'.01':'1'} value={evo[k]} onChange={e=>setEvo({[k]:Number(e.target.value)})}/></label>)}
             {!continuing&&<label>Opening allocation alternatives (% of equity, space separated) <input key={definition.name+'-allocation'} defaultValue={evo.allocations?.join(' ')??''}
               onBlur={e=>setEvo({allocations:e.target.value.trim().split(/[ ,]+/).filter(Boolean).map(Number)})}/></label>}
-            {!continuing&&(catalog.templates?.includes(definition.bot)||definition.bot==='channel_20_10')&&<label>ATR stop alternatives (N multiples, space separated)
+            {!parameterStudy&&!continuing&&(catalog.templates?.includes(definition.bot)||definition.bot==='channel_20_10')&&<label>ATR stop alternatives (N multiples, space separated)
               <input key={definition.name+'-stop'} defaultValue={evo.stopMultiples?.join(' ')??''} onBlur={e=>setEvo({stopMultiples:e.target.value.trim().split(/[ ,]+/).filter(Boolean).map(Number)})}/></label>}
             <label>Offspring per later generation <input type="number" min="1" value={evo.offspring??evo.population} onChange={e=>setEvo({offspring:Number(e.target.value)})}/></label>
             {!continuing&&<label>Evaluation period <select value={evo.validationStart??''} onChange={e=>setEvo({validationStart:e.target.value||null})}>
@@ -354,41 +419,18 @@ export function QuantStudyControls({scope,selected,reference,onOpen,studySlot,an
               {catalog.sessions.filter(day=>day>definition.first&&day<=definition.last).map(day=><option key={day}>{day}</option>)}</select></label>}</div>
             {!continuing&&!botOnly&&studied&&catalog.studiedProfile&&<details><summary>Alternative forecast roster</summary><div className="lab-parameters">{catalog.studiedProfile.directional.filter(m=>m!=='kronos-mini.ohlc').map(m=><label key={m}>
               <input type="checkbox" checked={evo.rosterOmissions?.includes(m)??false} onChange={e=>setEvo({rosterOmissions:e.target.checked?[...(evo.rosterOmissions??[]),m]:(evo.rosterOmissions??[]).filter(v=>v!==m)})}/>Omit {m}</label>)}</div></details>}
-            <details><summary>Additional complete bots</summary>
+            {!parameterStudy&&<details><summary>Additional complete bots</summary>
               {botOnly&&<button type="button" onClick={()=>edit({
                 evolution:{...evo,baseBots:catalog.bots.filter(b=>b!==definition.bot)},
                 budget:Math.max(definition.budget,catalog.bots.length+(evo.generations-1)*(evo.offspring??evo.population)+(evo.validationStart?2:0)),
               })}>Use all {catalog.bots.length} daily bots</button>}
               <div className="lab-parameters">{catalog.bots.filter(b=>b!==definition.bot).map(b=><label key={b}>
-              <input type="checkbox" checked={evo.baseBots?.includes(b)??false} onChange={e=>setEvo({baseBots:e.target.checked?[...(evo.baseBots??[]),b]:(evo.baseBots??[]).filter(x=>x!==b)})}/>{b.replaceAll('_',' ')}</label>)}</div></details>
-            {!continuing&&catalog.templates?.includes(definition.bot)&&<div className="lab-parameters">{(['entry','exit'] as const).map(role=><fieldset key={role}><legend>{role} alternatives</legend>
+              <input type="checkbox" checked={evo.baseBots?.includes(b)??false} onChange={e=>setEvo({baseBots:e.target.checked?[...(evo.baseBots??[]),b]:(evo.baseBots??[]).filter(x=>x!==b)})}/>{b.replaceAll('_',' ')}</label>)}</div></details>}
+            {!parameterStudy&&!continuing&&catalog.templates?.includes(definition.bot)&&<div className="lab-parameters">{(['entry','exit'] as const).map(role=><fieldset key={role}><legend>{role} alternatives</legend>
               {catalog.templates?.filter(b=>b!==definition.bot).map(b=><label key={b}><input type="checkbox" checked={evo[`${role}Sources`].includes(b)}
                 onChange={e=>{const key=`${role}Sources` as const;setEvo({[key]:e.target.checked?[...evo[key],b]:evo[key].filter(v=>v!==b)});}}/>{b.replaceAll('_',' ')}</label>)}
               <label>Alternative lengths (space separated) <input key={definition.name+role+'-length'} defaultValue={evo[`${role}Lengths`].join(' ')}
                 onBlur={e=>setEvo({[`${role}Lengths`]:e.target.value.trim().split(/[ ,]+/).filter(Boolean).map(Number)})}/></label></fieldset>)}</div>}
-            {!continuing&&parameterContract&&parameterContract.fields.length>0&&<details><summary>Bot parameters</summary>
-              <div className="lab-parameters">{parameterContract.fields.map(field=>{
-                const mode=Object.hasOwn(fixedParameters,field.key)?'fixed':Object.hasOwn(searchedParameters,field.key)?'search':'default';
-                const label=field.label;
-                return <fieldset key={field.key}><legend>{label} <small>{field.key}</small></legend>
-                  <select aria-label={label+' mode'} value={mode} disabled={mode==='default'&&selectedParameterCount>=parameterContract.maxParametersPerStudy}
-                    onChange={e=>changeParameterMode(field.key,e.target.value as 'default'|'fixed'|'search',field.default)}>
-                    <option value="default">Default</option><option value="fixed">Fixed</option>
-                    {field.searchable&&<option value="search">Search</option>}
-                  </select>
-                  {mode==='fixed'&&<input aria-label={label+' fixed value'} type="number" step={field.type==='integer'?1:'any'}
-                    min={field.bounds[0]} max={field.bounds[1]} value={fixedParameters[field.key]} onChange={e=>{
-                      if(Number.isFinite(e.target.valueAsNumber))setEvo({parameterValues:{...fixedParameters,[field.key]:e.target.valueAsNumber}});
-                    }}/>}
-                  {mode==='search'&&<input key={definition.name+'|'+field.key+'-search'} aria-label={label+' alternatives'}
-                    defaultValue={(searchedParameters[field.key]??[]).join(' ')} onBlur={e=>{
-                      const values=e.target.value.trim().split(/[ ,]+/).filter(Boolean).map(Number).filter(Number.isFinite);
-                      setEvo({parameterAlternatives:{...searchedParameters,[field.key]:values}});
-                    }}/>}
-                  {!field.searchable&&<small>{field.reason}</small>}
-                </fieldset>;
-              })}</div>
-            </details>}
           </>}
           {!botOnly&&<><div className="lab-parameters">{Object.entries(studied?catalog.studiedDomains??{}:catalog.domains).filter(([key])=>{
             if(continuing)return ['agreement_multiplier','pyramid_strength'].includes(key);
@@ -446,7 +488,9 @@ export function QuantStudyControls({scope,selected,reference,onOpen,studySlot,an
               {[0,1].map(i=><td key={i}><input aria-label={'Study '+label+(i?' maximum':' minimum')} type="number" step="any"
                 value={definition.limits[k]?.[i]??''} onChange={e=>{const pair:[number|null,number|null]=[...(definition.limits[k]??[null,null])];
                   pair[i]=e.target.value===''?null:Number(e.target.value);edit({limits:{...definition.limits,[k]:pair}});}}/></td>)}</tr>)}</tbody></table></div></details>
-          <button disabled={!definition.name.trim()} onClick={()=>void run(false)}>Preview evaluations</button>
+          {invalidParameter&&<p role="status">{invalidParameter.label} requires a {invalidParameter.type==='integer'?'whole number':'number'} between {invalidParameter.bounds[0]} and {invalidParameter.bounds[1]}.</p>}
+          {needsParameters&&<p>Choose a fixed value or search range for at least one bot parameter.</p>}
+          <button disabled={!definition.name.trim()||!!invalidParameter||needsParameters} onClick={()=>void run(false)}>Preview evaluations</button>
           {preview?.existingStudyId&&<button onClick={()=>onOpen(preview.existingStudyId!,definition)}>Reopen completed study · {studyTitle(preview.existingName??'')}</button>}
           {preview&&!preview.existingStudyId&&<><p>{preview.method==='evolution'?`Up to ${preview.requested} training and validation evaluations. Reuse is checked as candidates are generated.`:
             `${preview.requested} submitted combinations · ${preview.distinct} distinct · ${preview.reused} reusable · ${preview.new} new evaluations`}</p>

@@ -36,15 +36,20 @@ it('authors a fixed value and a searched parameter in the existing study definit
   render(<QuantStudyControls scope={{projectId:'p',deckId:'d',cardId:'c'}} selected=""
     annualProfile="profit16" reference={{ticker:'SPY',bot:'swing_trend_vwap'}} onOpen={()=>undefined}/>);
   await waitFor(()=>expect(api).toHaveBeenCalled());
-  fireEvent.change(await screen.findByLabelText('Research period'),{target:{value:'bot_only'}});
-  fireEvent.change(screen.getByLabelText('Search method'),{target:{value:'evolution'}});
+  fireEvent.click(await screen.findByRole('button',{name:'Optimize bot parameters'}));
+  expect(screen.getByLabelText('Research period')).toHaveProperty('value','bot_only');
+  expect(screen.getByLabelText('Search method')).toHaveProperty('value','evolution');
+  expect(screen.getByRole('button',{name:'Preview evaluations'})).toHaveProperty('disabled',true);
   fireEvent.change(screen.getByLabelText('Study name'),{target:{value:'Contract study'}});
   fireEvent.change(screen.getByLabelText('EMA fast mode'),{target:{value:'fixed'}});
   fireEvent.change(screen.getByLabelText('EMA fast fixed value'),{target:{value:'15'}});
   fireEvent.change(screen.getByLabelText('EMA slow mode'),{target:{value:'search'}});
-  const alternatives=screen.getByLabelText('EMA slow alternatives');
-  fireEvent.change(alternatives,{target:{value:'30 35'}});
-  fireEvent.blur(alternatives);
+  fireEvent.change(screen.getByRole('slider',{name:'EMA slow search minimum'}),{target:{value:'30'}});
+  fireEvent.change(screen.getByRole('slider',{name:'EMA slow search maximum'}),{target:{value:'40'}});
+  expect(screen.getByText('6 candidate values')).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('EMA fast fixed value'),{target:{value:'61'}});
+  expect(screen.getByRole('button',{name:'Preview evaluations'})).toHaveProperty('disabled',true);
+  fireEvent.change(screen.getByLabelText('EMA fast fixed value'),{target:{value:'15'}});
   fireEvent.click(screen.getByRole('button',{name:'Preview evaluations'}));
   await waitFor(()=>expect(api.mock.calls.some(([,options])=>{
     return JSON.parse(String(options?.body)).action==='plan';
@@ -53,5 +58,5 @@ it('authors a fixed value and a searched parameter in the existing study definit
     .find(call=>call.action==='plan');
   expect(body.definition.bot).toBe('swing_trend_vwap');
   expect(body.definition.evolution.parameterValues).toEqual({emaFast:15});
-  expect(body.definition.evolution.parameterAlternatives).toEqual({emaSlow:[30,35]});
+  expect(body.definition.evolution.parameterAlternatives).toEqual({emaSlow:[30,32,34,36,38,40]});
 });
