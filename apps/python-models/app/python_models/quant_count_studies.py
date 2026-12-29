@@ -421,6 +421,24 @@ def _matches_original(d,roster):
             and d.get('objectives')=={'pnl':'max','drawdown':'min'})
 
 
+def _original_campaign_rows(known, parent, tickers):
+    roots = {row['campaign'] for row in known if str(row['id']) == row['campaign']}
+    if parent:
+        if parent not in roots:
+            raise TradingBoundaryError('The campaign root must match this Project, roster, dates and objectives.')
+    elif len(roots) == 1:
+        parent = next(iter(roots))
+    elif known:
+        raise TradingBoundaryError('Choose an existing original-swing campaign root for these dates and roster.')
+    members = [row for row in known if row['campaign'] == parent]
+    other_tickers = {row['definition']['ticker'] for row in known if row['campaign'] != parent}
+    member_tickers = {row['definition']['ticker'] for row in members}
+    collisions = sorted((set(tickers) & other_tickers) - member_tickers)
+    if collisions:
+        raise TradingBoundaryError('Original-swing ticker already belongs to another campaign: ' + ', '.join(collisions))
+    return parent, members
+
+
 def original_campaign(project,deck,card,owner,turn,action,selection):
     """Use the existing project study rows, locks, receipts and evaluator. No background queue."""
     from uuid import NAMESPACE_URL,uuid5
@@ -453,18 +471,16 @@ def original_campaign(project,deck,card,owner,turn,action,selection):
             AND data_provenance->'definition'->>'periodMode'='bot_only'
             AND data_provenance->>'executionEngine'=%s ORDER BY created_at DESC""",(*scope,first,last,ENGINE))
         known=[r for r in cur.fetchall() if _matches_original(r['definition'],ids)]
-        if parent and not any(str(r['id'])==parent==r['campaign'] for r in known):
-            raise TradingBoundaryError('The campaign root must match this Project, roster, dates and objectives.')
+        parent,campaign_rows=_original_campaign_rows(known,parent,tickers)
         members=[]
         active=sum(r['state'] in ('running','stopping') for r in known)
         for ticker in tickers:
-            row=next((r for r in known if r['definition']['ticker']==ticker),None)
+            row=next((r for r in campaign_rows if r['definition']['ticker']==ticker),None)
             if row and row['state']=='failed' and not row['settled']:
                 # Retain the rejected batch for inspection. A fresh submission gets its own
                 # deterministic identity and must never replace a partially settled member.
                 members.append(dict(ticker=ticker,status='not_submitted',previousFailure=str(row['id']),reason=row['error']))
             elif row:
-                parent=parent or row['campaign']
                 members.append(dict(ticker=ticker,studyId=str(row['id']),campaignId=row['campaign'],
                                     status=row['state'],settled=row['settled'],completed=row['completed'],error=row['error']))
             else:

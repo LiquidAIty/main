@@ -224,6 +224,30 @@ class QuantStudyTests(TestCase):
         self.assertFalse(_matches_original(dict(d,periodMode='saved_count'),ids))
         self.assertFalse(_matches_original(dict(d,objectives={'pnl':'max'}),ids))
 
+    def test_original_campaign_never_reuses_studies_from_another_root(self):
+        from app.python_models.quant_count_studies import _original_campaign_rows
+        from app.python_models.trading_contract import TradingBoundaryError
+
+        def row(identifier, campaign, ticker):
+            return dict(id=identifier, campaign=campaign, definition=dict(ticker=ticker))
+
+        root_a = row('root-a', 'root-a', 'SPY')
+        root_b = row('root-b', 'root-b', 'QQQ')
+        member = row('member-a', 'root-a', 'IWM')
+        other = row('member-b', 'root-b', 'IWM')
+        known = [root_b, other, member, root_a]
+        self.assertEqual(_original_campaign_rows(known, 'root-a', ['IWM', 'TLT']),
+                         ('root-a', [member, root_a]))
+        self.assertEqual(_original_campaign_rows([member, root_a], None, ['TLT']),
+                         ('root-a', [member, root_a]))
+        self.assertEqual(_original_campaign_rows([], None, ['TLT']), (None, []))
+        with self.assertRaisesRegex(TradingBoundaryError, 'Choose an existing'):
+            _original_campaign_rows(known, None, ['IWM'])
+        with self.assertRaisesRegex(TradingBoundaryError, 'another campaign: QQQ'):
+            _original_campaign_rows(known, 'root-a', ['IWM', 'QQQ'])
+        with self.assertRaisesRegex(TradingBoundaryError, 'must match'):
+            _original_campaign_rows(known, 'member-a', ['IWM'])
+
     def test_swing_starter_declares_bounded_optimizer_parameters(self):
         from app.python_models.indicator_bot_rules import STARTER_BOT
         from app.python_models.quant_count_studies import StudyDefinition, validate_evolution, optimizer_daily_roster
