@@ -126,7 +126,9 @@ function webappHost(bootstrap: WebappBootstrap): HermesWebappHost {
     async buildWsUrl(path, params = {}) {
       requireWorkspace(scope);
       const gateway = path === '/api/ws';
-      if (path === '/api/pty') {
+      const terminal = path === '/api/pty';
+      const terminalEvents = path === '/api/events';
+      if (terminal) {
         const prefix = `card:${scope.projectId}:${scope.deckId}:`;
         const { channel, profile, attach } = params;
         if (!channel?.startsWith(prefix) || channel === prefix) {
@@ -146,10 +148,14 @@ function webappHost(bootstrap: WebappBootstrap): HermesWebappHost {
           || !/^(?:[A-Za-z]:[\\/]|\/)/.test(cwd) || /[\0\r\n]/.test(cwd))) {
           throw new Error('This terminal cannot select a Builder working directory.');
         }
-        params = { channel: `card.${id}`, profile, attach, ...(cwd ? { cwd } : {}) };
+        params = { channel: `card.${id}`, profile, attach, ...(cwd ? { cwd } : {}),
+          ...(params.resume ? { resume: params.resume } : {}) };
         if (!bootstrap.authRequired && !bootstrap.token) throw new Error('Run hermes webapp to sign this browser into LiquidAIty.');
       }
-      if (gateway || (path === '/api/pty' && bootstrap.authRequired)) {
+      if (terminalEvents && !/^card\.[a-f0-9]{64}$/.test(params.channel || '')) {
+        throw new Error('A Card terminal channel is required.');
+      }
+      if (gateway || ((terminal || terminalEvents) && bootstrap.authRequired)) {
         // A named Gateway ticket cannot open a PTY. Use the sign-in session's
         // one-use upgrade ticket for that socket, just as Hermes Chat does.
         const query = new URLSearchParams({ socket: 'gateway' });
@@ -328,6 +334,33 @@ export async function hermesPtyUrl(
   params: Record<string, string>,
 ): Promise<string> {
   return hermesWebappHost().buildWsUrl('/api/pty', { ...params, profile });
+}
+
+export async function builderTerminalUrl(profile: string, params: Record<string, string>) {
+  const host = hermesWebappHost();
+  const gateway = await hermesGateway(profile);
+  const { sessions } = await gateway.request<{ sessions: { id: string; resolved_id?: string }[] }>(
+    'session.list', { profile, title: 'Bot Chat', include_hidden: true },
+  );
+  const session = sessions[0];
+  if (!session?.id) throw new Error('Builder’s Bot Chat is unavailable.');
+  // The PTY attaches to the exact Bot Mode chat without opening a second GUI session.
+  // Hermes retains the working directory of an existing chat.
+  const { cwd: _cwd, ...attachment } = params;
+  const url = await host.buildWsUrl('/api/pty', { ...attachment, profile, resume: session.resolved_id || session.id });
+  return { url, sessionId: session.id, channel: new URL(url).searchParams.get('channel') };
+}
+
+export function cardTerminalEvents(channel: string) {
+  const host = hermesWebappHost();
+  const client = new JsonRpcGatewayClient({ replay: false, heartbeatIntervalMs: 0, heartbeatDeadlineMs: 0 });
+  return {
+    client,
+    async connect(signal: AbortSignal) {
+      const url = await host.buildWsUrl('/api/events', { channel });
+      if (!signal.aborted) await client.connect(url);
+    },
+  };
 }
 
 export async function onHermesEvent<K extends GatewayEventName>(

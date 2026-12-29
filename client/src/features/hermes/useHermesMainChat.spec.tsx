@@ -179,6 +179,45 @@ describe('Hermes Main chat binding', () => {
     });
   });
 
+  it('carries a Markdown attachment in both the Main chat row and the @mention API prompt', async () => {
+    host.request.mockImplementation(async (method: string) => {
+      if (method === 'session.list') return { sessions: [{ id: 'main-session' }] };
+      if (method === 'session.resume') return { session_id: 'main-session', messages: [], running: false };
+      if (method === 'file.attach') return {
+        attached: true, name: 'calm-skill.md', path: '/profiles/main/attachments/calm-skill.md',
+        ref_path: 'attachments/calm-skill.md', ref_text: '@file:attachments/calm-skill.md', uploaded: true,
+      };
+      if (method === 'prompt.submit') return { accepted: true };
+      throw new Error(`Unexpected method ${method}`);
+    });
+    const targets = [{ address: 'Builder', title: 'Builder', profile: 'builder' }];
+    const { result } = renderHook(() => useHermesMainChat('trading-project', 'main', 'Main', targets));
+    await waitFor(() => expect(result.current.historyLoading).toBe(false));
+
+    await act(async () => {
+      expect(await result.current.send('@Builder read this attachment.', {
+        files: [{ name: 'calm-skill.md', text: '# Calm\nBehave calmly.' }],
+      })).toBe(true);
+    });
+    expect(host.request).toHaveBeenCalledWith('file.attach', {
+      session_id: 'main-session',
+      profile: 'main',
+      data_url: 'data:text/plain;charset=utf-8;base64,' + btoa('# Calm\nBehave calmly.'),
+      name: 'calm-skill.md',
+    });
+    const submit = host.request.mock.calls.find(([method]) => method === 'file.attach');
+    const prompt = host.request.mock.calls.find(([method]) => method === 'prompt.submit');
+    expect(submit).toBeTruthy();
+    expect(prompt?.[1]).toMatchObject({
+      session_id: 'main-session', profile: 'main',
+      text: '@Builder read this attachment.\n@file:attachments/calm-skill.md',
+      api_text: expect.stringContaining('\n@file:attachments/calm-skill.md'),
+    });
+    expect(result.current.messages.at(-1)).toMatchObject({
+      role: 'user', text: '@Builder read this attachment.\n@file:attachments/calm-skill.md',
+    });
+  });
+
   it('reuses a Bot Chat created elsewhere while the empty view was open', async () => {
     let createdElsewhere = false;
     host.request.mockImplementation(async (method: string) => {

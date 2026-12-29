@@ -679,8 +679,8 @@ describe('MainProjectChat', () => {
     );
 
     expect(screen.queryByRole('combobox')).toBeNull();
-    expect(screen.getAllByRole('button')).toHaveLength(3);
-    expect(screen.getByRole('button', { name: 'Attach images' })).not.toBeNull();
+    expect(screen.getAllByRole('button')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'Add attachment' })).not.toBeNull();
     expect(screen.getByRole('textbox', { name: 'Message' })).not.toBeNull();
     expect(screen.queryByTestId('main-chat-current-responder')).toBeNull();
   });
@@ -832,8 +832,10 @@ describe('MainProjectChat', () => {
   it('previews removable image files and sends the selected records through the existing composer while retaining PDF ingestion', async () => {
     const onSend = vi.fn();
     render(<MainProjectChat messages={[]} onSend={onSend} knowledgeProjectId="project-1" colors={colors} />);
-    expect(screen.getByRole('button', { name: 'Import PDF to Project knowledge' })).not.toBeNull();
-    const files = screen.getByLabelText('Image files');
+    fireEvent.click(screen.getByRole('button', { name: 'Add attachment' }));
+    expect(screen.getByRole('menuitem', { name: /Attach files/ })).not.toBeNull();
+    expect(screen.getByRole('menuitem', { name: /Import PDF to Project knowledge/ })).not.toBeNull();
+    const files = screen.getByLabelText('Chat attachment files');
     fireEvent.change(files, { target: { files: [new File(['pixels'], 'scene.png', { type: 'image/png' })] } });
     expect(await screen.findByAltText('scene.png')).not.toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Remove scene.png' }));
@@ -848,6 +850,36 @@ describe('MainProjectChat', () => {
     expect(screen.queryByAltText('scene.png')).toBeNull();
   });
 
+  it('attaches Markdown skill files and images from the chat attachment picker and sends them with the message', async () => {
+    const onSend = vi.fn();
+    render(<MainProjectChat messages={[]} onSend={onSend} knowledgeProjectId="project-1" colors={colors} />);
+    const picker = screen.getByLabelText('Chat attachment files');
+    expect((picker as HTMLInputElement).accept).toContain('.md');
+    fireEvent.change(picker, { target: { files: [
+      new File(['# Calm skill\nKeep routine state peripheral.'], 'calm-skill.md', { type: 'text/markdown' }),
+      new File(['pixels'], 'chart.png', { type: 'image/png' }),
+    ] } });
+    expect(await screen.findByAltText('chart.png')).not.toBeNull();
+    expect(await screen.findByText('calm-skill.md')).not.toBeNull();
+    fireEvent.change(screen.getByTestId('main-chat-input'), { target: { value: 'Use this skill for later sessions.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(onSend).toHaveBeenCalledWith('Use this skill for later sessions.', {
+      images: [{ name: 'chart.png', mediaType: 'image/png', dataUrl: 'data:image/png;base64,cGl4ZWxz', kind: 'user-upload' }],
+      files: [{ name: 'calm-skill.md', text: '# Calm skill\nKeep routine state peripheral.' }],
+    });
+    expect(screen.queryByText('calm-skill.md')).toBeNull();
+  });
+
+  it('rejects unsupported chat attachment file types without sending', async () => {
+    const onSend = vi.fn();
+    render(<MainProjectChat messages={[]} onSend={onSend} knowledgeProjectId="project-1" colors={colors} />);
+    const picker = screen.getByLabelText('Chat attachment files');
+    fireEvent.change(picker, { target: { files: [new File(['bytes'], 'archive.zip', { type: 'application/zip' })] } });
+    await screen.findByText('Choose images, text, or Markdown files for the message. Import a PDF separately.');
+    expect(screen.queryByText('archive.zip')).toBeNull();
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
   it('accepts pasted images and rejects unsupported, oversized and over-count selections before sending', async () => {
     const onSend = vi.fn();
     render(<MainProjectChat messages={[]} onSend={onSend} knowledgeProjectId="project-1" colors={colors} />);
@@ -856,7 +888,7 @@ describe('MainProjectChat', () => {
       clipboardData: { items: [{ kind: 'file', type: 'image/png', getAsFile: () => pasted }] },
     });
     await screen.findByAltText('pasted.png');
-    const files = screen.getByLabelText('Image files');
+    const files = screen.getByLabelText('Chat attachment files');
     fireEvent.change(files, { target: { files: [new File(['svg'], 'vector.svg', { type: 'image/svg+xml' })] } });
     await screen.findByText('Choose a PNG, JPEG, WebP or GIF image.');
     const oversized = new File(['pixels'], 'large.png', { type: 'image/png' });

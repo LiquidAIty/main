@@ -1,12 +1,12 @@
 // Entity: Card Terminals
-// Relationship: Attaches xterm to the authenticated Hermes profile and reports the terminal's resumed session to the workbench.
+// Relationship: Attaches xterm to the authenticated Hermes profile and exposes Builder's terminal event channel to CodeForest.
 
 import { useEffect, useRef, useState } from 'react';
 import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import '@xterm/xterm/css/xterm.css';
 
-import { hermesPtyUrl } from '../../hermes/hermesHost';
+import { builderTerminalUrl, hermesPtyUrl } from '../../hermes/hermesHost';
 
 type AgentTerminalIdentity = {
   cwd?: string;
@@ -18,8 +18,10 @@ type AgentTerminalIdentity = {
 
 type AgentTerminalPanelProps = {
   identity: AgentTerminalIdentity;
-  onSession?: (sessionId:string|null)=>void;
+  onBuilderTerminal?: (connection: BuilderTerminalConnection | null) => void;
 };
+
+export type BuilderTerminalConnection = { sessionId: string; channel: string };
 
 const KEEPALIVE_MS = 20_000;
 
@@ -43,9 +45,11 @@ function resumeControl(value: string): string | null {
   }
 }
 
-export default function AgentTerminalPanel({ identity, onSession }: AgentTerminalPanelProps) {
+export default function AgentTerminalPanel({ identity, onBuilderTerminal }: AgentTerminalPanelProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const sessionCallback=useRef(onSession);sessionCallback.current=onSession;
+  const builderCallback = useRef(onBuilderTerminal);
+  builderCallback.current = onBuilderTerminal;
+  const isBuilder = Boolean(onBuilderTerminal);
   const [status, setStatus] = useState<'opening' | 'connected' | 'closed' | 'failed'>('opening');
   const [error, setError] = useState<string | null>(null);
 
@@ -96,13 +100,16 @@ export default function AgentTerminalPanel({ identity, onSession }: AgentTermina
     scheduleResize();
     setStatus('opening');
     setError(null);
-    sessionCallback.current?.(null);
     const channel = `card:${identity.projectId}:${identity.deckId}:${identity.cardId}`;
-    void hermesPtyUrl(identity.profile, {
+    const params = {
       channel,
       attach: attachToken(identity),
       ...(identity.cwd ? { cwd: identity.cwd } : {}),
-    }).then((url) => {
+    };
+    const connection = isBuilder
+      ? builderTerminalUrl(identity.profile, params)
+      : hermesPtyUrl(identity.profile, params).then(url => ({ url, channel: null, sessionId: null }));
+    void connection.then(({ url, channel, sessionId }) => {
       if (disposed) return;
       const ws = new WebSocket(url);
       socket = ws;
@@ -111,6 +118,7 @@ export default function AgentTerminalPanel({ identity, onSession }: AgentTermina
       ws.onopen = () => {
         if (disposed) return;
         setStatus('connected');
+        if (channel && sessionId) builderCallback.current?.({ channel, sessionId });
         sendResize();
         keepalive = setInterval(sendResize, KEEPALIVE_MS);
         if (!container.closest('[aria-hidden="true"]') && container.clientHeight > 0) terminal.focus();
@@ -118,8 +126,7 @@ export default function AgentTerminalPanel({ identity, onSession }: AgentTermina
       ws.onmessage = (event) => {
         if (disposed) return;
         if (typeof event.data === 'string') {
-          const sessionId=resumeControl(event.data);
-          if(sessionId!==null){sessionCallback.current?.(sessionId||null);return;}
+          if (resumeControl(event.data) !== null) return;
         }
         const output = typeof event.data === 'string'
           ? event.data
@@ -133,7 +140,7 @@ export default function AgentTerminalPanel({ identity, onSession }: AgentTermina
         if (keepalive) clearInterval(keepalive);
         keepalive = null;
         if (disposed) return;
-        sessionCallback.current?.(null);
+        builderCallback.current?.(null);
         const expected = event.code === 1000 || event.code === 4409 || event.code === 4410;
         setStatus(expected ? 'closed' : 'failed');
         if (!expected) setError(event.reason || `Hermes terminal closed (${event.code}).`);
@@ -145,7 +152,7 @@ export default function AgentTerminalPanel({ identity, onSession }: AgentTermina
     });
     return () => {
       disposed = true;
-      sessionCallback.current?.(null);
+      builderCallback.current?.(null);
       if (frame !== null) window.cancelAnimationFrame(frame);
       if (keepalive) clearInterval(keepalive);
       observer?.disconnect();
@@ -154,7 +161,7 @@ export default function AgentTerminalPanel({ identity, onSession }: AgentTermina
       socket?.close();
       terminal.dispose();
     };
-  }, [identity.cardId, identity.deckId, identity.profile, identity.projectId, identity.cwd]);
+  }, [identity.cardId, identity.deckId, identity.profile, identity.projectId, identity.cwd, isBuilder]);
 
   return (
     <section

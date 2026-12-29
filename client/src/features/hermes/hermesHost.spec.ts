@@ -109,12 +109,14 @@ describe('Hermes Webapp host', () => {
     let number = 0;
     const requests = vi.fn<typeof fetch>(async () => Response.json({ ticket: 'once-' + ++number }));
     vi.stubGlobal('fetch', requests);
-    const open = async (params = terminal) => new URL(await hermesPtyUrl('builder', params));
-    const first = await open();
+    const open = async (params: Record<string,string> = terminal) => new URL(await hermesPtyUrl('builder', params));
+    const first = await open({ ...terminal, resume: 'builder-bot-chat-tip' });
     const second = await open();
     expect(first.pathname).toBe('/root/api/pty');
     expect(first.searchParams.get('profile')).toBe('builder');
     expect(first.searchParams.get('attach')).toBe('tab-a');
+    expect(first.searchParams.get('resume')).toBe('builder-bot-chat-tip');
+    expect(second.searchParams.has('resume')).toBe(false);
     expect(first.searchParams.get('ticket')).toBe('once-1');
     expect(second.searchParams.get('ticket')).toBe('once-2');
     expect(first.searchParams.has('native_dial')).toBe(false);

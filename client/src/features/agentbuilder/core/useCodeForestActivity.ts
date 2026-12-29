@@ -1,7 +1,8 @@
 // Entity: Agent Builder
-// Relationship: Projects tool events from the exact resumed Builder terminal session into CodeForest activity.
+// Relationship: Projects live tool calls, published assistant updates, and goals from Builder's Hermes CLI channel into CodeForest.
 import {useEffect,useState} from 'react';
-import {hermesGateway,hermesProfileClient} from '../../hermes/hermesHost';
+import {cardTerminalEvents,hermesGateway} from '../../hermes/hermesHost';
+import type {BuilderTerminalConnection} from '../console/AgentTerminalPanel';
 
 type Entry={id:string;name:string;command:string;summary?:string;state:'running'|'complete'|'failed';
   startedAt:number|null;endedAt?:number;output:string;files?:string[];fileEffect?:'read'|'edit'};
@@ -49,22 +50,27 @@ export function updateBuilderActivity(previous:Entry|undefined,payload:Payload,c
     fileEffect:writing?'edit':reading?'read':previous?.fileEffect};
 }
 
-export default function useCodeForestActivity(profile:string,sessionId:string|null) {
+export default function useCodeForestActivity(profile:string,terminal:BuilderTerminalConnection|null) {
+  const sessionId=terminal?.sessionId;
+  const channel=terminal?.channel;
   const [snapshot,setSnapshot]=useState<BuilderActivity>({available:false,commands:[],messages:[],active:0});
   const [nativeGoal,setNativeGoal]=useState<BuilderGoal|null>(null);
   const [nativeTodos,setNativeTodos]=useState<Todo[]>([]);
   useEffect(()=>{
     setNativeGoal(null);setNativeTodos([]);
-    if(!profile||!sessionId){setSnapshot({available:false,commands:[],messages:[],active:0});return;}
+    setSnapshot({available:false,commands:[],messages:[],active:0});
+    if(!profile||!sessionId||!channel)return;
+    const connection=new AbortController();
     let disposed=false;
     let controlVersion=0;
     const entries=new Map<string,Entry>();
+    const messages=new Map<string,BuilderMessage>();
     const publish=(available:boolean)=>{
       if(disposed)return;
       const commands=[...entries.values()].slice(-100);
-      setSnapshot({available,commands,messages:[],active:commands.filter(item=>item.state==='running').length});
+      setSnapshot({available,commands,messages:[...messages.values()].slice(-100),active:commands.filter(item=>item.state==='running').length});
     };
-    const client=hermesProfileClient(profile);
+    const {client,connect}=cardTerminalEvents(channel);
     const control=(value:Control)=>{
       if(disposed)return;
       const goal=value.goal;
@@ -87,6 +93,21 @@ export default function useCodeForestActivity(profile:string,sessionId:string|nu
     };
     const stopStart=client.on('tool.start',event=>accept(event,false));
     const stopComplete=client.on('tool.complete',event=>accept(event,true));
+    const stopInterim=client.on('message.interim',event=>{
+      const {turn_id,segment,text}=event.payload||{};
+      if(event.replayed||event.session_id!==sessionId||!turn_id||!text)return;
+      const id=`${turn_id}:interim:${segment??0}`;
+      messages.set(id,{id,kind:'assistant',title:'Builder',text,at:Date.now()});
+      publish(true);
+    });
+    const stopReply=client.on('message.complete',event=>{
+      const text=event.payload?.text;
+      const turn=event.admission_id||event.seq;
+      if(event.replayed||event.session_id!==sessionId||turn==null||typeof text!=='string'||!text)return;
+      const id=`${turn}:reply`;
+      messages.set(id,{id,kind:'assistant',title:'Builder',text,at:Date.now()});
+      publish(true);
+    });
     const stopControl=client.on('session.control.update',event=>{
       if(!event.replayed&&event.session_id===sessionId&&event.payload?.control){
         controlVersion++;
@@ -94,10 +115,15 @@ export default function useCodeForestActivity(profile:string,sessionId:string|nu
       }
     });
     const stopState=client.onState(state=>publish(state==='open'));
+    void connect(connection.signal).catch(()=>publish(false));
     const requestedVersion=controlVersion;
     void hermesGateway(profile).then(gateway=>gateway.request<{control:Control}>('session.control.read',{profile,session_id:sessionId}))
       .then(result=>{if(controlVersion===requestedVersion)control(result.control);}).catch(()=>{});
-    return ()=>{disposed=true;stopStart();stopComplete();stopControl();stopState();};
-  },[profile,sessionId]);
+    return ()=>{
+      disposed=true;connection.abort();
+      stopStart();stopComplete();stopInterim();stopReply();stopControl();stopState();
+      client.close();
+    };
+  },[profile,channel,sessionId]);
   return {liveWork:snapshot,nativeGoal,nativeTodos};
 }

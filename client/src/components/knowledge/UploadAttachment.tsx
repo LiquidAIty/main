@@ -2,7 +2,7 @@
  * Entity: KnowGraph
  * Relationship: Submits a Project PDF to source-passage indexing and reports import status without claiming verified Knows or graph relationships were created.
  * Entity: Main Attachments
- * Relationship: Routes images selected from the same picker to the conversation's existing image validator.
+ * Relationship: Routes images to the conversation's image validator, text and Markdown files to the chat attachment callback, and PDFs to source-passage indexing.
  */
 
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
@@ -13,7 +13,50 @@ type UploadAttachmentProps = {
   disabled?: boolean;
   imageTypes?: string[];
   onImages?: (files: File[]) => void;
+  onTextFiles?: (files: File[]) => void;
 };
+
+export const ATTACHMENT_TEXT_EXTENSIONS = [
+  ".md", ".markdown", ".txt", ".json", ".yaml", ".yml", ".csv", ".tsv", ".log",
+  ".xml", ".html", ".css", ".js", ".jsx", ".ts", ".tsx", ".py", ".sh", ".ps1",
+  ".sql", ".toml", ".ini", ".rst",
+];
+const TEXT_MIME_TYPES = [
+  "text/plain", "text/markdown", "text/csv", "text/xml",
+  "application/json", "application/x-yaml", "application/xml", "application/sql",
+];
+const TEXT_FILE_ACCEPT = [...ATTACHMENT_TEXT_EXTENSIONS, ...TEXT_MIME_TYPES];
+const menuItemStyle = {
+  display: "grid",
+  gap: 2,
+  width: "100%",
+  padding: "8px 9px",
+  border: 0,
+  borderRadius: 7,
+  background: "transparent",
+  color: "#e0ded5",
+  textAlign: "left",
+  cursor: "pointer",
+  fontSize: 12,
+} as const;
+const menuDetailStyle = {
+  color: "rgba(215,224,234,.6)",
+  fontSize: 10,
+} as const;
+
+function isImageFile(file: File): boolean {
+  const name = String(file.name || "").toLowerCase();
+  const type = String(file.type || "").toLowerCase();
+  return type.startsWith("image/") || /\.(png|jpe?g|webp|gif)$/i.test(name);
+}
+
+function isTextFile(file: File): boolean {
+  const name = String(file.name || "").toLowerCase();
+  const type = String(file.type || "").toLowerCase();
+  return ATTACHMENT_TEXT_EXTENSIONS.some(extension => name.endsWith(extension))
+    || TEXT_MIME_TYPES.includes(type)
+    || type.startsWith("text/");
+}
 
 function buildDocumentId(file: File): string {
   const base = file.name
@@ -90,11 +133,16 @@ export default function UploadAttachment({
   disabled = false,
   imageTypes,
   onImages,
+  onTextFiles,
 }: UploadAttachmentProps) {
+  const chatAttachments = Boolean(onImages || onTextFiles);
   const [uploading, setUploading] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [toastType, setToastType] = useState<"ok" | "error">("ok");
-  const inputRef = useRef<HTMLInputElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const chatInputRef = useRef<HTMLInputElement>(null);
+  const knowledgeInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!toast) return;
@@ -102,44 +150,69 @@ export default function UploadAttachment({
     return () => window.clearTimeout(timer);
   }, [toast]);
 
+  useEffect(() => {
+    if (!menuOpen) return;
+    const close = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setMenuOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [menuOpen]);
+
   const openPicker = () => {
     if (disabled || uploading) return;
-    inputRef.current?.click();
+    if (chatAttachments) {
+      setMenuOpen((open) => !open);
+      return;
+    }
+    knowledgeInputRef.current?.click();
+  };
+
+  const openChatFiles = () => {
+    if (disabled || uploading) return;
+    setMenuOpen(false);
+    chatInputRef.current?.click();
+  };
+
+  const openKnowledgeImport = () => {
+    if (disabled || uploading) return;
+    setMenuOpen(false);
+    knowledgeInputRef.current?.click();
   };
 
   const clearInput = () => {
-    if (inputRef.current) {
-      inputRef.current.value = "";
-    }
+    if (chatInputRef.current) chatInputRef.current.value = "";
+    if (knowledgeInputRef.current) knowledgeInputRef.current.value = "";
   };
 
-  const handleFileSelected = async (event: ChangeEvent<HTMLInputElement>) => {
+  const handleChatFiles = (event: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files ?? []);
-    const documents = onImages ? files.filter(isPdfFile) : files;
-    if (documents.length > 1) {
+    clearInput();
+    if (!files.length) return;
+    const images = onImages ? files.filter(isImageFile) : [];
+    const texts = onTextFiles ? files.filter(file => !isImageFile(file) && isTextFile(file)) : [];
+    const known = new Set([...images, ...texts]);
+    const unknown = files.filter(file => !known.has(file));
+    if (unknown.length) {
       setToastType("error");
-      setToast("Select one PDF at a time.");
-      clearInput();
+      setToast("Choose images, text, or Markdown files for the message. Import a PDF separately.");
       return;
     }
-    if (onImages && files.length > documents.length) {
-      onImages(files.filter(file => !isPdfFile(file)));
-      clearInput();
-    }
-    const file = documents[0];
-    if (!file) return;
+    if (images.length) onImages?.(images);
+    if (texts.length) onTextFiles?.(texts);
+  };
 
-    if (!isPdfFile(file)) {
-      setToastType("error");
-      setToast("Only PDF files are supported for knowledge import.");
-      clearInput();
-      return;
-    }
-
+  const importPdf = async (file: File) => {
     if (!knowledgeProjectId) {
       setToastType("error");
       setToast("Select a project before importing knowledge.");
-      clearInput();
       return;
     }
 
@@ -169,14 +242,27 @@ export default function UploadAttachment({
     }
   };
 
+  const handleKnowledgeFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? []);
+    clearInput();
+    if (files.length !== 1 || !isPdfFile(files[0])) {
+      setToastType("error");
+      setToast("Select one PDF to import to Project knowledge.");
+      return;
+    }
+    await importPdf(files[0]);
+  };
+
   return (
-    <div style={{ position: "relative", display: "inline-flex" }}>
+    <div ref={rootRef} style={{ position: "relative", display: "inline-flex" }}>
       <button
         type="button"
         onClick={openPicker}
         disabled={disabled || uploading}
-        aria-label={uploading ? "Indexing Project PDF" : onImages ? "Attach images or import a PDF" : "Import PDF to Project knowledge"}
-        title={uploading ? "Indexing Project PDF" : onImages ? "Attach images to the message or import a PDF to Project knowledge" : "Import PDF to Project knowledge"}
+        aria-label={uploading ? "Indexing Project PDF" : chatAttachments ? "Add attachment" : "Import PDF to Project knowledge"}
+        title={uploading ? "Indexing Project PDF" : chatAttachments ? "Attach files or import a PDF to Project knowledge" : "Import PDF to Project knowledge"}
+        aria-haspopup={chatAttachments ? "menu" : undefined}
+        aria-expanded={chatAttachments ? menuOpen : undefined}
         data-no-surface-promote="true"
         style={{
           width: 36,
@@ -208,14 +294,58 @@ export default function UploadAttachment({
           <path d="M5 12h14" />
         </svg>
       </button>
+      {menuOpen && chatAttachments ? (
+        <div
+          role="menu"
+          aria-label="Attachment options"
+          style={{
+            position: "absolute",
+            bottom: "calc(100% + 8px)",
+            left: 0,
+            width: 236,
+            display: "grid",
+            gap: 4,
+            padding: 6,
+            borderRadius: 10,
+            border: "1px solid rgba(255,255,255,0.12)",
+            background: "rgba(18,22,27,.98)",
+            boxShadow: "0 14px 34px rgba(0,0,0,.35)",
+            zIndex: 30,
+          }}
+        >
+          <button type="button" role="menuitem" onClick={openChatFiles}
+            style={menuItemStyle}>
+            <span>Attach files</span>
+            <small style={menuDetailStyle}>Images, text, Markdown, code</small>
+          </button>
+          <button type="button" role="menuitem" onClick={openKnowledgeImport}
+            style={menuItemStyle}>
+            <span>Import PDF to Project knowledge</span>
+            <small style={menuDetailStyle}>Index a PDF into KnowGraph</small>
+          </button>
+        </div>
+      ) : null}
+      {chatAttachments ? (
+        <input
+          ref={chatInputRef}
+          type="file"
+          aria-label="Chat attachment files"
+          multiple
+          accept={[
+            ...(onImages ? (imageTypes?.length ? imageTypes : ["image/*"]) : []),
+            ...(onTextFiles ? TEXT_FILE_ACCEPT : []),
+          ].join(",")}
+          style={{ display: "none" }}
+          onChange={handleChatFiles}
+        />
+      ) : null}
       <input
-        ref={inputRef}
+        ref={knowledgeInputRef}
         type="file"
-        aria-label={onImages ? "Images or PDF" : undefined}
-        multiple={Boolean(onImages)}
-        accept={[".pdf", "application/pdf", ...(imageTypes ?? [])].join(",")}
+        aria-label="PDF for Project knowledge"
+        accept=".pdf,application/pdf"
         style={{ display: "none" }}
-        onChange={handleFileSelected}
+        onChange={handleKnowledgeFile}
       />
       {toast && (
         <div

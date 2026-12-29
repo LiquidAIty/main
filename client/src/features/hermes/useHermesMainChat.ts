@@ -42,7 +42,8 @@ type ComposerImage = {
   dataUrl: string;
   kind: 'user-upload';
 };
-type ComposerInput = { images?: ComposerImage[]; voiceTurn?: boolean };
+type ComposerFile = { name: string; text: string };
+type ComposerInput = { images?: ComposerImage[]; files?: ComposerFile[]; voiceTurn?: boolean };
 
 export type HermesChatMessage = {
   role: string;
@@ -162,6 +163,13 @@ function base64(dataUrl: string): string {
   return marker >= 0 ? dataUrl.slice(marker + 1) : dataUrl;
 }
 
+function textBase64(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
+}
+
 function resumeChat(gateway: HermesGateway, sessionId: string, profile: string, omitMessages = false) {
   const resume = gateway.request<SessionResumeResult & Pick<CanonicalSnapshot, 'subscription_id' | 'display_messages'>>('session.resume', {
     session_id: sessionId, profile, source: 'gui',
@@ -211,7 +219,7 @@ export default function useHermesMainChat(
   const completedAdmissionRef = useRef<string | undefined>(undefined);
   const messagesRef = useRef<HermesChatMessage[]>([]);
   const streamBaseAssistantsRef = useRef<Set<string>>(new Set());
-  const pendingVoiceRef = useRef<{ draft: string; images: ComposerImage[] } | null>(null);
+  const pendingVoiceRef = useRef<{ draft: string; input: ComposerInput } | null>(null);
   const resumePromiseRef = useRef<Promise<void> | null>(null);
   const openPromiseRef = useRef<Promise<string> | null>(null);
   const serverRequestsRef = useRef(new Map<string, ServerRequest>());
@@ -709,8 +717,8 @@ export default function useHermesMainChat(
         if (event.payload?.stop_phrase || !pending) return;
         const spoken = text(event.payload?.text).trim();
         const literal = [pending.draft.trim(), spoken].filter(Boolean).join('\n');
-        if (!literal) return;
-        void sendRef.current(literal, { images: pending.images, voiceTurn: true });
+        if (!literal && !pending.input.files?.length) return;
+        void sendRef.current(literal, { ...pending.input, voiceTurn: true });
       }));
 
       boundProfileRef.current = profile;
@@ -734,7 +742,7 @@ export default function useHermesMainChat(
 
   const send = useCallback(async (literal: string, input?: ComposerInput) => {
     const body = String(literal || '');
-    if (!body.trim() || boundProfileRef.current !== profile) return false;
+    if ((!body.trim() && !input?.files?.length) || boundProfileRef.current !== profile) return false;
     const generation = generationRef.current;
     try {
       const apiText = hermesMentionApiText(body, mentionTargets, profile);
@@ -750,11 +758,23 @@ export default function useHermesMainChat(
           content_base64: base64(image.dataUrl), filename: image.name,
         });
       }
+      const fileRefs: string[] = [];
+      for (const file of input?.files || []) {
+        const attached = await gateway.request<{ ref_text?: string }>('file.attach', {
+          session_id: sessionId, profile,
+          data_url: `data:text/plain;charset=utf-8;base64,${textBase64(file.text)}`,
+          name: file.name,
+        });
+        if (!attached?.ref_text) throw new Error(`Hermes did not attach ${file.name}.`);
+        fileRefs.push(attached.ref_text);
+      }
       if (generationRef.current !== generation || boundProfileRef.current !== profile) return false;
+      // Hermes reads attached text and Markdown files through these staged @file: refs.
+      const promptText = fileRefs.length ? [body, ...fileRefs].filter(Boolean).join('\n') : body;
       // Hermes persists this submission_id on the user row. Showing the local row
       // first keeps prompt/stream order stable; an exact failure rolls it back.
       commitMessages((current) => [...current, {
-        role: 'user', text: body, speaker: 'You', status: 'complete',
+        role: 'user', text: promptText, speaker: 'You', status: 'complete',
         timestamp: Date.now() / 1000, submissionId, local: true,
       }]);
       setError(null);
@@ -765,8 +785,8 @@ export default function useHermesMainChat(
           profile,
           submission_id: submissionId,
           ...(busy ? { queued: true } : {}),
-          text: body,
-          ...(apiText ? { api_text: apiText } : {}),
+          text: promptText,
+          ...(apiText ? { api_text: [apiText, ...fileRefs].join('\n') } : {}),
           ...(input?.voiceTurn ? { voice_turn: true } : {}),
         });
       } catch (cause) {
@@ -832,12 +852,12 @@ export default function useHermesMainChat(
     });
   }, [profile, busy]);
 
-  const startVoice = useCallback(async (draft: string, input: { images?: ComposerImage[] }) => {
+  const startVoice = useCallback(async (draft: string, input: ComposerInput) => {
     if (boundProfileRef.current !== profile) return false;
     const generation = generationRef.current;
     setVoiceError(null);
     setVoicePhase('requesting');
-    pendingVoiceRef.current = { draft, images: input.images || [] };
+    pendingVoiceRef.current = { draft, input };
     try {
       const gateway = await hermesGateway(profile);
       if (resumePromiseRef.current) await resumePromiseRef.current;

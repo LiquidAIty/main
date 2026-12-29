@@ -6,7 +6,7 @@
  * Entity: Agent Messaging
  * Relationship: Offers @agent completion from the current authorized roster and renders Hermes's attributed agent-message notices without rewriting text.
  * Entity: Main Attachments
- * Relationship: Validates image type, filename, size, and count, then sends unchanged user text and image records through the Hermes conversation callback while allowing new drafts during active work.
+ * Relationship: Validates image and text-file type, filename, size, and count, then sends unchanged user text with image and file attachment records through the Hermes conversation callback while allowing new drafts during active work.
  * Entity: Voice
  * Relationship: The existing microphone control carries the current draft and images into the same saved-agent conversation without changing layout.
  * Entity: Project Knowledge Graph
@@ -55,6 +55,7 @@ type MainProjectChatColors = {
 
 type MainChatRunInput = {
   images?: ComposerImage[];
+  files?: ComposerTextFile[];
   voiceTurn?: boolean;
 };
 
@@ -77,6 +78,9 @@ export type MainChatPendingRequest = {
 };
 
 const MAX_MAIN_CHAT_IMAGES = 4;
+const MAX_MAIN_CHAT_FILES = 4;
+const MAX_COMPOSER_FILE_BYTES = 512 * 1024;
+const COMPOSER_FILE_EXTENSION = /\.(md|markdown|txt|json|ya?ml|csv|tsv|log|xml|html|css|js|jsx|ts|tsx|py|sh|ps1|sql|toml|ini|rst)$/i;
 
 // Marked escapes every character in a codespan's token text. React escapes
 // strings again, so undo exactly that one layer; stored entities survive.
@@ -107,6 +111,7 @@ function shouldRenderMessage(message: MainProjectChatMessage): boolean {
 }
 
 type ComposerImage = { name: string; mediaType: string; dataUrl: string; kind: "user-upload" };
+type ComposerTextFile = { name: string; text: string };
 const COMPOSER_IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 const MAX_COMPOSER_IMAGE_BYTES = 2 * 1024 * 1024;
 const MESSAGE_LANE_MAX_WIDTH = 760;
@@ -128,6 +133,31 @@ const CANONICAL_ENTITY_LINK_STYLE = Object.freeze({
   textDecorationStyle: "dotted",
   textUnderlineOffset: 3,
 } as const);
+
+function readComposerTextFile(file: File): Promise<ComposerTextFile> {
+  const name = (file.name || "").trim();
+  if (name.length > 200 || /[\\/]/.test(name)) {
+    return Promise.reject(new Error("The attachment filename must be at most 200 characters without path separators."));
+  }
+  if (!COMPOSER_FILE_EXTENSION.test(name)) {
+    return Promise.reject(new Error("Attach a Markdown, text, or code file such as .md, .txt or .json."));
+  }
+  if (file.size < 1 || file.size > MAX_COMPOSER_FILE_BYTES) {
+    return Promise.reject(new Error("Each file must be between 1 byte and 512 KB."));
+  }
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error(`Could not read ${name}.`));
+    reader.onload = () => {
+      if (typeof reader.result !== "string" || !reader.result.trim()) {
+        reject(new Error(`${name} has no text to attach.`));
+        return;
+      }
+      resolve({ name, text: reader.result });
+    };
+    reader.readAsText(file);
+  });
+}
 
 function readComposerImage(file: File): Promise<ComposerImage> {
   if (!COMPOSER_IMAGE_TYPES.includes(file.type)) {
@@ -744,21 +774,28 @@ export default function MainProjectChat({
   const [messageLaneWidth, setMessageLaneWidth] = useState<number | null>(null);
   const [isAtBottom, setIsAtBottom] = useState(true);
   const [images, setImages] = useState<ComposerImage[]>([]);
+  const [files, setFiles] = useState<ComposerTextFile[]>([]);
   const [imageError, setImageError] = useState<string | null>(null);
   const [readingImages, setReadingImages] = useState(false);
+  const [readingFiles, setReadingFiles] = useState(false);
   const [submissionPending, setSubmissionPending] = useState(false);
-  const imageInputRef = useRef<HTMLInputElement>(null);
   const imageReadRef = useRef(false);
   const imageReadEpochRef = useRef(0);
+  const fileReadRef = useRef(false);
+  const fileReadEpochRef = useRef(0);
   const submissionRef = useRef(false);
   const interactionDisabled = Boolean(historyLoading || submissionPending || savingCapture);
   useEffect(() => {
     imageReadEpochRef.current += 1;
     imageReadRef.current = false;
+    fileReadEpochRef.current += 1;
+    fileReadRef.current = false;
     submissionRef.current = false;
     setSubmissionPending(false);
     setReadingImages(false);
+    setReadingFiles(false);
     setImages([]);
+    setFiles([]);
     setImageError(null);
   }, [knowledgeProjectId]);
   const attachImages = async (files: File[]) => {
@@ -785,10 +822,34 @@ export default function MainProjectChat({
       }
     }
   };
+  const attachTextFiles = async (picked: File[]) => {
+    if (!picked.length || interactionDisabled || fileReadRef.current) return;
+    if (picked.length + files.length > MAX_MAIN_CHAT_FILES) {
+      setImageError(`A message can include at most ${MAX_MAIN_CHAT_FILES} files.`);
+      return;
+    }
+    const epoch = fileReadEpochRef.current;
+    fileReadRef.current = true;
+    setReadingFiles(true);
+    setImageError(null);
+    try {
+      const loaded = await Promise.all(picked.map(readComposerTextFile));
+      if (fileReadEpochRef.current === epoch) setFiles((current) => [...current, ...loaded]);
+    } catch (reason) {
+      if (fileReadEpochRef.current === epoch) {
+        setImageError(reason instanceof Error ? reason.message : "Could not attach the files.");
+      }
+    } finally {
+      if (fileReadEpochRef.current === epoch) {
+        fileReadRef.current = false;
+        setReadingFiles(false);
+      }
+    }
+  };
   const value = draft === undefined ? localDraft : draft;
   const deepthoughtQuestion = deepthought?.trim() || '';
   const stopActive = busy && Boolean(onStop);
-  const sendEnabled = Boolean(value.trim()) && !interactionDisabled && !readingImages;
+  const sendEnabled = Boolean(value.trim() || files.length) && !interactionDisabled && !readingImages && !readingFiles;
   const submitState: CalmState = stopActive ? 'running' : sendEnabled ? 'selected' : 'inactive';
   const submitColor = CALM_STATE_COLORS[submitState];
   const composerRef = useRef<HTMLDivElement>(null);
@@ -914,16 +975,23 @@ export default function MainProjectChat({
   }, []);
 
   const send = async () => {
-    if (!value.trim() || interactionDisabled || imageReadRef.current || submissionRef.current) return;
+    if ((!value.trim() && !files.length) || interactionDisabled || imageReadRef.current || fileReadRef.current || submissionRef.current) return;
     submissionRef.current = true;
     setSubmissionPending(true);
     try {
-      const submission = images.length ? onSend(value, { images }) : onSend(value);
+      const runInput: MainChatRunInput | undefined = images.length || files.length
+        ? {
+            ...(images.length ? { images } : {}),
+            ...(files.length ? { files } : {}),
+          }
+        : undefined;
+      const submission = runInput ? onSend(value, runInput) : onSend(value);
       const accepted = submission && typeof (submission as Promise<unknown>).then === 'function'
         ? await submission
         : submission;
       if (accepted === false) return;
       setImages([]);
+      setFiles([]);
       setImageError(null);
       setValue("");
     } finally {
@@ -1077,6 +1145,24 @@ export default function MainProjectChat({
             {safeText(imageError || error || voiceError || 'Waiting for microphone access from this browser.')}
           </div>
         ) : null}
+        {files.length ? (
+          <div data-testid="main-chat-files" className="main-chat-composer"
+            style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: "5px 5px 8px" }}>
+            {files.map((file, index) => (
+              <span key={`${file.name}:${index}`} style={{
+                display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 9px",
+                borderRadius: 9, border: `1px solid ${colors.border}`, fontSize: 12, color: colors.text,
+              }}>
+                <span>{file.name}</span>
+                <button type="button" aria-label={`Remove ${file.name}`} disabled={interactionDisabled}
+                  onClick={() => { setFiles((current) => current.filter((_, itemIndex) => itemIndex !== index)); setImageError(null); }}
+                  style={{ border: 0, background: "transparent", color: colors.text, cursor: "pointer" }}>
+                  ×
+                </button>
+              </span>
+            ))}
+          </div>
+        ) : null}
         {images.length ? (
           <div data-testid="main-chat-images" className="main-chat-composer"
             style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: "5px 5px 8px", maxHeight: 144, overflowY: "auto" }}>
@@ -1107,29 +1193,15 @@ export default function MainProjectChat({
           <UploadAttachment
             knowledgeProjectId={knowledgeProjectId}
             disabled={!knowledgeProjectId}
+            imageTypes={COMPOSER_IMAGE_TYPES}
+            onImages={(picked) => { void attachImages(picked); }}
+            onTextFiles={(picked) => { void attachTextFiles(picked); }}
           />
           {onCaptureChange && <button type="button" aria-label="Automatic Think capture" aria-pressed={captureEnabled ?? 'mixed'}
             disabled={interactionDisabled || busy} title="Change automatic Think capture for this Main conversation"
             onClick={() => onCaptureChange(captureEnabled === false)}>
             {savingCapture ? 'Saving…' : captureEnabled === false ? 'Thinks off' : captureEnabled ? 'Thinks on' : 'Pause Thinks'}
           </button>}
-          <input ref={imageInputRef} type="file" multiple accept={COMPOSER_IMAGE_TYPES.join(",")}
-            aria-label="Image files" style={{ display: "none" }}
-            onChange={(event) => {
-              const files = Array.from(event.target.files || []);
-              event.target.value = "";
-              void attachImages(files);
-            }} />
-          <button type="button" aria-label="Attach images" title="Attach images"
-            disabled={interactionDisabled || readingImages}
-            onClick={() => imageInputRef.current?.click()}
-            style={{ width: 30, height: 40, flex: "0 0 auto", border: 0, background: "transparent", color: colors.text, opacity: readingImages ? 0.5 : 1 }}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-              <rect x="3" y="3" width="18" height="18" rx="3" />
-              <circle cx="8" cy="8" r="1.5" />
-              <path d="m3 16 5-5 4 4 4-5 5 6" />
-            </svg>
-          </button>
           <textarea
             ref={inputRef}
             rows={1}
@@ -1268,14 +1340,16 @@ export default function MainProjectChat({
                 if (voicePhase !== "idle" && voicePhase !== "error") { onVoiceStop(); return; }
                 const voiceDraft = value;
                 const voiceImages = images;
+                const voiceFiles = files;
                 const epoch = imageReadEpochRef.current;
-                void Promise.resolve(onVoiceStart(voiceDraft, { images: voiceImages })).then((accepted) => {
+                void Promise.resolve(onVoiceStart(voiceDraft, { images: voiceImages, ...(voiceFiles.length ? { files: voiceFiles } : {}) })).then((accepted) => {
                   if (accepted !== true || epoch !== imageReadEpochRef.current) return;
                   if (inputRef.current?.value === voiceDraft) setValue("");
                   setImages((current) => current === voiceImages ? [] : current);
+                  setFiles((current) => current === voiceFiles ? [] : current);
                 });
               }}
-              disabled={interactionDisabled}
+              disabled={interactionDisabled || ((voicePhase === "idle" || voicePhase === "error") && (readingImages || readingFiles))}
               className="rounded-full flex items-center justify-center"
               style={{
                 width: 34,

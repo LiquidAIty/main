@@ -65,7 +65,8 @@ import useAgentBuilderWorkspaceLayout from '../features/agentbuilder/core/useAge
 import CompanionSurfaceHost from '../features/agentbuilder/core/CompanionSurfaceHost';
 import KnowledgeGraphFramework from '../components/knowledge/KnowledgeGraphFramework';
 import type { GraphViewContext } from '../components/knowledge/knowledgeGraphProjection';
-import AgentTerminalPanel from '../features/agentbuilder/console/AgentTerminalPanel';
+import AgentTerminalPanel, { type BuilderTerminalConnection } from '../features/agentbuilder/console/AgentTerminalPanel';
+import useCodeForestActivity from '../features/agentbuilder/core/useCodeForestActivity';
 import MainBuilderSplitPanel from '../features/agentbuilder/console/MainBuilderSplitPanel';
 import useHermesMainChat from '../features/hermes/useHermesMainChat';
 import { bindHermesWorkspace } from '../features/hermes/hermesHost';
@@ -463,12 +464,13 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
     )) || null,
     [deck.nodes],
   );
-  const [builderSessionId,setBuilderSessionId]=useState<string|null>(null);
+  const [builderTerminal,setBuilderTerminal]=useState<BuilderTerminalConnection|null>(null);
+  const builderProfile=hermesBound&&builderCard?.runtime.kind==='hermes'?builderCard.runtime.profile:'';
+  const {liveWork:builderActivity,nativeGoal:builderGoal}=useCodeForestActivity(builderProfile,builderTerminal);
+  const builderCodingActive=builderActivity.active>0||builderGoal?.goal.phase==='active';
   const defaultCodeForestWorkspace=String(import.meta.env.VITE_CODEFOREST_REPOSITORY_ROOT||'').replaceAll('\\','/');
   const [codeForestWorkspaceRoot,setCodeForestWorkspaceRoot]=useState(defaultCodeForestWorkspace);
-  const [builderWorkspaceRoot,setBuilderWorkspaceRoot]=useState(defaultCodeForestWorkspace);
   const [pendingBuilderWorkspaceRoot,setPendingBuilderWorkspaceRoot]=useState<string|null>(null);
-  const [builderCodingActive,setBuilderCodingActive]=useState(false);
   const mentionTargets = useMemo(() => {
     if (!hermesBound || !mainCardId) return [];
     const cardById = new Map(deck.nodes.map((card) => [card.id, card] as const));
@@ -522,12 +524,11 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
   function changeCodeForestRepository(root:string){
     if(!root)return;
     if(mainChat.busy||builderCodingActive){setPendingBuilderWorkspaceRoot(root);return;}
-    setCodeForestWorkspaceRoot(root);setBuilderWorkspaceRoot(root);setPendingBuilderWorkspaceRoot(null);
+    setCodeForestWorkspaceRoot(root);setPendingBuilderWorkspaceRoot(null);
   }
   useEffect(()=>{
     if(!pendingBuilderWorkspaceRoot||mainChat.busy||builderCodingActive)return;
     setCodeForestWorkspaceRoot(pendingBuilderWorkspaceRoot);
-    setBuilderWorkspaceRoot(pendingBuilderWorkspaceRoot);
     setPendingBuilderWorkspaceRoot(null);
   },[pendingBuilderWorkspaceRoot,mainChat.busy,builderCodingActive]);
   const [worldViewBridge, setWorldViewBridge] = useState<GodsEyeBridge | null>(null);
@@ -1467,13 +1468,12 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
         >
           <AgentTerminalPanel
             key={`${canvasProjectId}:${builderCard.id}:${builderCard.runtime.profile}`}
-            onSession={setBuilderSessionId}
+            onBuilderTerminal={setBuilderTerminal}
             identity={{
               projectId: canvasProjectId,
               deckId: BUILDER_DECK_ID,
               cardId: builderCard.id,
               profile: builderCard.runtime.profile,
-              ...(builderWorkspaceRoot&&builderWorkspaceRoot!==defaultCodeForestWorkspace?{cwd:builderWorkspaceRoot}:{}),
             }}
           />
         </div>
@@ -1785,10 +1785,9 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
       workspaceView={workspaceView}
       codeForestSurface={workspaceView === 'codeforest' && canvasProjectId
         ? <Suspense fallback={null}><CodeForestSurface projectId={canvasProjectId} onDraft={stageBuilderContext}
-          profile={hermesBound&&builderCard?.runtime.kind==='hermes'?builderCard.runtime.profile:''}
-          sessionId={builderSessionId} sourceRevision={knowledgeGraphs.codeRevision} requestMessages={mainChat.messages}
-          repositoryRoot={codeForestWorkspaceRoot} onRepositoryChange={changeCodeForestRepository}
-          onActivityBusy={setBuilderCodingActive}/></Suspense> : null}
+          liveWork={builderActivity} sessionId={builderTerminal?.sessionId||null}
+          sourceRevision={knowledgeGraphs.codeRevision} repositoryRoot={codeForestWorkspaceRoot}
+          onRepositoryChange={changeCodeForestRepository}/></Suspense> : null}
       knowledgeSurface={
         renderKnowledgeGraphSurface({
           minHeight: 420,
