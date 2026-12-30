@@ -175,6 +175,7 @@ class WorkbenchRunRequest(BaseModel):
     historical: list[str] = Field(max_length=100)
     bot: str | None = None
     botInputs: WorkspaceBotInputs | None = None
+    botOffsets: list[Literal[1]] | None = None
     setup: dict[str,Any] = Field(default_factory=dict)
     qualificationPlan: dict[str,Any] | None = None
 
@@ -197,7 +198,9 @@ class StrategyDefinitionDraft(BaseModel):
     projectId: str
     deckId: str
     name: str = Field(min_length=1, max_length=80)
-    rules: dict[str, Any]
+    rules: dict[str, Any] | None = None
+    baseBot: str | None = None
+    settings: dict[str, float] | None = None
 
 
 @router.get("/trading/strategy-definitions")
@@ -212,9 +215,11 @@ def strategy_definitions(projectId: str, deckId: str | None = None):
 
 @router.post("/trading/strategy-definitions")
 def save_strategy_definition(draft: StrategyDefinitionDraft):
-    from app.python_models.trading_strategy_definitions import save_strategy_definition as save
+    from app.python_models.trading_strategy_definitions import save_strategy_definition as save, save_template_copy
     try:
-        return {"status": "saved", "definition": save(draft.projectId, draft.deckId, draft.name, draft.rules)}
+        definition = (save_template_copy(draft.projectId, draft.deckId, draft.name, draft.baseBot, draft.settings, created_by="owner")
+                      if draft.baseBot else save(draft.projectId, draft.deckId, draft.name, draft.rules or {}, created_by="owner"))
+        return {"status": "saved", "definition": definition}
     except ApplicationToolError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
 
@@ -222,7 +227,7 @@ def save_strategy_definition(draft: StrategyDefinitionDraft):
 @router.get('/trading/forecast/backtests')
 def workbench_backtests(projectId: str, deckId: str, cardId: str, runId: str | None = None,
                         start: str | None = None, end: str | None = None, results: str = '', replayDate: str | None = None,
-                        botsOnly: bool = False):
+                        botsOnly: bool = False, marketSymbol: str | None = None):
     from app.python_models.quant_backtests import quant_backtests
 
     try:
@@ -230,7 +235,7 @@ def workbench_backtests(projectId: str, deckId: str, cardId: str, runId: str | N
         if len(result_ids) > 6 or (replayDate and len(result_ids) != 1):
             raise TradingBoundaryError('Select one replay result or up to five charts and one detailed result.')
         return quant_backtests(projectId, deckId, cardId, runId, start=start, end=end,
-                               result_ids=result_ids, replay_date=replayDate, bots_only=botsOnly)
+                               result_ids=result_ids, replay_date=replayDate, bots_only=botsOnly, market_symbol=marketSymbol)
     except (TradingBoundaryError, ApplicationToolError) as error:
         raise HTTPException(status_code=400,detail=str(error)) from error
     except (KeyError, OSError, ValueError):
@@ -336,7 +341,8 @@ def forecast_models(projectId: str, deckId: str, cardId: str, audit: bool = Fals
 
         return read_forecast_model_audit(projectId, deckId, cardId)
     from app.python_models.trading_backtest import _BOTS, INDICATOR_BOTS, TWO_SYMBOL_BOTS
-    from app.python_models.indicator_bot_rules import archived_daily_strategy, discover_indicators
+    from app.python_models.indicator_bot_rules import archived_daily_strategy, discover_indicators, parameter_contract
+    from app.python_models.trading_strategy_definitions import saved_contract, saved_strategy_rows, settings_variant
     from importlib.metadata import files
     shipped=sorted(item.stem for item in files('lumibot') or [] if item.parent.as_posix()=='lumibot/example_strategies'
                    and item.suffix=='.py' and not item.name.startswith('_'))
@@ -349,8 +355,15 @@ def forecast_models(projectId: str, deckId: str, cardId: str, audit: bool = Fals
     ensemble=[*profile['directional'],*profile['volatility']] if profile else []
     return {'market':'US equities Â· IEX','models':catalog(),'studyEnsemble':ensemble,
             'bots':[dict(id=k,composable=k in INDICATOR_BOTS and k!='frogtrader',
+                         parameterContract=parameter_contract(k),
                          secondTicker=k in TWO_SYMBOL_BOTS or k=='momentum_rotation',**v)
-                    for k,v in _BOTS.items() if not archived_daily_strategy(k)],
+                    for k,v in _BOTS.items() if not archived_daily_strategy(k)]+[
+                    dict(id=row['bot_id'], name=row['name'], composable=not bool(settings_variant(row['rules'])),
+                         **({'baseBot': row['rules']['baseBot'], 'settings': row['rules']['settings']}
+                            if settings_variant(row['rules']) else {'template': row['rules']}),
+                         rules='Saved template copy' if settings_variant(row['rules']) else 'Saved strategy rules',
+                         symbols='One US stock or ETF', parameterContract=saved_contract(row))
+                    for row in saved_strategy_rows(projectId,deckId)],
             'indicators':list(discover_indicators().values()),'shippedBotExamples':shipped}
 
 
@@ -402,17 +415,25 @@ def workspace_bot_backtest(payload: WorkspaceBotRequest):
             raise ValueError('Bot simulations require the saved Card backtest grant.')
         if payload.timeframe!='1Day' or not 1<=payload.horizon<=64 or not 1<=payload.offset<=10:
             raise ValueError('LumiBot strategies in this library require daily bars and a completed window.')
-        if payload.frogOverlay and (payload.bot not in INDICATOR_BOTS or payload.bot=='frogtrader' or paper_limit):
+        from app.python_models.trading_strategy_definitions import resolve_bot, SAVED_BOT_PREFIX
+        saved = resolve_bot(payload.bot, payload.projectId, payload.deckId) if payload.bot.startswith(SAVED_BOT_PREFIX) and payload.bot!='custom_indicator' else None
+        engine = saved['baseBot'] if saved and saved.get('baseBot') else ('custom_indicator' if saved else payload.bot)
+        if saved and saved.get('settings'):
+            supplied=payload.settings.model_fields_set
+            payload.settings=payload.settings.model_copy(update={key:value for key,value in saved['settings'].items() if key not in supplied})
+        if saved and not saved.get('baseBot') and not payload.settings.strategy:
+            raise ValueError('Open the saved bot rules before running the draft.')
+        if payload.frogOverlay and (engine not in INDICATOR_BOTS or engine=='frogtrader' or paper_limit):
             raise ValueError('Frog it uses a supported native daily bot through the historical market-fill simulator.')
         strategy=payload.settings.strategy
-        if strategy is not None and payload.bot not in INDICATOR_BOTS:
+        if strategy is not None and engine not in INDICATOR_BOTS:
             raise ValueError('Indicator rules are available on the composable strategy templates.')
-        condition=strategy.forecast if strategy and payload.bot!='frogtrader' else None
-        channel_limits = payload.bot in CHANNEL_BOTS and paper_limit is not None
+        condition=strategy.forecast if strategy and engine!='frogtrader' else None
+        channel_limits = engine in CHANNEL_BOTS and paper_limit is not None
         trend_protection = bool(paper_limit and paper_limit.get('trendPyramids'))
         if paper_limit and paper_limit.get('baseAllocationPercent', 0) > paper_limit['capitalLimitPercent']:
             raise ValueError('Base allocation cannot exceed the simulated exposure cap.')
-        if trend_protection and (payload.bot != 'frogtrader' or not paper_limit.get('fastExit')
+        if trend_protection and (engine != 'frogtrader' or not paper_limit.get('fastExit')
                 or not paper_limit.get('baseAllocationPercent')):
             raise ValueError('Supertrend protection uses FrogTrader, the five-session exit, and an explicit base allocation.')
         if channel_limits:
@@ -420,7 +441,7 @@ def workspace_bot_backtest(payload: WorkspaceBotRequest):
                 raise ValueError('Channel DAY-limit comparisons use the selected channel rules.')
             condition=None
         symbols=[payload.symbol.strip().upper()]
-        if payload.bot in ('momentum_rotation',*TWO_SYMBOL_BOTS):
+        if engine in ('momentum_rotation',*TWO_SYMBOL_BOTS):
             second=(payload.secondSymbol or '').strip().upper()
             if not second or second==symbols[0]: raise ValueError('Select a distinct second ticker.')
             symbols.append(second)
@@ -428,7 +449,7 @@ def workspace_bot_backtest(payload: WorkspaceBotRequest):
         from datetime import datetime,timezone
         if end>datetime.now(timezone.utc): raise ValueError('Historical anchor must be completed.')
         frozen,counts,settings=None,{},None
-        if payload.bot=='frogtrader' or payload.frogOverlay:
+        if engine=='frogtrader' or payload.frogOverlay:
             from app.python_models.quant_backtests import frog_study_counts
 
             frozen,counts,settings=frog_study_counts(payload.projectId,symbols[0],end,payload.horizon,payload.offset,
@@ -446,8 +467,8 @@ def workspace_bot_backtest(payload: WorkspaceBotRequest):
         # Historical strategy clocks advance past the anchor. Include the
         # first actual candle, including when the horizon is a single bar.
         engine_first=(date.fromisoformat(first)-timedelta(days=1)).isoformat()
-        args=(payload.bot,symbols,engine_first,last,payload.capital,payload.feeBps,payload.slippage)
-        if payload.forecastIds and payload.bot!='frogtrader':
+        args=(engine,symbols,engine_first,last,payload.capital,payload.feeBps,payload.slippage)
+        if payload.forecastIds and engine!='frogtrader':
             raise ValueError('Select an explicit decision-cutoff forecast condition in the strategy editor.')
         if condition:
             component=COMPONENTS.get(condition.component)
@@ -469,7 +490,7 @@ def workspace_bot_backtest(payload: WorkspaceBotRequest):
 
         options=dict(market_rows=material,settings=payload.settings,paper_limit=paper_limit,quote_reader=quote_reader)
         count_receipt={}
-        if payload.bot=='frogtrader':
+        if engine=='frogtrader':
             from app.python_models.trade_count import native_action_opportunities
 
             window=sum(_timestamp(row['availableAfter']) in counts for row in rows[index:index+payload.horizon])
@@ -549,7 +570,7 @@ def workspace_bot_backtest(payload: WorkspaceBotRequest):
                 receipt['executionPolicy'].update(
                     priceSource='channel level for buy limits and last eligible IEX bid for exits',
                     protectiveOrders='one position; no simulated ATR stops or pyramiding in the channel comparison')
-        if payload.bot=='frogtrader':
+        if engine=='frogtrader':
             receipt.setdefault('executionPolicy',dict(mode='market',fillModel='next-session opening price'))
             receipt['executionPolicy'].update(
                 priceSource='eligible closing book quote' if paper_limit else 'next-session opening auction modeled by LumiBot',
@@ -708,8 +729,12 @@ def independent_indicators(request: ChartRequest):
 @router.get("/trading/forecast/history")
 def trading_forecast_history(projectId: str, deckId: str, cardId: str, symbol: str, timeframe: str,
                              end: str | None = None, context: bool = False, forecastId: str | None = None,
-                             currentWindow: int = 1, higherWindow: int = 1, profileWindow: int | None = None):
+                             currentWindow: int = 1, higherWindow: int = 1, profileWindow: int | None = None,
+                             saved: bool = False):
     try:
+        if saved:
+            from app.python_models.trading_forecast_store import read_saved_market_candles
+            return read_saved_market_candles(projectId,deckId,cardId,symbol,timeframe)
         return read_forecast_history(projectId, deckId, cardId, symbol, timeframe, end=end,
                                      context=context, forecast_id=forecastId, current_window=currentWindow,
                                      higher_window=higherWindow, profile_window=profileWindow)
@@ -865,5 +890,4 @@ def trading_state(
         )
     except TradingBoundaryError as err:
         raise HTTPException(status_code=409, detail=str(err)) from err
-
 

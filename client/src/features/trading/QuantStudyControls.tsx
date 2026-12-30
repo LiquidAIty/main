@@ -4,6 +4,8 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { studyTitle } from './useNativeTrials';
+import { ParameterRangeSlider } from './ParameterRangeSlider';
+import type { ParameterContract, ParameterField } from './TradingBotPanel';
 import { createPortal } from 'react-dom';
 import { applicationFetch } from '../../lib/applicationApi';
 import { hermesGateway } from '../hermes/hermesHost';
@@ -30,26 +32,20 @@ export async function submitWithReceipt(scope:Scope,studyId:string,definition:De
 }
 
 type Alternatives=Record<string,(string|number)[]>;
-type ParameterField={key:string;label:string;type:'integer'|'number';default:number;bounds:[number,number];
-  searchable:boolean;reason?:string|null};
-type ParameterContract={version:string;bot:string;evaluator:string;searchable:boolean;fields:ParameterField[];
-  maxParametersPerStudy:number;maxAlternativesPerParameter:number;reason?:string};
-
-function parameterRange(field:ParameterField, minimum:number, maximum:number, limit:number):number[]{
+function parameterRange(field:ParameterField, minimum:number, maximum:number, step:number, limit:number):number[]{
   if(minimum===maximum)return [minimum];
-  const count=field.type==='integer'?Math.min(limit,maximum-minimum+1):limit;
-  return Array.from({length:count},(_,index)=>{
-    if(index===0)return minimum;
-    if(index===count-1)return maximum;
-    const value=minimum+(maximum-minimum)*index/(count-1);
-    return field.type==='integer'?Math.round(value):Number(value.toPrecision(12));
-  });
+  const minimumStep=(maximum-minimum)/(limit-1);
+  const spacing=field.type==='integer'?Math.ceil(Math.max(minimumStep,step)):Math.max(minimumStep,step);
+  const inside=Array.from({length:Math.min(limit-1,Math.ceil((maximum-minimum)/spacing))},(_,index)=>
+    Number((minimum+spacing*index).toPrecision(12)));
+  return [...inside,maximum];
 }
 type DateWindow={first:string;last:string};
 type Limits=Record<string,[number|null,number|null]>;
 type Evolution={population:number;generations:number;crossover:number;mutation:number;tournament:number;cores:number;seed:number;
   patience:number;validationStart:string|null;offspring?:number;rosterOmissions?:string[];baseBots?:string[];entrySources:string[];exitSources:string[];entryLengths:number[];exitLengths:number[];allocations?:number[];stopMultiples?:number[];
-  parameterValues?:Record<string,number>;parameterAlternatives?:Record<string,number[]>;algorithmVersion?:number};
+  parameterValues?:Record<string,number>;parameterAlternatives?:Record<string,number[]>;algorithmVersion?:number;
+  searchMethod?:'genetic'|'tpe'};
 type Definition={name:string;ticker:string;bot:string;first:string;last:string;budget:number;
   evolution?:Evolution|null;alternatives:Alternatives;objectives:Record<string,string>;limits:Limits;
   countProfile?:'profit16'|'legacy';timeframe?:string;screenBots?:string[];periodMode?:'saved_count'|'bot_only';parentStudyId?:string|null;countWindow?:DateWindow|null;replayFrom?:string|null};
@@ -101,12 +97,14 @@ async function request<T>(scope:Scope,body:object,signal?:AbortSignal):Promise<T
   return result;
 }
 
-export function QuantStudyControls({scope,selected,reference,onOpen,studySlot,annualProfile,chartAxes}:{scope:Scope;selected:string;studySlot?:HTMLElement|null;annualProfile:'comparison'|'profit16';chartAxes?:string[];reference:{ticker:string;bot:string;settings?:Record<string,string|number>};
+export function QuantStudyControls({scope,selected,reference,onOpen,studySlot,annualProfile,chartAxes,draft}:{scope:Scope;selected:string;studySlot?:HTMLElement|null;annualProfile:'comparison'|'profit16';chartAxes?:string[];reference:{ticker:string;bot:string;settings?:Record<string,string|number>};
+  draft?:{ticker:string;bot:string;settings:Record<string,number>};
   onOpen:(id:string,d?:Definition,across?:boolean,profile?:'comparison'|'profit16')=>void}){
   const {projectId,deckId,cardId}=scope;
   const [catalog,setCatalog]=useState<Catalog>();
   const [definition,setDefinition]=useState<Definition>();
   const [parameterStudy,setParameterStudy]=useState(false);
+  const [steps,setSteps]=useState<Record<string,number>>({});
   const [preview,setPreview]=useState<Preview>();
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
@@ -124,6 +122,22 @@ export function QuantStudyControls({scope,selected,reference,onOpen,studySlot,an
     missingForecasts:number|null;message:string;bots:string[];replayBudget:number;forecastSeconds:number|null;screenAvailable:boolean;countAvailable:boolean;
     suggestedWindows?:{candles:DateWindow;count:DateWindow}|null;
     suggestedForecastBudget?:{scored:number;initialization:number;extraKronos:number;seconds:number|null}|null}>();
+  const openedDraft=useRef<typeof draft>(undefined);
+  useEffect(()=>{
+    if(!draft||!catalog||openedDraft.current===draft)return;
+    const contract=catalog.parameterContracts?.[draft.bot];
+    if(!contract)return;
+    openedDraft.current=draft;
+    const sessions=catalog.botSessions?.[draft.ticker]??catalog.sessions;
+    const entries=contract.fields.filter(field=>draft.settings[field.key]!=null&&draft.settings[field.key]!==field.default)
+      .map(field=>[field.key,draft.settings[field.key]] as const);
+    const fixed=Object.fromEntries(entries);
+    setDefinition({name:`${draft.ticker} · ${draft.bot.replaceAll('_',' ')} parameters`,ticker:draft.ticker,bot:draft.bot,
+      first:sessions[0],last:sessions.at(-1)!,budget:16,alternatives:{},objectives:catalog.objectives,limits:{},periodMode:'bot_only',
+      timeframe:'1Day',evolution:{...evolutionDefaults(true),allocations:[],parameterValues:fixed}});
+    setParameterStudy(true);setPreview(undefined);setError('');setToken(crypto.randomUUID());
+    if(editor.current)editor.current.open=true;
+  },[draft,catalog]);
   useEffect(()=>{
     const controller=new AbortController();
     request<Catalog>({projectId,deckId,cardId},{action:'catalog'},controller.signal).then(c=>{
@@ -245,18 +259,9 @@ export function QuantStudyControls({scope,selected,reference,onOpen,studySlot,an
   const fixedParameters=evo?.parameterValues??{};
   const searchedParameters=evo?.parameterAlternatives??{};
   const selectedParameterCount=new Set([...Object.keys(fixedParameters),...Object.keys(searchedParameters)]).size;
-  const needsParameters=parameterStudy&&!selectedParameterCount;
   const invalidParameter=parameterContract?.fields.find(field=>Object.hasOwn(fixedParameters,field.key)&&
     (!Number.isFinite(fixedParameters[field.key])||fixedParameters[field.key]<field.bounds[0]||
       fixedParameters[field.key]>field.bounds[1]||(field.type==='integer'&&!Number.isInteger(fixedParameters[field.key]))));
-  function changeParameterMode(key:string,mode:'default'|'fixed'|'search',defaultValue:number){
-    if(!evo)return;
-    const fixed={...fixedParameters},searched={...searchedParameters};
-    delete fixed[key];delete searched[key];
-    if(mode==='fixed')fixed[key]=defaultValue;
-    if(mode==='search')searched[key]=[defaultValue];
-    setEvo({parameterValues:fixed,parameterAlternatives:searched});
-  }
   function optimizeParameters(){
     if(!definition||!catalog||!parameterContract?.searchable)return;
     const days=dailySessions(definition.ticker);
@@ -269,16 +274,19 @@ export function QuantStudyControls({scope,selected,reference,onOpen,studySlot,an
     setParameterStudy(true);
   }
   async function run(submit:boolean){
-    if(invalidParameter||needsParameters)return;
+    if(invalidParameter||!definition)return;
+    const single=parameterStudy&&!Object.keys(searchedParameters).length&&definition.evolution;
+    const requested:Definition=single?{...definition,budget:1,evolution:Object.keys(fixedParameters).length?
+      {...single,population:1,tournament:1,generations:1,patience:0,validationStart:null,searchMethod:'genetic'}:null}:definition;
     setBusy(true);setError('');
     try{
       if(submit){
         if(!definition)return;
-        const result=await submitWithReceipt(scope,token,definition,uncertain.current);
-        if(currentStudy.current===selected)onOpen(result.id,definition);
+        const result=await submitWithReceipt(scope,token,requested,uncertain.current);
+        if(currentStudy.current===selected)onOpen(result.id,requested);
         uncertain.current.delete(token);
         setPreview(undefined);setToken(crypto.randomUUID());setReload(v=>v+1);
-      }else setPreview(await request<Preview>(scope,{action:'plan',definition}));
+      }else setPreview(await request<Preview>(scope,{action:'plan',definition:requested}));
     }catch(e){setError(e instanceof Error?e.message:'Study request failed.');}finally{setBusy(false);}
   }
   return <section aria-label="Project study controls">
@@ -350,11 +358,11 @@ export function QuantStudyControls({scope,selected,reference,onOpen,studySlot,an
               {sessions?.map(d=><option key={d}>{d}</option>)}</select>}</label>)}
             {definition.countWindow&&(['first','last'] as const).map(k=><label key={'count'+k}>Count {k} session
               <input type="date" value={definition.countWindow![k]} onChange={e=>edit({countWindow:{...definition.countWindow!,[k]:e.target.value}})}/></label>)}
-            <><label>Search method <select value={evo?'evolution':'grid'} onChange={e=>edit(e.target.value==='grid'?{evolution:null,budget:botOnly?1:2,alternatives:botOnly?{}:definition.alternatives,replayFrom:null}:{
+            <><label>Study mode <select value={evo?'evolution':'grid'} onChange={e=>edit(e.target.value==='grid'?{evolution:null,budget:botOnly?1:2,alternatives:botOnly?{}:definition.alternatives,replayFrom:null}:{
               budget:16,screenBots:[],alternatives:botOnly?{}:studied?{pyramid_strength:[1,.5,1.5,2],agreement_multiplier:[2,1,1.5]}:{authorization:['original','raw'],target:['direction','multiply']},
               evolution:evolutionDefaults(botOnly)})}>
               <option value="grid">Targeted comparison</option><option value="evolution">Evolutionary search</option></select></label>
-            <label>Evaluation budget <input type="number" min={1} max={evo||botOnly?undefined:8} value={definition.budget} onChange={e=>edit({budget:Number(e.target.value)})}/></label></>
+            <label>{parameterStudy?'Trial count':'Evaluation budget'} <input type="number" min={1} max={evo||botOnly?undefined:8} disabled={parameterStudy&&!Object.keys(searchedParameters).length} value={parameterStudy&&!Object.keys(searchedParameters).length?1:definition.budget} onChange={e=>edit({budget:Number(e.target.value)})}/></label></>
             </>}
           </div>
           {!botOnly&&studied&&evo&&catalog.markets.includes(definition.ticker)&&definition.first>catalog.sessions[0]&&<label>
@@ -374,36 +382,28 @@ export function QuantStudyControls({scope,selected,reference,onOpen,studySlot,an
           {evo&&<>
             {!continuing&&parameterContract&&parameterContract.fields.length>0&&<details open>
               <summary>Bot parameters</summary>
-              <div className="lab-parameters">{parameterContract.fields.map(field=>{
-                const mode=Object.hasOwn(fixedParameters,field.key)?'fixed':Object.hasOwn(searchedParameters,field.key)?'search':'default';
-                const label=field.label;
-                const values=searchedParameters[field.key]?.length?searchedParameters[field.key]:[field.default];
-                const minimum=Math.min(...values),maximum=Math.max(...values);
-                const changeRange=(low:number,high:number)=>setEvo({
-                  parameterAlternatives:{...searchedParameters,[field.key]:parameterRange(field,low,high,parameterContract.maxAlternativesPerParameter)},
-                });
-                return <fieldset key={field.key}><legend>{label}</legend>
-                  <select aria-label={label+' mode'} value={mode} disabled={mode==='default'&&selectedParameterCount>=parameterContract.maxParametersPerStudy}
-                    onChange={e=>changeParameterMode(field.key,e.target.value as 'default'|'fixed'|'search',field.default)}>
-                    <option value="default">Default</option><option value="fixed">Fixed</option>
-                    {field.searchable&&<option value="search">Search range</option>}
-                  </select>
-                  {mode==='default'&&<small>Default {field.default}</small>}
-                  {mode==='fixed'&&<input aria-label={label+' fixed value'} type="number" step={field.type==='integer'?1:'any'}
-                    min={field.bounds[0]} max={field.bounds[1]} aria-invalid={invalidParameter?.key===field.key}
-                    value={Number.isFinite(fixedParameters[field.key])?fixedParameters[field.key]:''}
-                    onChange={e=>setEvo({parameterValues:{...fixedParameters,[field.key]:e.target.valueAsNumber}})}/>}
-                  {mode==='search'&&<>
-                    <label>Minimum {minimum} <input type="range" aria-label={label+' search minimum'}
-                      min={field.bounds[0]} max={field.bounds[1]} step={field.type==='integer'?1:'any'} value={minimum}
-                      onChange={e=>changeRange(e.target.valueAsNumber,Math.max(e.target.valueAsNumber,maximum))}/></label>
-                    <label>Maximum {maximum} <input type="range" aria-label={label+' search maximum'}
-                      min={field.bounds[0]} max={field.bounds[1]} step={field.type==='integer'?1:'any'} value={maximum}
-                      onChange={e=>changeRange(Math.min(minimum,e.target.valueAsNumber),e.target.valueAsNumber)}/></label>
-                    <small>{values.length} candidate {values.length===1?'value':'values'}</small>
-                  </>}
-                  {!field.searchable&&<small>{field.reason}</small>}
-                </fieldset>;
+              {parameterStudy&&Object.keys(searchedParameters).length>0&&<label>Search method <select value={evo.searchMethod??'genetic'}
+                onChange={event=>setEvo({searchMethod:event.target.value as Evolution['searchMethod']})}>
+                <option value="genetic">Genetic search</option><option value="tpe">Bayesian TPE</option>
+              </select></label>}
+              <div className="lab-parameter-sliders">{parameterContract.fields.map(field=>{
+                const key=definition.bot+'/'+field.key;
+                const current=Number(draft?.bot===definition.bot?draft.settings[field.key]??field.default:
+                  reference.bot.split('/')[0]===definition.bot?reference.settings?.[field.key]??field.default:field.default);
+                const values=searchedParameters[field.key]??[fixedParameters[field.key]??current];
+                const low=Math.min(...values),high=Math.max(...values);
+                const step=steps[key]??(values.length>1?values[1]-values[0]:field.type==='integer'?1:.1);
+                const change=(min:number,max:number,spacing=step)=>{
+                  const fixed={...fixedParameters}, ranges={...searchedParameters};
+                  delete fixed[field.key];delete ranges[field.key];
+                  if(min!==max)ranges[field.key]=parameterRange(field,min,max,spacing,parameterContract.maxAlternativesPerParameter);
+                  else if(min!==field.default)fixed[field.key]=min;
+                  setEvo({parameterValues:fixed,parameterAlternatives:ranges});
+                };
+                return <ParameterRangeSlider key={key} field={field} current={current} minimum={low} maximum={high}
+                  step={step} count={values.length} disabled={busy||!Object.hasOwn(fixedParameters,field.key)&&
+                  !Object.hasOwn(searchedParameters,field.key)&&selectedParameterCount>=parameterContract.maxParametersPerStudy}
+                  onRange={change} onStep={next=>{setSteps(previous=>({...previous,[key]:next}));change(low,high,next);}}/>;
               })}</div>
             </details>}
             <div className="lab-parameters">{([['population','Population'],['generations','Maximum generations'],['crossover','Crossover probability'],
@@ -489,8 +489,7 @@ export function QuantStudyControls({scope,selected,reference,onOpen,studySlot,an
                 value={definition.limits[k]?.[i]??''} onChange={e=>{const pair:[number|null,number|null]=[...(definition.limits[k]??[null,null])];
                   pair[i]=e.target.value===''?null:Number(e.target.value);edit({limits:{...definition.limits,[k]:pair}});}}/></td>)}</tr>)}</tbody></table></div></details>
           {invalidParameter&&<p role="status">{invalidParameter.label} requires a {invalidParameter.type==='integer'?'whole number':'number'} between {invalidParameter.bounds[0]} and {invalidParameter.bounds[1]}.</p>}
-          {needsParameters&&<p>Choose a fixed value or search range for at least one bot parameter.</p>}
-          <button disabled={!definition.name.trim()||!!invalidParameter||needsParameters} onClick={()=>void run(false)}>Preview evaluations</button>
+          <button disabled={!definition.name.trim()||!!invalidParameter} onClick={()=>void run(false)}>Preview evaluations</button>
           {preview?.existingStudyId&&<button onClick={()=>onOpen(preview.existingStudyId!,definition)}>Reopen completed study · {studyTitle(preview.existingName??'')}</button>}
           {preview&&!preview.existingStudyId&&<><p>{preview.method==='evolution'?`Up to ${preview.requested} training and validation evaluations. Reuse is checked as candidates are generated.`:
             `${preview.requested} submitted combinations · ${preview.distinct} distinct · ${preview.reused} reusable · ${preview.new} new evaluations`}</p>
@@ -503,7 +502,7 @@ export function QuantStudyControls({scope,selected,reference,onOpen,studySlot,an
             {preview.timing?<p>Measured replay time {preview.timing.medianSeconds}s median · {preview.timing.p90Seconds}s at the 90th percentile
               {' · '}{preview.timing.samples} recorded replays of {preview.timing.calendarDays.join('–')} calendar days. Setup and queue time vary.</p>:
               <p>Timing for this replay length is unavailable.</p>}
-            <button onClick={()=>void run(true)}>Launch study</button></>}
+            <button onClick={()=>void run(true)}>{parameterStudy&&!Object.keys(searchedParameters).length?'Run one backtest':'Run optimization'}</button></>}
         </fieldset>
       </details>
     </>}

@@ -17,6 +17,7 @@ import type { ForecastBandPoint } from './ForecastBands';
 import type { CountGroup, CountReview } from './CountEvidence';
 import { QuantBacktests, type AssignedBotReview, type SavedReplaySelection } from './QuantBacktests';
 import type { BotReplay, Simulation } from './TradingBotPanel';
+import { SavedStrategyPanel } from './SavedStrategyPanel';
 
 type Model = {id:string; family:string; group:string; use:string; task:string; inputs?:string; policy?:string;
   unavailableReason?:string; archiveOnly?:boolean; countRole?:'candle'|'single_candle'|'other'};
@@ -31,7 +32,7 @@ export type QualifiedForwardChart = { symbol: string; timeframe: string; history
   targets: string[]; cutoff: string; overlays: ComponentResult[]; meanPathCount: number;
   count?: number | null; supporting?: number; opposing?: number; neutral?: number;
   countEvidence?: CountGroup; countReview?: CountReview; supercandle?: SupercandleEvidence | null };
-type SavedCandle = { symbol:string; timeframe:string; feed?:string; date:string; cutoff:string; title:string; resultId:string; modelRoster?:string[]|null;
+type SavedCandle = { symbol:string; timeframe:string; feed?:string; date:string; cutoff:string; title:string; resultId:string; bot?:string; modelRoster?:string[]|null;
   origin:ForecastBar; history:ForecastBar[]; actual:ForecastBar[]; overlays:ComponentResult[]; context:ChartContext;
   coverage:{component:string;status:string;reason?:string}[]; countEvidence:CountGroup|null;
   simulation:BotReplay|null; capital:number|null; parameters?:Record<string,unknown>|null; supercandle?: SupercandleEvidence | null };
@@ -41,11 +42,12 @@ type Setup = {symbol:string; timeframe:string; horizon:number; models:string[]; 
   botDisplay?:BotDisplay; modelReplays?:boolean; botStrategy?:BotStrategy;
   jevInputs?:JevInputs;
   priceLevels?:'custom'|'evidence'|'both'; showTape?:boolean;showGamma?:boolean};
-type Props = {projectId:string;deckId:string;cardId:string;setupCardId?:string;backtestEnabled?:boolean;quantChartFirst?:boolean;symbol:string;timeframe:string;marketControls?:React.ReactNode;marketPending?:boolean;
+type Props = {projectId:string;deckId:string;cardId:string;setupCardId?:string;backtestEnabled?:boolean;quantChartFirst?:boolean;symbol:string;timeframe:string;marketControls?:React.ReactNode;marketPending?:boolean;marketReadRevision?:number;
   restoreMarket?:(symbol:string,frame:string)=>void; qualifiedForward?: QualifiedForwardChart; clearQualifiedForward?:()=>void;
   onUseOptionsForecast?:(forecastId:string,targets:string[])=>void;
   savedReplay?:SavedReplaySelection; onShowForecasts?:()=>void; onReviewCandles?:(selection:SavedReplaySelection)=>void;
-  assignedBot?:AssignedBotReview; onBackToBots?:()=>void};
+  assignedBot?:AssignedBotReview; onBackToBots?:()=>void; active?:boolean;
+  onOptimizeBot?:(draft:{ticker:string;bot:string;settings:Record<string,number>})=>void};
 type State = {status:'queued'|'running'|'complete'|'unavailable'|'error'; result?:ComponentResult; message?:string};
 type SavedRun = {workbenchRunId:string;status:string;unresolvedSlots?:string[]};
 const initial = ['kronos-mini.ohlc','chronos2.sequence','garch.variance'];
@@ -106,7 +108,7 @@ function readSetups(key:string):Record<string,Setup> {
 }
 
 export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=cardId,backtestEnabled=true,quantChartFirst=false,symbol,timeframe,marketControls,marketPending,restoreMarket,onUseOptionsForecast,
-  qualifiedForward,clearQualifiedForward,savedReplay,onShowForecasts,onReviewCandles,assignedBot,onBackToBots}:Props) {
+  qualifiedForward,clearQualifiedForward,savedReplay,onShowForecasts,onReviewCandles,assignedBot,onBackToBots,onOptimizeBot,active=true,marketReadRevision}:Props) {
   const scope=new URLSearchParams({projectId,deckId,cardId}).toString();
   const key='trading.forecast.setups.'+new URLSearchParams({projectId,deckId,cardId:setupCardId});
   const [models,setModels]=useState<Model[]>([]);
@@ -125,7 +127,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   const [marketEvidence,setMarketEvidence]=useState<MarketEvidence|null>(null);
   const [chartExpanded,setChartExpanded]=useState(false);
   const [inspectionTime,setInspectionTime]=useState<number|null>(null);
-  const [chartShare,setChartShare]=useState(quantChartFirst?1:defaultChartShare);
+  const [chartShare,setChartShare]=useState(defaultChartShare);
   const [draggedChartHeight,setDraggedChartHeight]=useState<number>();
   const chartDrag=useRef<{pointerY:number;dividerTop:number;moved:boolean}|null>(null);
   const split=useRef<HTMLDivElement>(null), searchBox=useRef<HTMLInputElement>(null), modelList=useRef<HTMLDivElement>(null);
@@ -144,20 +146,33 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   const [saved,setSaved]=useState(()=>readSetups(key)),[name,setName]=useState('');
   const [horizon,setHorizon]=useState(String(defaults[timeframe]||5));
   const [view,setView]=useState(0),[results,setResults]=useState<Record<string,State>>({});
-  const [includeForecast,setIncludeForecast]=useState(true),[includeBacktest,setIncludeBacktest]=useState(!quantChartFirst);
+  const [includeForecast,setIncludeForecast]=useState(true),[includeBacktest,setIncludeBacktest]=useState(false);
   const [countOpen,setCountOpen]=useState(false);
   const [chartTable,setChartTable]=useState<'models'|'backtests'|'bots'|'indicators'>(() => {
     const params = new URLSearchParams(window.location.search);
     return quantChartFirst && params.get('projectId') === projectId && params.get('backtest') ? 'backtests' : 'models';
   });
+  const [savedTables,setSavedTables]=useState({bots:chartTable==='bots',backtests:chartTable==='backtests'});
+  const candlesVisited=useRef(false);
+  if(active)candlesVisited.current=true;
+  const [editingBot,setEditingBot]=useState(false);
+  const [dismissedAssignment,setDismissedAssignment]=useState<string>();
+  const openedReceipt=useRef('');
+  const [showDraftChart,setShowDraftChart]=useState(false);
+  const [composingFrog,setComposingFrog]=useState(false);
+  const [frogSources,setFrogSources]=useState({entry:'',exit:''});
   const [busy,setBusy]=useState(false),[error,setError]=useState('');
   const [runReceipt,setRunReceipt]=useState<SavedRun|null>(null);
+  const [botResultRevision,setBotResultRevision]=useState<string>();
   const [runRetention,setRunRetention]=useState('');
   const [observed,setObserved]=useState<ForecastBar[]>(empty),[context,setContext]=useState<ChartContext|null>(null);
   const [historyPending,setHistoryPending]=useState(false),[profilePending,setProfilePending]=useState(false);
+  const readyMarket=useRef('');
+  const marketRequestHandled=useRef<number|undefined>(undefined);
+  const readyCatalog=useRef('');
   const epoch=useRef(0),pending=useRef<AbortController|null>(null),restoring=useRef(false),priorFrame=useRef(timeframe);
   const list=useMemo(()=>models.filter(m=>selected.includes(m.id)),[models,selected]);
-  const reviewing=!!savedReplay&&savedReplay.symbol===symbol&&timeframe==='1Day';
+  const reviewing=!!savedReplay&&savedReplay.symbol===symbol&&timeframe===(savedReplay.timeframe??'1Day');
   const replayDay=savedReplay?.date??'';
   const replayPosition=savedReplay?.sessions.indexOf(replayDay)??-1;
   const stepReplay=(direction:number)=>{
@@ -223,10 +238,11 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   const botRequested=backtestEnabled&&includeBacktest&&!!bot;
   const secondTicker=second.trim().toUpperCase();
   const entryForecast=bot==='frogtrader'||(bot==='channel_20_10'&&botSettings.paperLimits==='true')?null:botStrategy.forecast;
-  const botIssue=!botRequested?'':!activeBot?'Selected bot is unavailable.'
+  const strategyIssue=!activeBot?'Choose a strategy.'
     :timeframe!=='1Day'?'The selected bot requires the daily timeframe.'
     :((activeBot.secondTicker||bot==='momentum_rotation')&&(!secondTicker||secondTicker===symbol.trim().toUpperCase()))?'Choose a different second ticker.'
     :(entryForecast?.kind==='direction_agrees'&&!directions.some(model=>model.id===entryForecast.component))?'Select the bot’s entry forecast.':'';
+  const botIssue=botRequested?strategyIssue:'';
   const runBot=botRequested&&!botIssue;
   const runModelBacktest=backtestEnabled&&includeBacktest&&list.length>0&&(!bot||modelReplays);
   const runBacktest=runBot||runModelBacktest;
@@ -250,10 +266,14 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
     if(view!==0){setView(0);setFocused(null);setInspectionTime(null);}
   }
   useEffect(()=>{
+    if(!active)return;
+    const identity=scope+'/'+catalogRefresh;
+    if(readyCatalog.current===identity)return;
     const ac=new AbortController();
     setCatalogStatus('loading');
     request('/api/trading/forecast/models?'+scope,{signal:ac.signal}).then(body=>{
       if(!ac.signal.aborted){
+        readyCatalog.current=identity;
         setEnsemble(body.studyEnsemble||[]);setModels(body.models||[]);setBots(body.bots||[]);
         if(quantChartFirst&&initialized.current!==scope&&body.studyEnsemble?.length){
           initialized.current=scope;
@@ -265,23 +285,28 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
     })
       .catch(e=>{if(!ac.signal.aborted)setCatalogStatus(e.message||'Forecast catalog unavailable.');});
     return ()=>ac.abort();
-  },[scope,catalogRefresh]);
+  },[scope,catalogRefresh,active]);
   useLayoutEffect(()=>{
-    if (reviewing||assignedBot) return;
+    if (!active||reviewing||assignedBot) return;
+    const identity=JSON.stringify([scope,symbol,timeframe]);
+    const explicit=marketReadRevision!=null&&marketRequestHandled.current!==marketReadRevision;
+    if(readyMarket.current===identity&&!explicit)return;
+    readyMarket.current='';
     clearRun();setError('');setObserved(empty);
     if(priorFrame.current!==timeframe && !restoring.current)setHorizon(String(defaults[timeframe]||5));
     restoring.current=false;priorFrame.current=timeframe;
     const ac=new AbortController();
     const validMarket=!!symbol&&!!defaults[timeframe];
     setHistoryPending(validMarket);
-    if(validMarket) request('/api/trading/forecast/history?'+scope+'&'+new URLSearchParams({symbol,timeframe}),{signal:ac.signal})
-      .then(v=>{if(!ac.signal.aborted){setObserved(v.history||empty);if(v.status!=='available')setError(v.diagnostics||v.status);}})
+    if(validMarket) request('/api/trading/forecast/history?'+scope+'&'+new URLSearchParams({symbol,timeframe,...(explicit?{}:{saved:'true'})}),{signal:ac.signal})
+      .then(v=>{if(!ac.signal.aborted){setObserved(v.history||empty);if(v.status==='available')readyMarket.current=identity;
+        else setError(v.diagnostics||v.status);}})
       .catch(e=>{if(!ac.signal.aborted)setError(e.message);})
-      .finally(()=>{if(!ac.signal.aborted)setHistoryPending(false);});
+      .finally(()=>{if(!ac.signal.aborted){if(explicit)marketRequestHandled.current=marketReadRevision;setHistoryPending(false);}});
     return ()=>{ac.abort();pending.current?.abort();epoch.current++;};
-  },[scope,symbol,timeframe,reviewing,assignedBot]);
+  },[scope,symbol,timeframe,reviewing,assignedBot,active,marketReadRevision]);
   useLayoutEffect(()=>{
-    if(reviewing||assignedBot)return;
+    if(!active||reviewing||assignedBot||!current&&!simulation)return;
     const ac=new AbortController();setContext(null);
     setProfilePending(!!end);
     if(end) {
@@ -292,9 +317,9 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
         .finally(()=>{if(!ac.signal.aborted)setProfilePending(false);});
     }
     return ()=>ac.abort();
-  },[scope,symbol,timeframe,end,reviewing,assignedBot]);
+  },[scope,symbol,timeframe,end,reviewing,assignedBot,active,current,simulation]);
   useEffect(()=>{
-    if(reviewing||assignedBot)return;
+    if(!active||reviewing||assignedBot)return;
     const ac=new AbortController();
     setMarketEvidence(null);
     if(end&&((priceLevels!=='custom'&&(view===0||showTape))||(showGamma&&view===0))) {
@@ -304,14 +329,15 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
         .catch(error=>{if(!ac.signal.aborted)setMarketEvidence({cutoff:end,options:{status:'unavailable',levels:[],reason:String(error)}});});
     }
     return ()=>ac.abort();
-  },[end,scope,symbol,timeframe,view,priceLevels,showTape,showGamma,reviewing,assignedBot]);
+  },[end,scope,symbol,timeframe,view,priceLevels,showTape,showGamma,reviewing,assignedBot,active]);
   const captureSetup=():Setup=>({symbol,timeframe,horizon:Number(horizon),models:selected,visible,colors,chartShare,display,
     bot,second,botSettings,botDisplay,modelReplays,botStrategy,priceLevels,showTape,showGamma,jevInputs});
-  const run=async(quick?:string[])=>{
-    const current=!!quick||runForecast, historical=!quick&&runModelBacktest, simulateBot=!quick&&runBot;
+  const run=async(quick?:string[],onlyBot=false)=>{
+    const current=!onlyBot&&(!!quick||runForecast), historical=!onlyBot&&!quick&&runModelBacktest;
+    const simulateBot=onlyBot?!strategyIssue:!quick&&runBot;
     const ids=quick??list.map(m=>m.id), leads=quick?1:Number(horizon);
     if(quick){setSelected(quick);setVisible(quick);setHorizon("1");setIncludeForecast(true);setIncludeBacktest(false);setSimulations({});}
-    if(pending.current || (!current&&!runBacktest))return;
+    if(pending.current || (!current&&!historical&&!simulateBot))return;
     const revision=++epoch.current, ac=new AbortController();
     const isCurrent=()=>epoch.current===revision&&!ac.signal.aborted;
     pending.current=ac;setBusy(true);setError('');
@@ -322,26 +348,31 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
     const modelKeys=jobs.map(job=>slot(job.id,job.offset));
     const frogOverlay=simulateBot&&!!activeBot?.composable&&!activeBot.secondTicker&&bot!=='frogtrader'
       &&botSettings.paperLimits!=='true'&&botSettings.frogOverlay==='true';
-    const simulationOffsets=simulateBot?(frogOverlay?backtestOffsets.slice(0,1):backtestOffsets):[];
+    const simulationOffsets=simulateBot?(frogOverlay||onlyBot?backtestOffsets.slice(0,1):backtestOffsets):[];
     const botInputs=simulateBot?{...botRunParameters(activeBot,botSettings,botStrategy),
-      secondSymbol:second||null,forecastComponents:list.map(model=>model.id),...(frogOverlay?{frogOverlay:true}:{})}:null;
+      secondSymbol:second||null,forecastComponents:onlyBot?(entryForecast?[entryForecast.component]:[]):list.map(model=>model.id),
+      ...(frogOverlay?{frogOverlay:true}:{})}:null;
     setResults(previous=>({
       ...(quick?{}:Object.fromEntries(Object.entries(previous).filter(([key])=>key.endsWith('@0')?!current:!runBacktest))),
       ...Object.fromEntries(modelKeys.map(key=>[key,{status:'queued'} as State])),
     }));
     if(simulateBot){setSimulations(Object.fromEntries(simulationOffsets.map(offset=>[offset,{status:'queued'}])));setCompareBot(false);}
     try {
-      const market=await request('/api/trading/forecast/history?'+scope+'&'+new URLSearchParams({symbol,timeframe}),{signal:ac.signal});
+      const marketQuery=new URLSearchParams({symbol,timeframe});
+      if(onlyBot&&reviewing&&replay?.cutoff)marketQuery.set('end',replay.cutoff);
+      const market=await request('/api/trading/forecast/history?'+scope+'&'+marketQuery,{signal:ac.signal});
       if(!isCurrent())return;
       const cutoff=market.history?.at(-1)?.availableAfter;
       if(!cutoff)throw new Error(market.diagnostics || 'No completed market bar at this cutoff.');
       setObserved(market.history);
       let runId:string|undefined;
+      let draftCompleted=false;
       try{
         const receipt:SavedRun=await request('/api/trading/forecast/workbench-runs',{method:'POST',signal:ac.signal,
           headers:{'Content-Type':'application/json'},body:JSON.stringify({projectId,deckId,cardId,symbol,timeframe,
             horizon:leads,end:cutoff,current:jobs.filter(job=>job.offset===0).map(job=>job.id),
-            historical:historical?ids:[],bot:simulateBot?bot:null,botInputs,setup:quick?{...captureSetup(),models:ids,visible:ids,horizon:leads,bot:undefined}:captureSetup()})});
+            historical:historical?ids:[],bot:simulateBot?bot:null,botInputs,...(onlyBot?{botOffsets:[1]}:{}),
+            setup:quick?{...captureSetup(),models:ids,visible:ids,horizon:leads,bot:undefined}:captureSetup()})});
         if(!isCurrent())return;
         runId=receipt.workbenchRunId;
       }catch{if(isCurrent())setRunRetention('Run history unavailable. Results can still be inspected here.');}
@@ -358,6 +389,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
             setCompareBot(true);
             setView(offset);
           }
+          if(isCurrent()&&offset===simulationOffsets[0])draftCompleted=true;
           update({status:'complete',data});
         }catch(e){update({status:'error',message:String(e)});}
       }
@@ -388,6 +420,14 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
           if(isCurrent())setRunReceipt(saved);
         }catch{
           if(isCurrent())setRunRetention('Saved run status could not be confirmed.');
+        }
+      }
+      if(onlyBot&&draftCompleted&&isCurrent()){
+        if(runId)setBotResultRevision(runId);
+        if(assignedBot)setShowDraftChart(true);
+        if(reviewing){
+          readyMarket.current=JSON.stringify([scope,symbol,timeframe]);
+          onShowForecasts?.();
         }
       }
     }catch(e){
@@ -484,9 +524,8 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
         {backtestEnabled&&<>
         <label><input type="checkbox" checked={includeForecast} disabled={busy}
           onChange={event=>setIncludeForecast(event.target.checked)}/>Forecast</label>
-        <label><input type="checkbox" checked={includeBacktest} disabled={busy}
-          onChange={event=>setIncludeBacktest(event.target.checked)}/>Backtest</label></>}
-        <button className="forecast-run" disabled={busy||marketPending||!validH||!!botIssue||(!runForecast&&!runBacktest)||!defaults[timeframe]}
+        </>}
+        <button className="forecast-run" disabled={busy||marketPending||!validH||(!runForecast&&!runBacktest)||!defaults[timeframe]}
           title={botIssue||undefined}
           onClick={()=>{if(tradeChart)clearQualifiedForward?.();void run();}}>{busy?'Running…':'Run'}</button>
       </div>
@@ -512,10 +551,37 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   const replayIsCurrent=!!replay&&replayRead?.key===replayQuery&&!!replayRead.data;
   const parameters=assignedBot?.parameters??(replay?.parameters||(replayIsCurrent?savedReplay?.parameters:undefined));
   const strategy=(assignedBot?.parameters.strategy as Record<string,unknown>|undefined)??parameters;
+  function openBotEditor() {
+    if(reviewing||assignedBot){
+      const id=assignedBot?.strategy??replay?.bot??savedReplay?.bot?.split('/')[0]??replay?.resultId.split('/')[1];
+      const exactSettings=(assignedBot?.parameters.strategy??replay?.parameters?.settings??replay?.parameters??savedReplay?.parameters) as Record<string,unknown>|undefined;
+      const definition=bots.find(item=>item.id===id)??(exactSettings?.strategy?bots.find(item=>item.id==='custom_indicator'):undefined);
+      if(definition&&exactSettings){
+        clearBacktest();
+        setShowDraftChart(false);
+        setBot(definition.id);
+        const settings=exactSettings;
+        setBotSettings(Object.fromEntries(Object.entries(settings??{}).filter(([,value])=>
+          ['string','number','boolean'].includes(typeof value)).map(([key,value])=>[key,String(value)])));
+        setBotStrategy(botTemplate((settings?.strategy as Partial<BotStrategy>|undefined)??definition.template));
+      }else{
+        setBot('');setBotSettings({});setBotStrategy(botTemplate());
+        setError('The saved receipt does not include an editable strategy configuration.');
+      }
+    }
+    setEditingBot(true);
+  }
+  useEffect(()=>{
+    const identity=!assignedBot&&savedReplay?.inspect&&replayIsCurrent?scope+'/'+replayQuery:'';
+    if(identity&&catalogStatus==='ready'&&openedReceipt.current!==identity){
+      openedReceipt.current=identity;
+      openBotEditor();
+    }
+  });
   const chartSymbol=assignedBot?.instrument??replay?.symbol??symbol;
   const chartTimeframe=assignedBot?.timeframe??replay?.timeframe??timeframe;
   const sheet=useIndicatorSheet(scope,chartHistory,!!quantChartFirst||!!assignedBot,chartTable==='indicators',
-    assignedBot?undefined:projection,strategy,assignedBot?.strategy??(replayIsCurrent?savedReplay?.bot:undefined));
+    assignedBot?undefined:projection,strategy,assignedBot?.strategy??(replayIsCurrent?savedReplay?.bot:undefined)??activeBot?.baseBot??activeBot?.id??bot);
   const graph = <ForecastCandles symbol={chartSymbol} timeframe={chartTimeframe} history={chartHistory} actual={assignedBot||tradeChart?empty:actual}
       plots={sheet.plots} chartType={sheet.style} displayCandles={sheet.display} macdSignals={sheet.macdSignals}
       overlays={assignedBot?undefined:scene}
@@ -530,25 +596,132 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
       supercandle={quantChartFirst?(reviewing?replay?.supercandle:tradeChart?.supercandle):undefined}
       originLabel={reviewing?'Saved forecast cutoff':tradeChart?'Forward forecast':view===0?'Now':'Replay cutoff'}
       assignment={assignedBot} simulation={assignedBot?undefined:reviewing?replaySimulation:tradeChart?undefined:botChart}
-      botDisplay={assignedBot?{...defaultBotDisplay,signals:true}:botDisplay}
+      botDisplay={assignedBot||reviewing?{...botDisplay,signals:true}:botDisplay}
       observedPrice={observedPriceReadout([],assignedBot?.history??history,assignedBot?empty:actual,assignedBot?.feed??'iex')?.description}
       profileMessage={quantChartFirst||assignedBot?'':profileMessage}
       loadingHistory={assignedBot?false:reviewing?!replay&&!replayProblem:loadingHistory} priceLevels={priceLevels}
       showGamma={showGamma&&view===0&&!reviewing&&!tradeChart&&!assignedBot}/>;
-  const parameterDetails=parameters&&Object.keys(parameters).length>0&&<details>
-    <summary>Strategy parameters</summary><pre>{JSON.stringify(parameters,null,2)}</pre>
+  const recordedSettings=(strategy?.settings??strategy) as Record<string,unknown>|undefined;
+  const recordedFields=Object.entries(recordedSettings??{}).filter(([,value])=>['number','string','boolean'].includes(typeof value));
+  const parameterBot=assignedBot?bots.find(item=>item.id===assignedBot.strategy):activeBot;
+  const parameterDetails=recordedFields.length>0&&<details>
+    <summary>Recorded parameters</summary><dl className="lab-stats">{recordedFields.map(([key,value])=><div key={key}>
+      <dt>{parameterBot?.parameterContract?.fields.find(field=>field.key===key)?.label??key.replaceAll('_',' ').replace(/([a-z])([A-Z])/g,'$1 $2')}</dt>
+      <dd>{typeof value==='boolean'?value?'On':'Off':String(value)}</dd>
+    </div>)}</dl>
   </details>;
+  const editBot=(id:string,values?:Record<string,unknown>)=>{
+    const definition=bots.find(item=>item.id===id);
+    clearBacktest();setBot(id);setComposingFrog(false);
+    const source=values??definition?.settings;
+    setBotSettings(source?Object.fromEntries(Object.entries(source).filter(([,value])=>typeof value==='number').map(([key,value])=>[key,String(value)])):{});
+    setBotStrategy(botTemplate(definition?.template));
+  };
+  const copyBaseBot=activeBot?.baseBot??(activeBot&&!activeBot.template&&activeBot.parameterContract?.fields?.length&&
+    activeBot.parameterContract.fields.every(field=>field.targets?.[0]?.[0]==='settings')?activeBot.id:undefined);
+  const editorContent=<>
+    {assignedBot&&<p>Research draft · {assignedBot.instrument} · {assignedBot.bot.replaceAll('_',' ')}</p>}
+    {backtestEnabled&&<div className="forecast-topbar quant-backtests-toolbar">
+      <button type="button" disabled={busy||marketPending||!symbol||!!strategyIssue||!validH||replayPending}
+        onClick={()=>void run(undefined,true)}>{busy?'Running backtest…':'Backtest'}</button>
+      {bot&&symbol&&timeframe!=='1Day'&&<button type="button" disabled={busy} onClick={()=>restoreMarket?.(symbol,'1Day')}>Use daily candles</button>}
+      {busy&&<button type="button" onClick={()=>{clearRun();setRunRetention('Stopped waiting for this request. Saved studies use their own Stop control.');}}>Cancel request</button>}
+      {onOptimizeBot&&activeBot?.parameterContract?.searchable&&<button type="button" disabled={busy||!symbol}
+        onClick={()=>{
+          const settings=Object.fromEntries(activeBot.parameterContract!.fields.flatMap(field=>{
+            const target=field.targets?.[0];
+            if(!target)return [];
+            const [group,index,key]=target;
+            const rules=group==='indicators'?botStrategy.indicators:
+              group==='entry'||group==='exit'||group==='short'?botStrategy[group].rules:undefined;
+            const value=group==='settings'?Number(botSettings[field.key]??field.default):Number(rules?.[index]?.[key]??field.default);
+            return Number.isFinite(value)?[[field.key,value]]:[];
+          }));
+          onOptimizeBot({ticker:symbol,bot:activeBot.baseBot??bot,settings});
+        }}>Optimize parameters</button>}
+      {strategyIssue&&bot&&<span role="status">{strategyIssue}</span>}
+      {quantChartFirst&&evidenceSummary}
+    </div>}
+    {error&&<p role="alert">{error}</p>}
+    {bot==='frogtrader'&&<button type="button" disabled={busy} onClick={()=>{
+      clearBacktest();setBot('custom_indicator');setFrogSources({entry:'',exit:''});setComposingFrog(true);
+      setBotStrategy(botTemplate({entry:{rules:[{indicator:'donchian',comparison:'above',length:Number(botSettings.donchianEntryLength??20)}]},
+        exit:{rules:[{indicator:'donchian',comparison:'below',length:Number(botSettings.donchianExitLength??10)}]}}));
+    }}>Compose FrogTrader rules</button>}
+    {composingFrog&&(['entry','exit'] as const).map(role=><label key={role}>{role==='entry'?'Entry from':'Exit from'}
+      <select value={frogSources[role]} disabled={busy} onChange={event=>{
+        const id=event.target.value;
+        const ruleGroup=bots.find(item=>item.id===id)?.template?.[role];
+        if(ruleGroup){clearBacktest();setFrogSources(previous=>({...previous,[role]:id}));setBotStrategy(previous=>({...previous,[role]:ruleGroup}));}
+      }}><option value="" disabled>FrogTrader channel</option>{bots.filter(item=>item.template?.[role]?.rules?.length)
+        .map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select>
+    </label>)}
+    <TradingBotPanel expandParameters={quantChartFirst||!!assignedBot} separateForecast={quantChartFirst||!!assignedBot} bots={bots} bot={bot} second={second} settings={botSettings}
+      disabled={busy} timeframe={timeframe} modelReplays={modelReplays} display={botDisplay} run={simulations[view]}
+      compare={compareBot} onCompare={setCompareBot} catalog={indicators} examples={examples} directions={directions} strategy={botStrategy}
+      onStrategy={value=>{clearBacktest();setBotStrategy(value);}} onBot={editBot}
+      onSecond={value=>{clearBacktest();setSecond(value);}}
+      onSetting={(field,value)=>{clearBacktest();setBotSettings(previous=>({...previous,[field]:value}));}}
+      onModelReplays={show=>{clearBacktest();setModelReplays(show);}}
+      onLayer={(layer,show)=>setBotDisplay(previous=>({...previous,[layer]:show}))}
+      onIndicator={(label,visible)=>setBotDisplay(previous=>({...previous,indicators:{...previous.indicators,[label]:visible}}))}/>
+    {quantChartFirst&&!assignedBot&&<SavedStrategyPanel scope={{projectId,deckId,cardId}} strategy={botStrategy}
+      sourceName={activeBot?.name} canSave={!!activeBot&&(!!copyBaseBot||(!!activeBot.composable&&!!activeBot.template))}
+      baseBot={copyBaseBot}
+      settings={copyBaseBot?Object.fromEntries(activeBot!.parameterContract!.fields.map(field=>
+        [field.key,Number(botSettings[field.key]??field.default)])):undefined}
+      onOpenBot={(id,definition)=>{editBot(id,definition?.settings);setEditingBot(true);}}
+      onSaved={()=>setCatalogRefresh(value=>value+1)} onOpen={(rules,id)=>{
+        editBot(bots.some(item=>item.id===id)?id:'custom_indicator');setBotStrategy(botTemplate(rules));
+      }}/>}
+  </>;
+  const assignedInspection=!!assignedBot&&dismissedAssignment!==assignedBot.id;
+  const botDrawer=<RightGlassDrawer title={assignedBot?(editingBot?'Bot research draft':assignedBot.bot.replaceAll('_',' ')):editingBot&&activeBot?activeBot.name:'Bot parameters'}
+    isOpen={editingBot||assignedInspection} onOpen={()=>assignedBot?setDismissedAssignment(undefined):openBotEditor()}
+    onClose={()=>{setEditingBot(false);setDismissedAssignment(assignedBot?.id);}} storageKey="trading.bot-parameters.drawer"
+    defaultWidth={410} minWidth={300} maxWidth={580} top={84} compact collapsedLabel={null} openAriaLabel="Bot parameters">
+    <div className="wb-editor-drawer">{editingBot?editorContent:assignedBot&&<>
+      <dl className="lab-stats">
+        <div><dt>Ticker</dt><dd>{assignedBot.instrument} · {assignedBot.timeframe}</dd></div>
+        <div><dt>Position</dt><dd>{assignedBot.openQuantity || 'Waiting for entry'}</dd></div>
+        <div><dt>Assignment</dt><dd>{assignedBot.running?'Enabled':'Stopped'}</dd></div>
+        <div><dt>Account</dt><dd>{assignedBot.accountMode==='live'?'Live':'Paper'} {assignedBot.accountEnding}</dd></div>
+      </dl>
+      {parameterDetails}
+      {!!assignedBot.orders?.length&&<details><summary>Orders ({assignedBot.orders.length})</summary><ul>
+        {assignedBot.orders.map(order=><li key={order.orderId}>{order.side} {order.quantity} {order.symbol} · {order.orderType} · {order.status}
+          {order.stopPrice!=null&&` · Stop ${order.stopPrice}`}</li>)}
+      </ul></details>}
+      {backtestEnabled&&<button type="button" disabled={catalogStatus!=='ready'} onClick={openBotEditor}>Edit research draft</button>}
+    </>}</div>
+  </RightGlassDrawer>;
+  const lastInspector=useRef<'bot'|'chart'>('chart');
+  useEffect(()=>{if(editingBot)lastInspector.current='bot';else if(sheet.inspect)lastInspector.current='chart';},[editingBot,sheet.inspect]);
+  const quantInspector=quantChartFirst&&<RightGlassDrawer title="Inspector" isOpen={editingBot||sheet.inspect}
+    onOpen={()=>lastInspector.current==='bot'?openBotEditor():sheet.setInspect(true)}
+    onClose={()=>{setEditingBot(false);sheet.setInspect(false);}}
+    storageKey="quant.inspector" defaultWidth={410} minWidth={300} maxWidth={580} top={84} compact
+    collapsedLabel={null} openAriaLabel="Open Inspector">
+    {editingBot?<div className="wb-editor-drawer">{editorContent}</div>:<IndicatorInspector embedded sheet={sheet}
+      memory={(reviewing?replay?.context:displayedContext)?.liquidity?.marketMemory}
+      gamma={view===0&&!reviewing&&!tradeChart?{enabled:showGamma,toggle:setShowGamma,options:displayedContext?.marketEvidence?.options}:undefined}/>}
+  </RightGlassDrawer>;
   if(assignedBot)return <div className="kronos-panel wb-quant-full">
     <IndicatorInspector sheet={sheet}/>
+    {botDrawer}
     <div className="forecast-topbar" role="group" aria-label="Assigned bot candle view">
       <button type="button" onClick={onBackToBots}>Back to Bots</button>
       <strong>{chartSymbol} · {chartTimeframe} · {assignedBot.bot.replaceAll('_',' ')}</strong>
+      {backtestEnabled&&<button type="button" disabled={catalogStatus!=='ready'} onClick={openBotEditor}>Edit research draft</button>}
       {assignedBot.history.length>0&&<span>Saved candles through {assignedBot.history.at(-1)?.timestamp.slice(0,10)}</span>}
     </div>
     {!assignedBot.history.length&&<p role="status">No saved {chartTimeframe} candles for this assignment.</p>}
-    <div className="wb-split" style={{'--wb-chart-weight':'1fr','--wb-result-weight':'0fr'} as React.CSSProperties}>{graph}</div>
+    <div className="wb-split" style={{'--wb-chart-weight':'1fr','--wb-result-weight':'0fr'} as React.CSSProperties}>
+      {showDraftChart&&botChart?<ForecastCandles symbol={chartSymbol} timeframe={chartTimeframe} history={botChart.history}
+        actual={botChart.actual} simulation={botChart} botDisplay={{...botDisplay,signals:true}} plainPriceChart/>:graph}
+    </div>
+    {botChart&&<button type="button" onClick={()=>setShowDraftChart(value=>!value)}>{showDraftChart?'Show executed trades':'Show simulated draft'}</button>}
     <div className="forecast-topbar quant-backtests-toolbar">
-      {parameterDetails}
       <details><summary>Executed fills ({assignedBot.fills.length})</summary><ul>{assignedBot.fills.map(fill=><li key={fill.orderId}>
         {new Date(fill.timestamp).toLocaleString()} · {fill.symbol} · {fill.side} {fill.quantity} @ {fill.price}</li>)}</ul></details>
       {assignedBot.signal&&<span>{assignedBot.signal.phase} signal {assignedBot.signal.triggered?'triggered':'pending'}</span>}
@@ -556,18 +729,20 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
     </div>
   </div>;
   return <div className={'kronos-panel'+(quantChartFirst?' wb-quant-full':'')+(chartExpanded?' wb-chart-expanded':'')}>
-    {quantChartFirst && <IndicatorInspector sheet={sheet} memory={(reviewing?replay?.context:displayedContext)?.liquidity?.marketMemory}
-      gamma={view===0&&!reviewing&&!tradeChart?{enabled:showGamma,toggle:setShowGamma,options:displayedContext?.marketEvidence?.options}:undefined}/>}
+    {quantInspector}
     {reviewing&&<div className="forecast-topbar" role="group" aria-label="Saved candle review">
-      <strong>{chartSymbol} · {chartTimeframe}</strong>
+      <strong>{chartSymbol} · {chartTimeframe}{replay?.bot?' · '+replay.bot.replaceAll('_',' '):''}</strong>
       <button type="button" aria-label="Previous session" disabled={replayPosition<=0} onClick={()=>stepReplay(-1)}>←</button>
-      <span role={replayProblem?'alert':'status'}>{replayProblem|| (replayPending?'Reading saved candle…':replay?.cutoff?'Forecast cutoff '+replay.cutoff:'Reading saved candle…')}</span>
+      <span role={replayProblem?'alert':'status'}>{replayProblem|| (replayPending?'Reading saved candle…':replay?.date?'Saved session '+replay.date:'Reading saved candle…')}</span>
       <button type="button" aria-label="Next session" disabled={replayPosition<0||replayPosition>=savedReplay.sessions.length-1}
         onClick={()=>stepReplay(1)}>→</button>
       <button type="button" onClick={onShowForecasts}>Exit review</button>
+      {quantChartFirst&&backtestEnabled&&<button type="button" disabled={replayPending} onClick={openBotEditor}>Edit bot</button>}
       {parameterDetails}
     </div>}
-    {!quantChartFirst ? chartControls : !reviewing&&<div className="forecast-topbar">{marketControls||<strong>{symbol} · {timeframe}</strong>}</div>}
+    {!quantChartFirst ? chartControls : !reviewing&&<div className="forecast-topbar">{marketControls||<strong>{symbol} · {timeframe}</strong>}
+      {backtestEnabled&&<button type="button" onClick={openBotEditor}>Edit bot</button>}
+    </div>}
     <div className="wb-split" ref={split} style={{ '--wb-chart-weight': `${chartShare}fr`, '--wb-result-weight': `${1-chartShare}fr`,
       ...(draggedChartHeight==null?{}:{'--wb-chart-height':`${draggedChartHeight}px`}) } as React.CSSProperties}>
     {graph}
@@ -618,23 +793,33 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
           <button id="wb-model-tab" type="button" role="tab" aria-selected={chartTable==='models'}
             aria-controls="forecast-model-results" onClick={()=>setChartTable('models')}>Forecast Models</button>
           <button id="wb-bots-tab" type="button" role="tab" aria-selected={chartTable==='bots'}
-            aria-controls="saved-chart-results" onClick={()=>setChartTable('bots')}>Bots</button>
+            aria-controls="saved-chart-bots" onClick={()=>{setChartTable('bots');setSavedTables(previous=>({...previous,bots:true}));}}>Bots</button>
           <button id="wb-indicators-tab" type="button" role="tab" aria-selected={chartTable==='indicators'}
             aria-controls="chart-readings" onClick={()=>setChartTable('indicators')}>Indicators</button>
           <button id="wb-backtests-tab" type="button" role="tab" aria-selected={chartTable==='backtests'}
-            aria-controls="saved-chart-results" onClick={()=>setChartTable('backtests')}>Backtests</button>
+            aria-controls="saved-chart-backtests" onClick={()=>{setChartTable('backtests');setSavedTables(previous=>({...previous,backtests:true}));}}>Backtests</button>
         </div>
       </div>}
       {quantChartFirst&&chartTable==='indicators'&&<div id="chart-readings" className="wb-panel-content"
         role="tabpanel" aria-labelledby="wb-indicators-tab"><IndicatorSheet sheet={sheet}/></div>}
-      {quantChartFirst&&(chartTable==='bots'||chartTable==='backtests')&&<div id="saved-chart-results" className="wb-panel-content"
-        role="tabpanel" aria-labelledby={chartTable==='bots'?'wb-bots-tab':'wb-backtests-tab'}>
+      {quantChartFirst&&candlesVisited.current&&(['bots','backtests'] as const).map(table=>(savedTables[table]||chartTable===table&&chartShare!==1)&&
+        <div key={table} id={'saved-chart-'+table} className="wb-panel-content saved-chart-results" hidden={chartTable!==table}
+        role="tabpanel" aria-labelledby={table==='bots'?'wb-bots-tab':'wb-backtests-tab'}>
         <QuantBacktests projectId={projectId} deckId={deckId} cardId={cardId}
-          tableMode={chartTable} selectedReplayId={savedReplay?.resultId} onReviewCandles={onReviewCandles?selection=>{
+          research={table==='bots'?{bots,symbol,selected:bot,loading:catalogStatus==='loading',
+            revision:botResultRevision,
+            error:catalogStatus!=='ready'&&catalogStatus!=='loading'?catalogStatus:undefined,open:item=>{
+              editBot(item.id);setEditingBot(true);
+              if(reviewing)onShowForecasts?.();
+            }}:undefined}
+          tableMode={table} selectedReplayId={savedReplay?.resultId} onReviewCandles={onReviewCandles?selection=>{
             setFocused(null);setModelSort(undefined);setReviewSelection(undefined);
-            setVisible(['kronos-mini.ohlc']);onReviewCandles(selection);setChartTable('models');
+            setSavedTables(previous=>({...previous,[table]:true}));
+            if(backtestEnabled)setEditingBot(false);
+            onReviewCandles(selection);
+            setChartShare(share=>share<.25?defaultChartShare:share);
           }:undefined}/>
-      </div>}
+      </div>)}
       {!quantChartFirst&&!reviewing&&evidenceSummary}
       {!quantChartFirst&&<div className="wb-panel-handle">
         <div className="wb-panel-tabs" role="tablist" aria-label="Workbench panels">
@@ -773,18 +958,8 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
       })}
       {!paletteModels.length&&models.length>0&&<p>No matching models.</p>}
       </div>
-      {backtestEnabled&&<div id="trading-bot-results" className="wb-panel-content" aria-labelledby="wb-bot-tab"
-        hidden={quantChartFirst?chartTable!=='bots'||reviewing:chartExpanded||panel!=='bots'}>
-        <TradingBotPanel separateForecast={quantChartFirst} bots={bots} bot={bot} second={second} settings={botSettings} disabled={busy} timeframe={timeframe}
-          modelReplays={modelReplays} display={botDisplay} run={simulations[view]} compare={compareBot} onCompare={setCompareBot}
-          catalog={indicators} examples={examples} directions={directions} strategy={botStrategy}
-          onStrategy={value=>{clearBacktest();setBotStrategy(value);}}
-          onBot={id=>{clearBacktest();setBot(id);if(quantChartFirst)setIncludeBacktest(!!id);setBotStrategy(botTemplate(bots.find(item=>item.id===id)?.template));}}
-          onSecond={value=>{clearBacktest();setSecond(value);}}
-          onSetting={(field,value)=>{clearBacktest();setBotSettings(previous=>({...previous,[field]:value}));}}
-          onModelReplays={show=>{clearBacktest();setModelReplays(show);}}
-          onLayer={(layer,show)=>setBotDisplay(previous=>({...previous,[layer]:show}))}
-          onIndicator={(label,visible)=>setBotDisplay(previous=>({...previous,indicators:{...previous.indicators,[label]:visible}}))}/>
+      {backtestEnabled&&!quantChartFirst&&<div id="trading-bot-results" className="wb-panel-content" aria-labelledby="wb-bot-tab"
+        hidden={chartExpanded||panel!=='bots'}>{editorContent}
       </div>}
     </div>
     </div>

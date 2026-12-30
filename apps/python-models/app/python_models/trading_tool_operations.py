@@ -29,10 +29,18 @@ async def _evidence_call(function, arguments):
         raise ApplicationToolError(str(error)) from None
 
 
-async def trading_define_bot_tool(name, rules, *, projectId, deckId, _callerCardId):
-    from app.python_models.trading_strategy_definitions import save_strategy_definition
-    definition = await asyncio.to_thread(save_strategy_definition, projectId, deckId, name, rules,
-                                          created_by=_callerCardId)
+async def trading_define_bot_tool(name, rules=None, *, projectId, deckId, _callerCardId, baseBot=None, settings=None):
+    from app.python_models.trading_strategy_definitions import save_strategy_definition, save_template_copy
+    if baseBot is not None:
+        if settings is None:
+            raise ApplicationToolError('strategy_settings_required')
+        definition = await asyncio.to_thread(save_template_copy, projectId, deckId, name, baseBot, settings,
+                                              created_by=_callerCardId)
+    else:
+        if rules is None:
+            raise ApplicationToolError('strategy_rules_required')
+        definition = await asyncio.to_thread(save_strategy_definition, projectId, deckId, name, rules,
+                                              created_by=_callerCardId)
     return {'status': 'saved', 'botId': definition['botId'], 'definition': definition}
 
 
@@ -146,6 +154,12 @@ def _ticker_operations():
 
 async def workbench_catalog(*, projectId=None, family=None, compact=False, bot=None, symbol=None, **scope):
     result=await trading_list_bots(projectId=projectId,family=family,compact=compact,bot=bot,symbol=symbol,**scope)
+    if projectId and bot:
+        from app.python_models.indicator_bot_rules import parameter_contract
+        from app.python_models.trading_strategy_definitions import resolve_bot
+        definition=await asyncio.to_thread(resolve_bot,bot,projectId,scope.get('deckId'))
+        contract_bot=definition.get('baseBot') if definition and definition.get('baseBot') else bot
+        result['parameterContract']=parameter_contract(contract_bot,None if contract_bot!=bot else (definition.get('template') if definition else None))
     if projectId and family in ('swing','intraday','opening','scalping') and not bot:
         from app.python_models.quant_count_studies import optimizer_roster
         result['optimization']=await asyncio.to_thread(optimizer_roster,projectId,family)
@@ -248,6 +262,12 @@ async def quant_backtest_operation(*, projectId, deckId, _callerCardId, _sourceE
         with connect_postgres() as db:
             owner=db.execute('SELECT owner_user_id FROM ag_catalog.projects WHERE id=%s',(projectId,)).fetchone()
         if not owner: raise TradingBoundaryError('Project unavailable.')
+        if study['action']=='save_strategy':
+            from app.python_models.trading_strategy_definitions import save_strategy_definition
+            saved=study.get('strategy')
+            if not saved or set(study)!={'action','strategy'}:
+                raise TradingBoundaryError('Supply one named strategy and its rules.')
+            return {'status':'saved','definition':save_strategy_definition(projectId,deckId,saved['name'],saved['rules'],created_by=_callerCardId)}
         if 'originals' in study:
             from app.python_models.quant_count_studies import original_campaign
             if set(study)!={'action','originals'} or study['action'] not in ('plan','submit'):
@@ -915,8 +935,11 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
                         "Short rules are not supported. The bot id appears in trading.list_bots and is accepted by trading.backtest.",
             parameters_schema={"type": "object", "properties": {
                 "name": {"type": "string", "minLength": 2, "maxLength": 80},
-                "rules": _STRATEGY_RULES},
-                "required": ["name", "rules"], "additionalProperties": False},
+                "rules": _STRATEGY_RULES,
+                "baseBot": {"type":"string","minLength":1,"maxLength":120,
+                    "description":"Settings-driven template to copy, e.g. supertrend_long or channel_20_10. Supply settings for its parameter contract instead of rules."},
+                "settings": {"type":"object","description":"Complete or partial parameter values for the baseBot parameter contract. Missing keys use the saved template defaults."}},
+                "required": ["name"], "additionalProperties": False},
             output_schema={"type": "object"}, handler=trading_define_bot_tool, available=True, publishers=internal,
             access="write", namespace="trading", grant_eligible=True,
             grant_profiles=frozenset({"quant-analyst", "trading"}), external_source_id="python_runtime",
@@ -954,7 +977,9 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
                 "optimizationStudyId": execution_id,
                 "optimizationSolution": {"type":"string","minLength":1,"maxLength":160},
                 "pathIndex":{"type":"integer","minimum":0},
-                "study": {"type":"object","properties":{"action":{"type":"string","enum":["evidence","plan","submit","stop","resume","save_solution"]},
+                "study": {"type":"object","properties":{"action":{"type":"string","enum":["evidence","plan","submit","stop","resume","save_solution","save_strategy"]},
+                    "strategy":{"type":"object","properties":{"name":{"type":"string","maxLength":80},"rules":_STRATEGY_RULES},
+                                "required":["name","rules"],"additionalProperties":False},
                     "originals":{"type":"object","additionalProperties":False,
                         "description":"Fixed-settings PineWASM Optimizer campaign. Submit starts one missing stock. With explicit continueRemaining true the completed member hands off to the next requested eligible stock until the finite list ends. A plan is read-only.",
                         "properties":{"tickers":{"type":"array","items":{"type":"string","pattern":"^[A-Za-z][A-Za-z0-9.-]{0,14}$"},"minItems":1,"maxItems":100},
@@ -966,7 +991,7 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
                     "extendBudget":{"type":"integer","minimum":1,"description":"New total budget for resuming training before holdout evaluation."},
                     "extendGenerations":{"type":"integer","minimum":1,"description":"New generation limit for resuming training before holdout evaluation."},
                     "solution":{"type":"string","description":"Exact completed solution receipt for save_solution."},
-                    "definition":{"type":"object","description":"Supply name, ticker, original bot ID as bot, inclusive first/last sessions, budget and alternatives. For candle-only evolution, use periodMode=bot_only, empty alternatives and evolution settings. An empty baseBots list seeds the enabled daily roster. Include countWindow {first,last} to automatically advance the profitable training parents into Profit 16 over that period. To advance manually, use parentStudyId, periodMode=saved_count, countProfile=profit16 and evolution with no bot rule alternatives. A Count study starts flat by default. For carried positions set replayFrom to the saved annual start, keep first/last as the scoring period, and vary only pyramid_strength or agreement_multiplier. Profit 16 supports alternatives.pyramid_strength [0,0.25,0.5,0.75,1,1.5,2]. Use validationStart to reserve a chronological holdout for flat-account studies."},
+                    "definition":{"type":"object","description":"Supply name, ticker, bot ID, inclusive first/last sessions, budget and alternatives. For daily candle-only studies use periodMode=bot_only and empty alternatives. Discover exact parameter fields from trading.list_bots. Send single values as evolution.parameterValues and range samples as evolution.parameterAlternatives. Use evolution.searchMethod genetic or tpe. A fixed-only run can use budget=1 with a population and generation count of 1. For a Count study use the existing saved_count workflow and frozen inputs."},
                     "portfolio":{"type":"object","description":"Plan or submit one shared $100,000 simulation. Supply receipts [{studyId, solution}], inclusive first and last dates, validationStart, weightPercents, trainingBudget, generations, and validationBudget. Use profitable matched Count training receipts on multiple tickers. Multiple strategies can share a symbol."}},
                     "required":["action"],"additionalProperties":False},
             }, "additionalProperties": False},

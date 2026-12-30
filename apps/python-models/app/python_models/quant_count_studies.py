@@ -120,6 +120,7 @@ class EvolutionSettings(BaseModel):
     parameterAlternatives: dict[str, list[int | float]] = Field(default_factory=dict, max_length=8)
     parameterValues: dict[str, int | float] = Field(default_factory=dict, max_length=8)
     algorithmVersion: Literal[1, 2] | None = None
+    searchMethod: Literal['genetic', 'tpe'] = 'genetic'
 
 
 class VolatilityArm(BaseModel):
@@ -360,15 +361,22 @@ def daily_bot_roster(scope, *, include_disabled=False):
 
 
 def optimizer_daily_roster(scope, *, include_disabled=False):
-    return [*daily_bot_roster(scope, include_disabled=include_disabled), *OPTIMIZER_TEMPLATE_BOTS]
+    return list(dict.fromkeys([*daily_bot_roster(scope, include_disabled=include_disabled), *OPTIMIZER_TEMPLATE_BOTS,'frogtrader']))
 
 
-def _saved_strategy_rows(project):
+def _saved_strategy_rows(project, deck=None):
     from app.python_models.trading_strategy_definitions import saved_strategy_rows
-    return saved_strategy_rows(project)
+    return saved_strategy_rows(project, deck)
+
+
+def _candle_definitions(project, deck):
+    return {row['bot_id']:row for row in _saved_strategy_rows(project,deck)
+            if not (isinstance(row['rules'],dict) and row['rules'].get('kind')=='settings')
+            and not any(row['rules'].get(key) for key in ('atrStop','pyramid','forecast'))}
 
 
 def optimizer_roster(project, family='swing'):
+    from app.python_models.trading_strategy_definitions import saved_contract
     attached,_=_attached_study(project)
     if not attached or attached.parent!=DATA.parent:
         return dict(status='unavailable',reason='No matching annual study attached to this Project.')
@@ -388,7 +396,9 @@ def optimizer_roster(project, family='swing'):
                 parameterContracts={bot: parameter_contract(bot) for bot in ids},
                 parameterStudies={bot:TEMPLATES[bot].get('optimization') for bot in OPTIMIZER_TEMPLATE_BOTS},
                 savedBots=[dict(botId=row['bot_id'], name=row['name'],
-                                parameterContract=parameter_contract(row['bot_id'], row['rules']))
+                                **({'baseBot':row['rules']['baseBot'], 'settings':row['rules']['settings']}
+                                   if isinstance(row['rules'],dict) and row['rules'].get('kind')=='settings' else {}),
+                                parameterContract=saved_contract(row))
                            for row in _saved_strategy_rows(project)],
                 source='Quant Optimization',method='trading.backtest with study.action plan or submit and study.originals')
 
@@ -594,19 +604,24 @@ def ticker_evidence(d,scope):
                                 for model in roster] if daily else [])
 
 
-def validate_evolution(d,sessions,available_bots,profile):
+def validate_evolution(d,sessions,available_bots,profile,templates=None):
     from app.python_models.indicator_bot_rules import TEMPLATES
     from psutil import Process
     e=d.evolution
+    templates=templates or {}
+    donors=set(TEMPLATES)|set(templates)|{'frogtrader'}
     if e.validationStart is not None and (e.validationStart not in sessions or not d.first<e.validationStart<=d.last):
         raise TradingBoundaryError('Validation must begin after the first training session.')
     if e.rosterOmissions and (not profile or not set(e.rosterOmissions)<=set(profile['directional']) or 'kronos-mini.ohlc' in e.rosterOmissions):
         raise TradingBoundaryError('Choose optional models from the studied directional roster; Kronos remains in both variants.')
-    if e.tournament>e.population or e.population>d.budget or d.budget<e.population+2 or e.cores>len(Process().cpu_affinity()):
+    fixed_run=bool(e.parameterValues and not e.parameterAlternatives and d.budget==1 and e.generations==1)
+    if not fixed_run and (e.tournament>e.population or e.population>d.budget or d.budget<e.population+2 or e.cores>len(Process().cpu_affinity())):
         raise TradingBoundaryError('Check the population, tournament, available cores and validation budget.')
-    if (e.entrySources or e.exitSources or e.entryLengths or e.exitLengths) and d.bot not in TEMPLATES:
+    if e.searchMethod=='tpe' and (d.periodMode!='bot_only' or not e.parameterAlternatives or e.allocations or e.stopMultiples):
+        raise TradingBoundaryError('Bayesian TPE searches declared parameter ranges in a candle-only study.')
+    if (e.entrySources or e.exitSources or e.entryLengths or e.exitLengths) and d.bot not in donors:
         raise TradingBoundaryError('The selected base strategy has no verified component template.')
-    if any(k not in TEMPLATES or k not in available_bots for k in e.entrySources+e.exitSources):
+    if any(k not in donors or k not in available_bots for k in e.entrySources+e.exitSources):
         raise TradingBoundaryError('Unknown or incompatible component source.')
     if any(b not in available_bots for b in e.baseBots): raise TradingBoundaryError('Unknown original bot alternative.')
     if any(not 2<=n<=120 for n in e.entryLengths+e.exitLengths):
@@ -616,7 +631,7 @@ def validate_evolution(d,sessions,available_bots,profile):
         raise TradingBoundaryError('ATR stop alternatives apply only to the Turtle engine.')
     if any(not 0<n<=10 for n in e.stopMultiples): raise TradingBoundaryError('Check the ATR stop multiples (over zero, up to 10).')
     if e.parameterAlternatives or e.parameterValues:
-        reason=validate_parameterization(d.bot,e.parameterValues,e.parameterAlternatives)
+        reason=validate_parameterization(d.bot,e.parameterValues,e.parameterAlternatives,templates.get(d.bot))
         if reason: raise TradingBoundaryError(reason)
         if d.screenBots or e.baseBots or e.entrySources or e.exitSources or e.entryLengths or e.exitLengths:
             raise TradingBoundaryError(
@@ -658,16 +673,24 @@ def retained_screen_survivors(parent, definition):
     return survivors
 
 
-def screen_plan(d,scope):
+def screen_plan(d,scope,templates=None,versions=None):
     from app.python_models.option_signals import UNDERLYING
     from app.python_models.quant_study_forecasts import daily_bars
     request=d.model_dump(mode='json')
+    templates=templates or {}
+    versions=versions or {}
     ticker,first,last=study_interval(d)
     d=d.model_copy(update={'ticker':ticker})
     if d.evolution and d.evolution.algorithmVersion is None:
         d=d.model_copy(update={'evolution':d.evolution.model_copy(
             update={'algorithmVersion':ALGORITHM_VERSION})})
-    roster=optimizer_daily_roster(scope)
+    if d.evolution and d.evolution.searchMethod=='tpe':
+        from importlib.util import find_spec
+        if find_spec('optuna') is None:
+            raise TradingBoundaryError('Bayesian TPE is unavailable because Optuna is not installed.')
+        d=d.model_copy(update={'evolution':d.evolution.model_copy(update={
+            'generations':d.budget, 'patience':0})})
+    roster=[*optimizer_daily_roster(scope),*templates]
     if not d.evolution and UNDERLYING in [d.bot,*d.screenBots]:
         roster=[*roster,UNDERLYING]
     if d.evolution and not (d.evolution.baseBots or d.evolution.parameterAlternatives or d.evolution.parameterValues):
@@ -682,7 +705,7 @@ def screen_plan(d,scope):
     # Explicit research selections can compare archived originals and the
     # Options Studio stock signal. Default campaigns still use the active roster.
     if d.evolution and fixed_bot_selection(d.model_dump(),bots):
-        roster=[*daily_bot_roster(scope,include_disabled=True),UNDERLYING]
+        roster=[*daily_bot_roster(scope,include_disabled=True),UNDERLYING,'frogtrader',*templates]
     if (d.timeframe!='1Day' or not set(bots)<=set(roster) or len(bots)>d.budget
             or d.alternatives or d.volatilityArms):
         raise TradingBoundaryError('Select original daily strategies within the candle-screening budget.')
@@ -724,7 +747,7 @@ def screen_plan(d,scope):
             lo is not None and hi is not None and lo>hi for lo,hi in d.limits.values()):
         raise TradingBoundaryError('Unsupported candle-only objective or constraint.')
     if d.evolution:
-        validate_evolution(d,valid,set(roster),None)
+        validate_evolution(d,valid,set(roster),None,templates)
         original_count=len(set([d.bot,*d.evolution.baseBots]))
         if d.budget<original_count+int(d.evolution.validationStart is not None):
             raise TradingBoundaryError('Set a budget that covers every original bot and any holdout evaluation.')
@@ -734,15 +757,21 @@ def screen_plan(d,scope):
     provenance=evidence_version(source_ticker,bot_only=True)
     ref=digest([provenance,d.ticker,bars])
     for bot in bots:
-        original=(dict(engine=UNDERLYING,settings={}) if bot==UNDERLYING else
+        original=(dict(engine='custom_indicator',settings=dict(strategy=templates[bot])) if bot in templates else
+                  dict(engine='frogtrader',settings={}) if bot=='frogtrader' else
+                  dict(engine=UNDERLYING,settings={}) if bot==UNDERLYING else
                   registered_daily_config(bot) if bot in DAILY_RULES or bot in OPTIMIZER_TEMPLATE_BOTS else saved[bot+'/long']['base'])
         strategy=dict(bot=bot,engine=original['engine'],settings=original['settings'],side='long',timeframe='1Day',
                       startingCapital=scope['startingCapital'],feeBps=scope['feeBps'],slippagePerShare=scope['slippagePerShare'],
                       baseAllocationPercent=scope['cashSizingStudyAllocation']*100 if bot in scope['cashSizingStudyBots'] or bot==UNDERLYING else None)
+        if bot in versions:
+            strategy['strategyVersion']=versions[bot]
         candidates.append(dict(id=digest([FORMAT,strategy,d.first,d.last,ref]),strategy=strategy,label='Original bot',
                                policy=asdict(CountStudyPolicy()),effective=CountStudyPolicy().effective(),comparisonKey=bot))
     from app.python_models.quant_pine import ENGINE
     return dict(format=FORMAT,executionEngine=ENGINE,profitGate=PROFIT_GATE,definition=d.model_dump(mode='json'),requestedDefinition=request,strategy=candidates[0]['strategy'],
+                strategyTemplates={bot:templates[bot] for bot in bots if bot in templates},
+                strategyVersions={bot:versions[bot] for bot in bots if bot in versions},
                 candidates=candidates,methodology='evolution' if d.evolution else 'deterministic grid',submitted=d.budget if d.evolution else len(bots),locked=['original strategy signals'] if not d.evolution else ['original forecast-free execution'],
                 evidence=provenance,reference=ref,screenBars=bars,screenSource=source_ticker,marketFeed=scope['feed'],
                 models=dict(directional=[],volatility=[]),coverage=dict(marketAvailable=[days[0],days[-1]],
@@ -805,7 +834,7 @@ def session_plan(d):
                       evaluationSessions=coverage['complete'],excludedSessions=coverage['sessions']-coverage['complete'],newForecasts=0))
 
 
-def plan(definition, scope, *, parent=None):
+def plan(definition, scope, *, parent=None, templates=None, versions=None):
     d = definition
     if d.periodMode=='bot_only' and d.timeframe=='5Min':
         return session_plan(d)
@@ -815,12 +844,12 @@ def plan(definition, scope, *, parent=None):
             or (d.timeframe=='1Day' and not (d.volatilityArms or d.exitCountStudy or d.calibrationThrough or d.alternatives))):
         if not d.evolution and 'peak_funding' in d.objectives:
             raise TradingBoundaryError('Peak funding is a constraint.')
-        return screen_plan(d,scope)
+        return screen_plan(d,scope,templates,versions)
     if d.periodMode=='saved_count' and d.countProfile!='profit16':
         raise TradingBoundaryError('New Count studies use the active Profit 16 profile.')
     if d.countWindow:
         raise TradingBoundaryError('Configure a follow-up Count window on a candle-only swarm.')
-    available_bots=set(optimizer_daily_roster(scope))
+    available_bots=set(optimizer_daily_roster(scope))-{'frogtrader'}
     new_evidence=(d.periodMode=='saved_count' and
                   (d.ticker not in scope['symbols'] or not {d.first,d.last}<=set(scope['scoredSessions'])))
     if d.bot not in available_bots or (new_evidence and not parent):
@@ -1511,7 +1540,8 @@ def study_action(req, *, source_turn=None, remaining_originals=None, overview=Fa
             if bundle:
                 studies=[*archive_examples(bundle),*studies]
             coverage=session_coverage()
-            optimizer_bots=optimizer_daily_roster(manifest)
+            templates={key:row['rules'] for key,row in _candle_definitions(req.projectId,req.deckId).items()}
+            optimizer_bots=[*optimizer_daily_roster(manifest),*templates]
             recent={}
             for symbol in coverage:
                 snapshot=_read_report(SESSION_ROOT,f'market/{symbol}/market.json')
@@ -1520,9 +1550,9 @@ def study_action(req, *, source_turn=None, remaining_originals=None, overview=Fa
                                     if SESSION_PERIOD[0]<=b['session']<=SESSION_PERIOD[1]]
             return dict(studies=studies,annualName=manifest['title'],domains=DIMENSIONS,defaults=DEFAULTS,parameterStatus=PARAMETER_STATUS,
                         defaultCampaignId=campaign,annualStudies=annual_studies,
-                        templates=[b for b in optimizer_bots if b in TEMPLATES],
+                        templates=[b for b in optimizer_bots if b in TEMPLATES or b in templates or b=='frogtrader'],
                         markets=manifest['symbols'],bots=optimizer_bots,
-                        parameterContracts={bot: parameter_contract(bot) for bot in optimizer_bots},
+                        parameterContracts={bot: parameter_contract(bot,templates.get(bot)) for bot in optimizer_bots},
                         intraday=dict(bots=session_roster(),period=SESSION_PERIOD,coverage=coverage,engine=SESSION_ENGINE),
                         recentSessions=recent,
                         disabledBots=sorted(DISABLED_DEFAULT_DAILY_BOTS),
@@ -1660,7 +1690,10 @@ def study_action(req, *, source_turn=None, remaining_originals=None, overview=Fa
                 if StudyDefinition.model_validate(recorded.get('requestedDefinition',recorded['definition']))!=req.definition:
                     raise TradingBoundaryError('Submission ID already used for a different definition.')
                 return dict(id=req.studyId,status=existing['status'],alreadySubmitted=True)
-        p=plan(req.definition,manifest,parent=source['plan'] if survivors is not None else None)
+        definitions=_candle_definitions(req.projectId,req.deckId) if req.definition.periodMode=='bot_only' else {}
+        p=plan(req.definition,manifest,parent=source['plan'] if survivors is not None else None,
+               templates={key:row['rules'] for key,row in definitions.items()},
+               versions={key:row.get('version',1) for key,row in definitions.items()})
         if survivors is not None:
             p['screenSurvivors']=survivors
         if p['methodology']=='evolution':

@@ -170,7 +170,7 @@ _STARTER_FIXED_ONLY = {
     'bollingerStdev': 'Changes displayed Bollinger readings only, not the strategy decision.',
     'bollingerLookback': 'Changes the displayed Bollinger-width comparison only, not the strategy decision.',
 }
-_SETTING_PARAMETER_BOTS = frozenset({'channel_20_10', 'supertrend_long'})
+_SETTING_PARAMETER_BOTS = frozenset({'channel_20_10', 'supertrend_long', 'frogtrader'})
 _SETTING_PARAMETERS = {
     'channel_20_10': (
         ('system', 'Turtle channel system', 'integer', 1, [1, 2]),
@@ -183,6 +183,12 @@ _SETTING_PARAMETERS = {
     'supertrend_long': (
         ('trendLength', 'Supertrend length', 'integer', 10, [2, 60]),
         ('trendMultiplier', 'Supertrend multiplier', 'number', 3.0, [0.001, 12.0]),
+    ),
+    'frogtrader': (
+        ('donchianEntryLength', 'Breakout sessions', 'integer', 20, [2, 120]),
+        ('donchianExitLength', 'Exit channel sessions', 'integer', 10, [2, 120]),
+        ('atrLength', 'ATR length', 'integer', 20, [2, 60]),
+        ('unitRiskPercent', 'Unit risk (%)', 'number', 1.0, [0.001, 5.0]),
     ),
 }
 
@@ -328,8 +334,8 @@ def _parameter_fields(bot, template=None):
     return _template_parameter_fields(bot, template)
 
 
-def default_parameter_values(bot):
-    return {key: spec['default'] for key, spec in _parameter_fields(bot).items()}
+def default_parameter_values(bot, template=None):
+    return {key: spec['default'] for key, spec in _parameter_fields(bot, template).items()}
 
 
 def parameter_contract(bot, template=None):
@@ -358,8 +364,8 @@ def _parameter_value_reason(key, spec, value):
     return None
 
 
-def _apply_template_values(bot, data, values):
-    fields = _parameter_fields(bot)
+def _apply_template_values(bot, data, values, template=None):
+    fields = _parameter_fields(bot, template)
     for key, value in values.items():
         if fields[key]['type'] == 'integer':
             value = int(value)
@@ -396,23 +402,23 @@ def _rule_constraint_reason(bot, rule):
     return None
 
 
-def _parameter_rules(bot, fixed):
+def _parameter_rules(bot, fixed, template=None):
     if bot in _SETTING_PARAMETERS:
         return {}
-    data = copy.deepcopy(TEMPLATES[bot]['template'])
-    _apply_template_values(bot, data, fixed)
+    data = copy.deepcopy(template if template is not None else TEMPLATES[bot]['template'])
+    _apply_template_values(bot, data, fixed, template)
     rules = {(role, i): rule for role in ('entry', 'short', 'exit')
              for i, rule in enumerate(data.get(role, {}).get('rules', []))}
     rules.update({('indicators', i): rule for i, rule in enumerate(data.get('indicators', []))})
     return rules
 
 
-def parameter_seed(bot, fixed, alternatives):
+def parameter_seed(bot, fixed, alternatives, template=None):
     """Find one complete feasible seed, joining small per-rule value tables."""
-    fields = _parameter_fields(bot)
+    fields = _parameter_fields(bot, template)
     result = {key: values[0] for key, values in alternatives.items()}
     restrictions = []
-    for target, rule in _parameter_rules(bot, fixed).items():
+    for target, rule in _parameter_rules(bot, fixed, template).items():
         bound = {key: field for key in alternatives for group, index, field in fields[key]['targets']
                  if (group, index) == target}
         keys = tuple(sorted(bound))
@@ -448,9 +454,9 @@ def parameter_seed(bot, fixed, alternatives):
     return result | selected
 
 
-def validate_parameterization(bot, fixed, alternatives):
+def validate_parameterization(bot, fixed, alternatives, template=None):
     """Validate fixed/search parameter domains, including interacting fields."""
-    fields = _parameter_fields(bot)
+    fields = _parameter_fields(bot, template)
     if not fields:
         return 'This bot has no declared optimizable rule parameters.'
     if not isinstance(fixed, dict) or not isinstance(alternatives, dict):
@@ -479,15 +485,15 @@ def validate_parameterization(bot, fixed, alternatives):
             if reason:
                 return reason
     try:
-        parameter_seed(bot, fixed, alternatives)
+        parameter_seed(bot, fixed, alternatives, template)
     except ValueError as error:
         return str(error)
     return None
 
 
-def validate_template_parameters(bot, values):
+def validate_template_parameters(bot, values, template=None):
     """Return a concise reason when a template assignment is outside its contract."""
-    fields = _parameter_fields(bot)
+    fields = _parameter_fields(bot, template)
     if not fields:
         return 'This bot has no declared optimizable rule parameters.'
     if not isinstance(values, dict):
@@ -499,19 +505,19 @@ def validate_template_parameters(bot, values):
         reason = _parameter_value_reason(key, spec, value)
         if reason:
             return reason
-    for rule in _parameter_rules(bot, values).values():
+    for rule in _parameter_rules(bot, values, template).values():
         if reason := _rule_constraint_reason(bot, rule):
             return reason
     return None
 
 
-def apply_template_parameters(bot, rules, values):
+def apply_template_parameters(bot, rules, values, *, template=None):
     """Apply only declared template parameters and return strict StrategyRules."""
-    reason = validate_template_parameters(bot, values)
+    reason = validate_template_parameters(bot, values, template)
     if reason:
         raise ValueError(reason)
     data = rules.model_dump(mode='json') if isinstance(rules, StrategyRules) else copy.deepcopy(rules)
-    _apply_template_values(bot, data, values)
+    _apply_template_values(bot, data, values, template)
     return StrategyRules.model_validate(data)
 
 

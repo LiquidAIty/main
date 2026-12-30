@@ -2,10 +2,11 @@
  * Entity: Trading
  * Relationship: Shares the sortable Bots spreadsheet between Trader assignments and Quant research and supplies saved backtests and CountTrader replays.
  */
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { applicationFetch } from '../../lib/applicationApi';
 import type { TradingState } from './tradingState';
 import type { ForecastBar } from './KronosForecastPanel';
+import type { Bot } from './TradingBotPanel';
 
 type Equity = TradingState['portfolio']['equityCurve'];
 type Fill = {id:number;session:string;side:string;quantity:number;price:number;tradeCost?:number|null;
@@ -20,7 +21,7 @@ type Run = {id:string;title:string;status:string;createdAt?:string;start?:string
   scalpOptions?:{id:string;name:string;rules:string;source?:string;adaptation?:string}[];
   strategyLibrary?:{id:string;name:string;family:string;rules?:string;source?:string;status:string;timeframe:string;
     holdingDuration?:string;unavailableReason?:string;adaptation?:string}[]};
-type Row = {id:string;instrument:string;bot:string;mode:string;modeKey?:string;status:string;reason?:string;
+type Row = {id:string;runId?:string;instrument:string;bot:string;mode:string;modeKey?:string;status:string;reason?:string;
   forecastCoverage?:{complete:number;total:number};sessions?:string[];pareto?:boolean|null;
   parameters?:Record<string,unknown>; objectives?:{capitalDays?:number;profitPerCapitalDay?:number;profitPerInvestedDollar?:number;
     lossAdjustedPerCapitalDay?:number;grossProfits?:number;grossLosses?:number;averageHoldingHours?:number;peakCommitted?:number;
@@ -30,14 +31,17 @@ type Row = {id:string;instrument:string;bot:string;mode:string;modeKey?:string;s
   zeroTrades?:boolean;trades?:number|null;fillCount?:number;averageHolding?:number|null;capitalEfficiency?:number|null};
 type BacktestsResponse = {runs:Run[];selected:(Run & {rows:Row[]})|null};
 export type SavedReplaySelection = { resultId:string;runId?:string; symbol:string; sessions:string[]; date:string;
-  bot?:string; parameters?:Record<string,unknown>;previewHistory?:ForecastBar[] };
+  timeframe?:'1Day'|'5Min';bot?:string; inspect?:boolean;parameters?:Record<string,unknown>;previewHistory?:ForecastBar[] };
 export type AssignedBot = {id:string;instrument:string;bot:string;strategy:string;status:string;running:boolean;openQuantity:number;
-  timeframe:'1Day'|'5Min';lastDecision?:string|null;error?:string|null};
+  timeframe:'1Day'|'5Min';lastDecision?:string|null;error?:string|null;sleeve?:string;accountMode?:'paper'|'live';accountEnding?:string|null;
+  direction?:'Long'|'Short'|null;allocationUsd?:number|null;averageEntryPrice?:number|null;realizedPnlUsd?:number|null};
 export type AssignedBotReview = AssignedBot & {history:ForecastBar[];feed?:string|null;parameters:Record<string,unknown>;
+  orders?:{orderId:string;symbol?:string;side?:string;status?:string;orderType?:string;quantity?:number;stopPrice?:number|string|null}[];
   fills:{orderId:string;timestamp:string;symbol:string;side:string;price:number;quantity:number;orderType?:string;action:'entry'|'exit'}[];
   signal?:{phase:string;triggered:boolean;cutoff:string}|null};
 type AssignmentControls = {rows:AssignedBot[];loading:boolean;busy:boolean;activeId?:string;
-  masterRunning:boolean;open:(row:AssignedBot)=>void; change:(running:boolean,ids:string[])=>void};
+  masterRunning:boolean;available?:boolean;open:(row:AssignedBot)=>void; change:(running:boolean,ids:string[])=>void;
+  master:(running:boolean)=>void;refresh:()=>void;pnl:(row:AssignedBot)=>number|null};
 
 const usd = new Intl.NumberFormat(undefined,{style:'currency',currency:'USD'});
 const pct = new Intl.NumberFormat(undefined,{style:'percent',maximumFractionDigits:2});
@@ -46,13 +50,17 @@ const show = (value:number|null|undefined, format: Intl.NumberFormat) => value==
 const botName = (name:string) => name==='channel_20_10'?'Turtle':name.replaceAll('_',' ');
 const statusName:Record<string,string>={completed:'Completed',running:'Running',pending:'Pending',failed:'Failed',partial:'Partial',
   incomplete:'Incomplete',unavailable:'Unavailable'};
+const accountLabel=(row:AssignedBot)=>`${row.accountMode==='live'?'Live':'Paper'}${row.accountEnding?' · '+row.accountEnding:''}`;
+const executionLabel=(row:AssignedBot,master:boolean)=>!row.running?'Stopped':
+  !master?'Paused':row.status==='risk_blocked'?'Blocked':row.status==='waiting_for_entry'||row.status==='qualified'?'Watching entry':'Running';
 
-export function QuantBacktests({projectId,deckId,cardId,renderEquity,onReviewCandles,tableMode,selectedReplayId,activeSymbol,assignments}: {
+export function QuantBacktests({projectId,deckId,cardId,renderEquity,onReviewCandles,tableMode,selectedReplayId,activeSymbol,assignments,research}: {
   projectId:string;deckId:string;cardId:string;renderEquity?:(points:Equity)=>ReactNode;
   onReviewCandles?:(selection:SavedReplaySelection)=>void;
   tableMode?:'backtests'|'bots'|'count';activeSymbol?:string;
   selectedReplayId?:string;
   assignments?:AssignmentControls;
+  research?:{bots:Bot[];symbol:string;selected:string;loading:boolean;error?:string;revision?:string;open:(bot:Bot)=>void};
 }) {
   const [runId,setRunId]=useState(() => {
     const params = new URLSearchParams(window.location.search);
@@ -71,10 +79,15 @@ export function QuantBacktests({projectId,deckId,cardId,renderEquity,onReviewCan
   const [data,setData]=useState<BacktestsResponse>();
   const [error,setError]=useState('');
   const [loading,setLoading]=useState(true);
-  type Column='instrument'|'bot'|'mode'|'pnl'|'drawdown'|'candles'|'status'|'running'|'openQuantity';
+  type Column='instrument'|'bot'|'mode'|'pnl'|'drawdown'|'candles'|'running'|'openQuantity'|'account'|'direction'|'allocation';
   const [sort,setSort]=useState<{column:Column;asc:boolean}>();
   const [selection,setSelection]=useState<string[]>([]);
+  const [account,setAccount]=useState('');
+  const [sleeve,setSleeve]=useState('');
+  const [widths,setWidths]=useState<Partial<Record<Column,number>>>({});
+  const drag=useRef<{key:Column;start:number;x:number}|null>(null);
   const assigned=!!assignments;
+  const registry=!!research;
   const countPreference = `quant-count-market-weighting:${projectId}:${deckId}:${cardId}`;
   const [boostMarket,setBoostMarket]=useState(false);
   const [openingWindow,setOpeningWindow]=useState(30);
@@ -87,10 +100,11 @@ export function QuantBacktests({projectId,deckId,cardId,renderEquity,onReviewCan
   const requestedResults=[...new Set([...chartRows,rowId].filter(Boolean))].join(',');
 
   useEffect(()=>{
-    if(assigned)return;
+    if(assigned||registry&&!research?.symbol)return;
     const controller=new AbortController();
     const params=new URLSearchParams({projectId,deckId,cardId});
     if(tableMode==='bots')params.set('botsOnly','true');
+    if(research?.symbol)params.set('marketSymbol',research.symbol);
     if(runId)params.set('runId',runId);
     if(start)params.set('start',start);
     if(end)params.set('end',end);
@@ -110,7 +124,7 @@ export function QuantBacktests({projectId,deckId,cardId,renderEquity,onReviewCan
       }
     })();
     return ()=>controller.abort();
-  },[projectId,deckId,cardId,runId,refresh,start,end,requestedResults,assigned,tableMode]);
+  },[projectId,deckId,cardId,runId,refresh,start,end,requestedResults,assigned,tableMode,registry,research?.symbol,research?.revision]);
 
   const run=data?.selected;
   const rows=run?.rows??[];
@@ -171,77 +185,129 @@ export function QuantBacktests({projectId,deckId,cardId,renderEquity,onReviewCan
     </div>;
   }
   if(tableMode){
-    const results: (Row|AssignedBot)[]=assignments?[...assignments.rows]:tableMode==='bots'?rows.filter(row=>row.modeKey==='base'):[...rows];
+    const tested=research?rows.filter(row=>row.instrument===research.symbol&&row.runId&&row.replayDate):[];
+    const matched=new Set(tested.map(row=>row.bot));
+    const results: (Row|AssignedBot)[]=assignments?assignments.rows.filter(row=>(!account||accountLabel(row)===account)&&
+      (!sleeve||row.sleeve===sleeve)):research?[...tested,...research.bots.filter(bot=>!matched.has(bot.id)).map(bot=>({id:bot.id,bot:bot.id,instrument:research.symbol,
+        mode:'Available',status:'available'}))]:tableMode==='bots'?rows.filter(row=>row.modeKey==='base'):[...rows];
     const value=(row:Row|AssignedBot,key:Column)=>{
       if(key==='candles')return row.id===(assignments?.activeId??selectedReplayId)?2:
         Number('running' in row||!!(row.sessions??sessions)?.length&&row.status==='completed');
       if(key==='bot')return botName(row.bot);
-      if('running' in row)return key==='running'?Number(row.running):key==='openQuantity'?row.openQuantity:
-        key==='status'||key==='instrument'?row[key]:null;
-      return key==='running'||key==='openQuantity'?null:row[key];
+      if('running' in row)return key==='running'?executionLabel(row,!!assignments?.masterRunning):key==='account'?accountLabel(row):
+        key==='allocation'?row.allocationUsd:key==='pnl'?assignments?.pnl(row):
+        key==='openQuantity'||key==='instrument'||key==='direction'?row[key]:null;
+      return key==='running'||key==='openQuantity'||key==='account'||key==='direction'||key==='allocation'?null:row[key];
     };
     if(sort)results.sort((a,b)=>{
       const av=value(a,sort.column),bv=value(b,sort.column);
       if(av==null||bv==null)return av==null?(bv==null?0:1):-1;
       return (sort.asc?1:-1)*(typeof av==='number'&&typeof bv==='number'?av-bv:String(av).localeCompare(String(bv)));
     });
-    const columns:[Column,string][]=[['instrument','Symbol'],['bot','Bot']];
+    const columns:[Column,string][]=[['instrument','Ticker'],['bot','Bot']];
     if(tableMode==='backtests')columns.push(['mode','Configuration']);
-    if(assignments)columns.push(['status','Position'],['openQuantity','Open quantity'],['running','Assignment']);
-    else columns.push(['pnl','Net P&L'],['drawdown','Drawdown']);
-    columns.push(['candles','Candles']);
-    const selected=assignments?.rows.filter(row=>selection.includes(row.id))??[];
+    if(assignments)columns.push(['account','Account'],['direction','Direction'],['openQuantity','Position'],['allocation','Allocation'],['pnl','P&L'],['running','Execution']);
+    else if(research)columns.push(['mode','Result'],['pnl','Net P&L']);
+    else columns.push(['pnl','Net P&L'],['drawdown','Drawdown'],['candles','Candles']);
+    const selected=results.filter((row):row is AssignedBot=>'running' in row&&selection.includes(row.id));
     const startIds=selected.filter(row=>!row.running).map(row=>row.id);
     const stopIds=selected.filter(row=>row.running).map(row=>row.id);
-    return <div className="options-table-wrap">
-      {error&&<p role="alert">{error}</p>}
-      {assignments?.loading&&<p role="status">Reading bot assignments…</p>}
-      {!assignments&&loading&&!run&&<p role="status">Loading saved results…</p>}
-      {assignments&&selected.length>0&&<div className="forecast-topbar quant-backtests-toolbar">
-        <span>{selected.length} selected</span>
+    const runningCount=assignments?.rows.filter(row=>['Running','Watching entry'].includes(executionLabel(row,assignments.masterRunning))).length;
+    const registrySelection=research?.selected;
+    const registryNames=new Map(research?.bots.map(item=>[item.id,item.name] as const));
+    const openRegistered=(id:string)=>{
+      const registered=research?.bots.find(item=>item.id===id);
+      return research&&registered?()=>research.open(registered):undefined;
+    };
+    return <>
+      {assignments&&<div className="forecast-topbar trader-bots-toolbar" role="group" aria-label="Bot automation controls">
+        <span className="bot-state" data-active={!!runningCount}>{runningCount??0} running</span>
+        <button type="button" disabled={assignments.busy||!assignments.available}
+          onClick={()=>assignments.master(!assignments.masterRunning)}>{assignments.masterRunning?'Stop automation':'Start automation'}</button>
+        <label>Account <select value={account} onChange={event=>{setAccount(event.target.value);setSelection([]);}}>
+          <option value="">All accounts</option>{[...new Set(assignments.rows.map(accountLabel))].map(label=><option key={label}>{label}</option>)}
+        </select></label>
+        <label>Strategy type <select value={sleeve} onChange={event=>{setSleeve(event.target.value);setSelection([]);}}>
+          <option value="">All</option>{[...new Set(assignments.rows.map(row=>row.sleeve).filter(Boolean))].map(value=><option key={value} value={value}>{value}</option>)}
+        </select></label>
+        {selected.length>0&&<span>{selected.length} selected</span>}
         <button type="button" disabled={assignments.busy||!startIds.length} onClick={()=>assignments.change(true,startIds)}>Start selected</button>
         <button type="button" disabled={assignments.busy||!stopIds.length} onClick={()=>assignments.change(false,stopIds)}>Stop selected</button>
+        <button type="button" disabled={assignments.busy} onClick={assignments.refresh}>Refresh</button>
       </div>}
-      {!(assignments?assignments.loading:loading)&&!error&&results.length===0&&<p>{assignments?
-        'No bots assigned to open positions or waiting for entry.':'No saved results for this Project.'}</p>}
-      {!!results.length&&<table className="options-table">
-        <thead><tr>{assignments&&<th scope="col">Select</th>}{columns.map(([key,label])=><th scope="col" key={key}
+      <div className={'options-table-wrap'+(assignments?' trader-bots-table':'')}>
+      {tableMode==='backtests'&&!!data?.runs.length&&<div className="forecast-topbar quant-backtests-toolbar">
+        <label>Saved backtest <select value={runId||run?.id||''} onChange={event=>setRunId(event.target.value)}>
+          {data.runs.map(item=><option key={item.id} value={item.id}>{item.title}</option>)}
+        </select></label>
+      </div>}
+      {error&&<p role="alert">{error}</p>}
+      {assignments?.loading&&<p role="status">Reading bot assignments…</p>}
+      {research?.error&&<p role="alert">{research.error}</p>}
+      {!assignments&&(research?research.loading:loading)&&<p className="quant-backtests-status" role="status">{research?'Reading bot catalog…':'Reading saved results…'}</p>}
+      {!(assignments?assignments.loading:research?research.loading:loading)&&!error&&!research?.error&&results.length===0&&<p>{assignments?
+        'No bots assigned to open positions or waiting for entry.':research?'No bots available in this Project.':'No saved results for this Project.'}</p>}
+      {(!!results.length||!assignments&&(research?research.loading:loading)||!!assignments?.loading)&&<table className="options-table">
+        <colgroup>{assignments&&<col className="bot-selection-column"/>}{columns.map(([key])=><col key={key}
+          data-column={key} style={widths[key]?{width:widths[key]}:undefined}/>)}{assignments&&<col className="bot-control-column"/>}</colgroup>
+        <thead><tr>{assignments&&<th scope="col" className="bot-selection-column"><input type="checkbox"
+          aria-label="Select all bot assignments" checked={selected.length>0&&selected.length===results.length}
+          ref={input=>{if(input)input.indeterminate=selected.length>0&&selected.length<results.length;}}
+          onChange={event=>setSelection(event.target.checked?results.map(row=>row.id):[])}/></th>}
+          {columns.map(([key,label])=><th scope="col" key={key} data-column={key}
           aria-sort={sort?.column===key?(sort.asc?'ascending':'descending'):'none'}>
           <button type="button" onClick={()=>setSort({column:key,asc:sort?.column===key?!sort.asc:!['pnl','candles'].includes(key)})}>
-            {label}{sort?.column===key?(sort.asc?' ▴':' ▾'):''}</button></th>)}{assignments&&<th scope="col">Control</th>}</tr></thead>
+            {label}<span aria-hidden="true">{sort?.column===key?(sort.asc?' ▴':' ▾'):' ↕'}</span></button>
+          <span className="lab-column-edge" role="separator" tabIndex={0} aria-label={`Resize ${label}`}
+            aria-orientation="vertical" onPointerDown={event=>{event.preventDefault();const handle=event.currentTarget;
+              drag.current={key,start:handle.parentElement!.offsetWidth,x:event.clientX};handle.setPointerCapture(event.pointerId);}}
+            onPointerMove={event=>{const origin=drag.current;if(origin?.key===key){
+              const width=Math.max(72,Math.min(520,origin.start+event.clientX-origin.x));setWidths(previous=>({...previous,[key]:width}));}}}
+            onLostPointerCapture={()=>{drag.current=null;}} onKeyDown={event=>{
+              if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')return;event.preventDefault();
+              const width=Math.max(72,Math.min(520,event.currentTarget.parentElement!.offsetWidth+(event.key==='ArrowRight'?10:-10)));
+              setWidths(previous=>({...previous,[key]:width}));}}/></th>)}
+          {assignments&&<th scope="col" data-column="control">Control</th>}</tr></thead>
         <tbody>{results.map(row=>{
           const assignment='running' in row?row:undefined;
           const research='running' in row?undefined:row;
           const rowSessions=research?.sessions??sessions;
           const date=research?.replayDate??rowSessions?.at(-1);
-          const open=assignment&&assignments?()=>assignments.open(assignment):
+          const registered=registry&&!research?.runId?openRegistered(row.id):undefined;
+          const open=assignment&&assignments?()=>assignments.open(assignment):registered?registered:
             research&&rowSessions?.length&&date&&onReviewCandles&&research.status==='completed'
-              ?()=>onReviewCandles({resultId:row.id,runId:run?.id,symbol:row.instrument,sessions:rowSessions,date,
-                bot:row.bot,parameters:research.parameters}):undefined;
-          const label=`${row.instrument} · ${botName(row.bot)}${research?' · '+research.mode:''}`;
-          const checked=(assignments?.activeId??selectedReplayId)===row.id;
-          return <tr key={row.id} onClick={open}>
+              ?()=>onReviewCandles({resultId:row.id,runId:research.runId??run?.id,symbol:row.instrument,sessions:rowSessions,date,
+                bot:row.bot,inspect:true,parameters:research.parameters}):undefined;
+          const name=registryNames.get(row.bot)??botName(row.bot);
+          const label=`${row.instrument} · ${name}${research?' · '+research.mode:''}`;
+          const checked=assignments?.activeId===row.id||selectedReplayId===row.id||registrySelection===(research?.bot??row.id);
+          return <tr key={row.id} data-selected={checked||undefined} onClick={open}>
             {assignment&&<td onClick={event=>event.stopPropagation()}><input type="checkbox" aria-label={`Select ${label}`}
               checked={selection.includes(row.id)} onChange={event=>setSelection(event.target.checked?
                 [...selection,row.id]:selection.filter(id=>id!==row.id))}/></td>}
-            <td>{row.instrument}</td><th scope="row">{open?<button type="button" aria-label={`Open candles for ${label}`}
-              onClick={event=>{event.stopPropagation();open();}}>{botName(row.bot)}</button>:botName(row.bot)}</th>
-            {research&&tableMode==='backtests'&&<td title={research.mode}>{research.mode}</td>}
-            {research&&<><td>{show(research.pnl,usd)}</td><td>{show(research.drawdown,pct)}</td></>}
-            {assignment&&<><td title={assignment.error??assignment.lastDecision??undefined}>{assignment.status.replaceAll('_',' ')}</td>
-              <td>{count.format(assignment.openQuantity)}</td><td>{assignment.running?
-                assignments?.masterRunning?'Running':'Enabled · master stopped':'Stopped'}</td></>}
-            <td>{open?<input type="radio" name={`chart-replay:${projectId}:${deckId}:${cardId}`}
+            <td>{row.instrument||'—'}</td><th scope="row">{open?<button type="button" aria-label={`${registry?'Inspect':'Open candles for'} ${label}`}
+              onClick={event=>{event.stopPropagation();open();}}>{name}</button>:name}</th>
+            {research&&(tableMode==='backtests'||registry)&&<td title={research.mode}>{research.mode}</td>}
+            {research&&registry&&<td>{show(research.pnl,usd)}</td>}
+            {research&&!registry&&<><td>{show(research.pnl,usd)}</td><td>{show(research.drawdown,pct)}</td></>}
+            {assignment&&assignments&&<><td>{accountLabel(assignment)}</td><td>{assignment.direction??'—'}</td>
+              <td title={assignment.status.replaceAll('_',' ')}>{assignment.openQuantity?count.format(assignment.openQuantity):'—'}</td>
+              <td>{show(assignment.allocationUsd,usd)}</td><td>{show(assignments.pnl(assignment),usd)}</td>
+              <td title={assignment.error??assignment.lastDecision??undefined}><span className="bot-state"
+                data-active={['Running','Watching entry'].includes(executionLabel(assignment,assignments.masterRunning))}>
+                {executionLabel(assignment,assignments.masterRunning)}</span></td></>}
+            {!assignments&&!registry&&<td>{open?<input type="radio" name={`chart-replay:${projectId}:${deckId}:${cardId}`}
               aria-label={`Load ${label}`} checked={checked} onClick={event=>{event.stopPropagation();if(checked)open();}}
-              onChange={open}/>: '—'}</td>
+              onChange={open}/>: '—'}</td>}
             {assignment&&assignments&&<td onClick={event=>event.stopPropagation()}>
-              <button type="button" disabled={assignments.busy} aria-label={`${assignment.running?'Stop':'Start'} ${label}`}
-                onClick={()=>assignments.change(!assignment.running,[row.id])}>{assignment.running?'Stop':'Start'}</button>
+              <button type="button" className="bot-row-control" disabled={assignments.busy||assignment.accountMode==='live'}
+                aria-label={`${assignment.running?'Stop':'Start'} ${label}`} title={assignment.running?'Stop assignment':'Start assignment'}
+                onClick={()=>assignments.change(!assignment.running,[row.id])}><span aria-hidden="true">{assignment.running?'□':'▷'}</span></button>
             </td>}
           </tr>;
         })}</tbody>
       </table>}
-    </div>;
+    </div></>;
   }
 
   return <section className="quant-backtests" aria-label="Quant Backtests">

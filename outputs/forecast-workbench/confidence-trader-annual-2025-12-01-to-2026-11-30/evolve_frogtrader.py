@@ -95,7 +95,13 @@ def assemble(definition,genes,parents):
     evolution=definition.get('evolution') or {}
     declared_parameters=bool(evolution.get('parameterAlternatives') or evolution.get('parameterValues'))
     contract_bot=definition['bot']
-    bot=genes['baseBot']; config=copy.deepcopy(runs.baseline_config(bot))
+    templates=definition.get('strategyTemplates') or {}
+    def baseline(bot):
+        if bot in templates:
+            return dict(bot=bot,engine='custom_indicator',settings={'strategy':templates[bot]},allocation=None,
+                        strategyVersion=(definition.get('strategyVersions') or {}).get(bot,1))
+        return default_frog() if bot=='frogtrader' else runs.baseline_config(bot)
+    bot=genes['baseBot']; config=copy.deepcopy(baseline(bot))
     if declared_parameters and (bot!=contract_bot or
             genes.get('entrySource') or genes.get('exitSource') or
             genes.get('entryLength') is not None or genes.get('exitLength') is not None or
@@ -107,7 +113,7 @@ def assemble(definition,genes,parents):
     for role in ('entry','exit'):
         source=genes[role+'Source'] or bot; length=genes[role+'Length']
         if source==bot and length is None: continue
-        donor=as_rules(runs.baseline_config(source))
+        donor=as_rules(baseline(source))
         if not rules or not donor or not donor.get(role,{}).get('rules'): return None
         group=copy.deepcopy(donor[role])
         if length is not None:
@@ -130,14 +136,15 @@ def assemble(definition,genes,parents):
         from app.python_models.indicator_bot_rules import (
             apply_setting_parameters, apply_template_parameters, default_parameter_values,
         )
-        parameter_values=default_parameter_values(contract_bot)
+        template=templates.get(contract_bot)
+        parameter_values=default_parameter_values(contract_bot, template)
         parameter_values.update(evolution.get('parameterValues') or {})
         parameter_values.update({key[6:]:value for key,value in genes.items()
                                  if key.startswith('param:') and value is not None})
         try:
-            if contract_bot in TEMPLATES:
+            if contract_bot in TEMPLATES or template is not None:
                 rules=apply_template_parameters(contract_bot,rules or TEMPLATES[contract_bot]['template'],
-                                                parameter_values).model_dump(mode='json')
+                                                parameter_values,template=template).model_dump(mode='json')
             else:
                 config['settings']=apply_setting_parameters(contract_bot,config['settings'],parameter_values)
             changed=True
@@ -146,8 +153,8 @@ def assemble(definition,genes,parents):
     if changed:
         if not declared_parameters:
             if bot in SCOPE['cashSizingStudyBots']: config['allocation']=SCOPE['cashSizingStudyAllocation']*100
-            config.update(bot='evolved',engine='custom_indicator')
-        if contract_bot in TEMPLATES or not declared_parameters:
+            config.update(bot=bot if bot in templates or bot=='frogtrader' else 'evolved',engine='custom_indicator')
+        if contract_bot in TEMPLATES or contract_bot in templates or not declared_parameters:
             config['settings']['strategy']=StrategyRules.model_validate(rules).model_dump(mode='json')
     if genes['allocation'] is not None: config['allocation']=genes['allocation']
     g=genome(config,policy,parents,composed=changed or genes['allocation'] is not None or genes['stopMultiple'] is not None)
@@ -173,6 +180,52 @@ def selectable(records,objectives,limits):
     return ranked
 
 
+def tpe_population(definition,generation,records,count):
+    """Fit TPE to the completed saved trials and propose the next distinct parameter mixes."""
+    from itertools import islice, product
+    from math import isfinite
+    from optuna import create_study
+    from optuna.distributions import CategoricalDistribution
+    from optuna.samplers import TPESampler
+    from optuna.trial import TrialState, create_trial
+
+    options=definition['evolution']
+    domains={f'param:{key}':values for key,values in options['parameterAlternatives'].items()}
+    distributions={key:CategoricalDistribution(values) for key,values in domains.items()}
+    objectives=definition['objectives']
+    study=create_study(directions=[direction+'imize' for direction in objectives.values()],sampler=TPESampler(seed=options['seed']+generation))
+    seen=set()
+    for record in records:
+        genes=record.get('genome',{}).get('genes',{})
+        if any(genes.get(key) not in values for key,values in domains.items()):continue
+        parameters={key:genes[key] for key in domains}
+        point=tuple(parameters.values())
+        if point in seen:continue
+        seen.add(point)
+        scores=[(record.get('metrics') or {}).get(key) for key in objectives]
+        if record['status']=='completed' and all(isinstance(value,(int,float)) and isfinite(value) for value in scores):
+            study.add_trial(create_trial(params=parameters,distributions=distributions,values=scores))
+    base={key:values[0] for key,values in design_space(definition).items()}
+    children=[]
+    def admit(parameters):
+        point=tuple(parameters[key] for key in domains)
+        if point in seen:return
+        seen.add(point)
+        if child:=assemble(definition,{**base,**parameters},[]):
+            children.append(child)
+
+    for _ in range(max(32,count*12)):
+        if len(children)>=count:break
+        trial=study.ask(fixed_distributions=distributions)
+        admit(trial.params)
+        # These candidates have no result yet. Never pass a guessed score back to TPE.
+        study.tell(trial,state=TrialState.FAIL)
+    for point in islice(product(*domains.values()),max(128,count*32)):
+        if len(children)>=count:break
+        admit(dict(zip(domains,point)))
+    return children
+
+
 def next_population(definition,generation,records,count):
     """Sample the declared space without constructing its Cartesian product."""
     space=design_space(definition)
@@ -181,7 +234,8 @@ def next_population(definition,generation,records,count):
     if not generation and options.get('algorithmVersion') == 2 and options.get('parameterAlternatives'):
         from app.python_models.indicator_bot_rules import parameter_seed
         base.update({'param:'+key:value for key,value in parameter_seed(
-            definition['bot'],options.get('parameterValues') or {},options['parameterAlternatives']).items()})
+            definition['bot'],options.get('parameterValues') or {},options['parameterAlternatives'],
+            (definition.get('strategyTemplates') or {}).get(definition['bot'])).items()})
     if definition.get('screenSurvivors'):
         seeds=[dict(base,sourceReceipt=key) for key in space['sourceReceipt']]
         return breed_population(definition,space,seeds,generation,records,count,
@@ -269,6 +323,11 @@ def recipe(row):
 
 def as_rules(config):
     settings=config['settings']
+    if config['engine']=='frogtrader':
+        rules=copy.deepcopy(TEMPLATES['donchian_breakout']['template'])
+        rules['entry']['rules'][0]['length']=settings.get('donchianEntryLength',20)
+        rules['exit']['rules'][0]['length']=settings.get('donchianExitLength',10)
+        return rules
     rules=settings.get('strategy') or TEMPLATES.get(config['engine'],{}).get('template')
     return copy.deepcopy(rules) if isinstance(rules,dict) else None
 

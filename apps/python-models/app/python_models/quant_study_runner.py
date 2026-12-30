@@ -85,6 +85,8 @@ def evolutionary_run(db,cur,study_id,plan,scope,evaluator):
     import psutil
     import sqlite3
     d=plan['definition']; opts=d['evolution']; portfolio=plan.get('portfolio')
+    if plan.get('strategyTemplates'):
+        d={**d,'strategyTemplates':plan['strategyTemplates'],'strategyVersions':plan.get('strategyVersions',{})}
     ticker=plan['coverage']['markets'][0] if portfolio else d['ticker']
     if plan.get('studiedProfile'):
         d=dict(d,seedPolicy=plan['studiedProfile']['policy'])
@@ -172,7 +174,8 @@ def evolutionary_run(db,cur,study_id,plan,scope,evaluator):
     training_stop_reason=saved_search.get('trainingStopReason') if recorded_holdout else None
     def checkpoint(extra=None):
         search=dict(generations=history,seconds=base_seconds+monotonic()-start,
-                    algorithmId=ALGORITHM_ID,algorithmVersion=opts.get('algorithmVersion') or 1,
+                    algorithmId='optuna.tpe' if opts.get('searchMethod')=='tpe' else ALGORITHM_ID,
+                    algorithmVersion=opts.get('algorithmVersion') or 1,
                     **({'trainingStopReason':training_stop_reason} if training_stop_reason else {}),
                     **(extra or {}))
         cur.execute("UPDATE ag_catalog.trading_lifecycle_runs SET data_provenance=jsonb_set(data_provenance,'{search}',%s) WHERE lifecycle_run_id=%s RETURNING data_provenance->>'control' AS control",(Jsonb(search),study_id))
@@ -282,7 +285,8 @@ def evolutionary_run(db,cur,study_id,plan,scope,evaluator):
         if n<=0:
             training_stop_reason='training_budget_exhausted'
             break
-        children=(evo.next_portfolio_population(dict(d,weightPercents=portfolio['selection']['weightPercents']),
+        children=(evo.tpe_population(d,gen,prior,n) if opts.get('searchMethod')=='tpe' else
+                  evo.next_portfolio_population(dict(d,weightPercents=portfolio['selection']['weightPercents']),
                    portfolio['pinned'],gen,prior,n) if portfolio else evo.next_population(d,gen,prior,n))
         if not children:
             training_stop_reason='population_exhausted'

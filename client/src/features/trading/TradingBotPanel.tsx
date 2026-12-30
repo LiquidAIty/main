@@ -7,7 +7,10 @@ import type { ForecastBar } from './KronosForecastPanel';
 import type { CountGroup } from './CountEvidence';
 
 export type Bot = { id: string; name: string; rules: string; symbols: string; composable?: boolean; secondTicker?: boolean;
-  template?: Partial<BotStrategy> };
+  template?: Partial<BotStrategy>;parameterContract?:ParameterContract;baseBot?:string;settings?:Record<string,number> };
+export type ParameterField={key:string;label:string;type:'integer'|'number';default:number;bounds:[number,number];
+  targets?:[keyof BotStrategy|'settings',number,keyof Rule][];searchable:boolean;reason?:string|null};
+export type ParameterContract={fields:ParameterField[];searchable:boolean;maxParametersPerStudy:number;maxAlternativesPerParameter:number};
 export type IndicatorDefinition = { id: string; label: string; category: string; fields: string[]; parameters: string[];
   description: string; configurableLength: boolean; enabled: boolean; reason?: string; warmup?: number | null };
 type Rule = { indicator: string; comparison: string; length?: number; fastLength?: number; signalLength?: number; lookback?: number; level?: number; output?: number; inverted?: boolean };
@@ -74,9 +77,7 @@ const driftFields = [
   { key: 'targetPercent', label: 'First ticker weight (%)', value: 50, min: 0.1, max: 99.9, step: 0.1 },
   { key: 'driftPercent', label: 'Rebalance drift (%)', value: 5, min: 0.1, max: 99.9, step: 0.1 },
 ];
-const strategyFields = (bot?: Bot) => bot?.id === 'channel_20_10' ? turtleFields
-  : bot?.id === 'frogtrader' ? frogFields
-  : bot?.id === 'supertrend_long' ? [...supertrendFields, ...turtleFields.slice(1)]
+const strategyFields = (bot?: Bot) => ['channel_20_10','frogtrader','supertrend_long'].includes(bot?.id??'') ? []
   : bot?.composable ? [...turtleFields, supertrendFields[1]]
   : bot?.id === 'drift_rebalancer' ? driftFields
   : bot?.id === 'classic_60_40' ? driftFields.slice(1) : [];
@@ -89,6 +90,9 @@ export function botRunParameters(bot: Bot | undefined, values: Record<string,str
   const combined = frog && paperLimits && values.trendPyramids === 'true';
   const settings = Object.fromEntries((combined?frogProtectionFields:strategyFields(bot))
     .map(field => [field.key, read(field)]));
+  for(const field of bot?.parameterContract?.fields??[]){
+    if(field.targets?.some(([group])=>group==='settings'))settings[field.key]=Number(values[field.key]??field.default);
+  }
   if (channel) settings.system = Number(values.system ?? 1);
   const [capital, feeBps, slippage] = commonFields.map(read);
   return {
@@ -152,6 +156,7 @@ function RuleFields({ rule, catalog, onChange, onRemove }: {
 }
 
 type Props = { bots: Bot[]; bot: string; second: string; settings: Record<string,string>; disabled: boolean; timeframe: string;
+  expandParameters?:boolean;
   separateForecast?:boolean;
   modelReplays: boolean; display: BotDisplay; run?: SimulationState; compare: boolean; strategy: BotStrategy;
   catalog: IndicatorDefinition[]; examples: string[]; directions: { id: string; name: string }[];
@@ -167,7 +172,7 @@ export function BotForecastControls({bots,bot,settings,disabled,timeframe,modelR
   const channel = bot === 'channel_20_10';
   const paperLimits = (frog || channel) && settings.paperLimits === 'true';
   const canFrog=!!selected?.composable&&!selected.secondTicker&&!frog&&!paperLimits&&timeframe==='1Day';
-  const editableRules = selected?.composable && !paperLimits;
+  const editableRules = !!selected?.composable && !!selected?.template && !paperLimits;
   const forecastComponent = strategy.forecast?.kind==='direction_agrees' ? strategy.forecast.component : '';
   return <div className="wb-view-row">
       {bot && <label><input type="checkbox" checked={modelReplays} disabled={disabled}
@@ -192,7 +197,7 @@ export function BotForecastControls({bots,bot,settings,disabled,timeframe,modelR
   </div>;
 }
 
-export function TradingBotPanel({ bots, bot, separateForecast, second, settings, disabled, timeframe, modelReplays, display, run,
+export function TradingBotPanel({ bots, bot, separateForecast, second, settings, disabled, timeframe, modelReplays, display, run,expandParameters,
   compare, strategy, catalog, examples, directions, onBot, onSecond, onSetting, onModelReplays, onLayer,
   onCompare, onStrategy, onIndicator }: Props) {
   const [indicatorSearch,setIndicatorSearch]=useState('');
@@ -201,7 +206,12 @@ export function TradingBotPanel({ bots, bot, separateForecast, second, settings,
   const channel = bot === 'channel_20_10';
   const paperLimits = (frog || channel) && settings.paperLimits === 'true';
   const combined = frog && paperLimits && settings.trendPyramids === 'true';
-  const editableRules = selected?.composable && !paperLimits;
+  const editableRules = !!selected?.composable && !!selected?.template && !paperLimits;
+  const contractFields=(selected?.parameterContract?.fields??[]).filter(field=>field.targets?.some(([group])=>
+    group==='settings'||editableRules));
+  const getRule=(group:keyof BotStrategy|'settings',index:number)=>group==='indicators'?strategy.indicators?.[index]:
+    group==='entry'||group==='exit'||group==='short'?strategy[group].rules?.[index]:undefined;
+  const rankedSettings=contractFields;
   const result = run?.data;
   const countEvidence = result?.executionPolicy?.confidenceCount;
   const paired = result?.conditioned;
@@ -225,13 +235,8 @@ export function TradingBotPanel({ bots, bot, separateForecast, second, settings,
     </div>
     {selected && <>
       <p>{timeframe === '1Day' ? selected.rules : 'Select 1D to run this LumiBot strategy.'}</p>
-      <details><summary>Settings</summary>
+      <details open={expandParameters||undefined}><summary>Parameters</summary>
         <div className="wb-bot-fields">
-          {channel && <label>Channels <select value={settings.system ?? '1'} disabled={disabled}
-            onChange={e => onSetting('system', e.target.value)}>
-            <option value="1">20 / 10</option>
-            <option value="2">55 / 20</option>
-          </select></label>}
           {(frog||channel)&&<label><input type="checkbox" checked={paperLimits} disabled={disabled}
             onChange={e=>onSetting('paperLimits',String(e.target.checked))}/> DAY limits</label>}
           {frog&&<label><input type="checkbox" checked={settings.frogAtrStop==='true'} disabled={disabled}
@@ -247,8 +252,36 @@ export function TradingBotPanel({ bots, bot, separateForecast, second, settings,
             <option value="false">{frog?'Off':settings.paperSide==='short'?'Channel high':'Channel low'}</option>
             <option value="true">{settings.paperSide==='short'?'Five-session ceiling':'Five-session floor'}</option>
           </select></label>}
-          {[...commonFields, ...(combined?frogProtectionFields:
-            paperLimits&&channel?turtleFields.slice(0,2):strategyFields(selected)), ...(paperLimits?[
+          {rankedSettings.map(field=>{
+            const target=field.targets?.[0];
+            if(!target)return null;
+            const [group,index,key]=target;
+            const value=group==='settings'?Number(settings[field.key]??field.default):Number(getRule(group,index)?.[key]??field.default);
+            const [min,max]=field.bounds;
+            const step=field.type==='integer'?1:Math.max(.001,Math.round((max-min)*100)/10000);
+            const change=(next:number)=>{
+              if(!Number.isFinite(next)||next<min||next>max||field.type==='integer'&&!Number.isInteger(next))return;
+              if(group==='settings'){onSetting(field.key,String(next));return;}
+              let draft=strategy;
+              for(const [role,offset,property] of field.targets??[]){
+                if(role==='entry'||role==='short'||role==='exit'||role==='indicators'){
+                  const rules=(role==='indicators'?draft.indicators:draft[role].rules)??[];
+                  const edited=rules.map((rule,i)=>i===offset?{...rule,[property]:next}:rule);
+                  draft=role==='indicators'?{...draft,indicators:edited}:{...draft,[role]:{...draft[role],rules:edited}};
+                }
+              }
+              onStrategy(draft);
+            };
+            return <fieldset key={field.key} className="wb-parameter-control"><legend>{field.label}</legend>
+              {max>min&&<input type="range" aria-label={`${field.label} slider`} min={min} max={max} step={step}
+                disabled={disabled} value={value} onChange={event=>change(event.target.valueAsNumber)}/>}
+              <input type="number" aria-label={field.label} min={min} max={max} step={field.type==='integer'?1:'any'}
+                disabled={disabled} key={`${selected.id}/${field.key}/${value}`} defaultValue={value}
+                onBlur={event=>{if(event.target.validity.valid)change(event.target.valueAsNumber);else event.target.value=String(value);}}
+                onKeyDown={event=>{if(event.key==='Enter')event.currentTarget.blur();}}/>
+            </fieldset>;
+          })}
+          {[...(paperLimits?[
             {key:'baseAllocationPercent',label:'Base allocation (%)',value:2,min:0.01,max:3,step:0.01},
             {key:'capitalLimitPercent',label:'Exposure cap (%)',value:3,min:0.01,max:3,step:0.01},
             {key:'quoteMaxAgeSeconds',label:'Quote age limit (seconds)',value:90,min:15,max:86400,step:1},
@@ -258,6 +291,12 @@ export function TradingBotPanel({ bots, bot, separateForecast, second, settings,
           </label>)}
         </div>
       </details>
+      <details><summary>Simulation assumptions</summary><div className="wb-bot-fields">
+        {commonFields.map(field=><label key={field.key}>{field.label}
+          <input type="number" min={field.min} max={field.max} step={field.step} value={settings[field.key]??field.value}
+            disabled={disabled} onChange={event=>onSetting(field.key,event.target.value)}/>
+        </label>)}
+      </div></details>
       {editableRules&&<details><summary>Strategy rules</summary>
         <fieldset disabled={disabled} className="wb-strategy-rules">
           {groups.map(([key,label])=><section key={key}>

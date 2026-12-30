@@ -115,13 +115,17 @@ describe('Trading agent UI', () => {
     fireEvent.click(screen.getByRole('button',{name:'Stop selected'}));
     await screen.findByRole('button',{name:'Start SPY · Turtle'});
     expect(screen.getByRole('button',{name:'Start QQQ · Turtle'})).toBeTruthy();
-    expect(screen.getByText('Automation stopped')).toBeTruthy();
+    expect(screen.getByText('0 running')).toBeTruthy();
     expect(fetch.mock.calls.filter(([,init])=>init?.method==='POST').map(([,init])=>JSON.parse(String(init?.body))))
       .toEqual([{projectId:'project-one',deckId:'deck_builder',cardId:trader.id,running:false,
         assignmentIds:['assignment-0','assignment-1']}]);
     fireEvent.click(screen.getByRole('button',{name:'Open candles for SPY · Turtle'}));
     await screen.findByRole('group',{name:'Assigned bot candle view'});
     expect(screen.getByText('Executed fills (0)')).toBeTruthy();
+    expect(screen.getByText('Recorded parameters')).toBeTruthy();
+    expect(screen.queryByRole('button',{name:'Edit research draft'})).toBeNull();
+    expect(screen.queryByRole('button',{name:'Backtest'})).toBeNull();
+    expect(screen.queryByRole('button',{name:'Optimize parameters'})).toBeNull();
     expect(fetch.mock.calls.some(([url])=>String(url).includes('/forecast/history?'))).toBe(false);
     expect(fetch.mock.calls.some(([url])=>String(url).includes('/forecast/backtests?'))).toBe(false);
   });
@@ -180,13 +184,13 @@ describe('Trading agent UI', () => {
     vi.stubGlobal('fetch',fetch);
     render(<TradingUI workspace="quant" symbol="SPY" projectId="project-one" card={quant} forecastCard={quant}/>);
     fireEvent.click(screen.getByRole('tab',{name:'Backtests'}));
-    await screen.findByRole('columnheader',{name:'Count difference'});
-    expect(screen.getByText('$15.00')).toBeTruthy();
-    expect(screen.getByText('Pending')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button',{name:'Raw Count pyramiding'}));
-    fireEvent.click(screen.getByRole('button',{name:/Review saved candles/}));
-    await screen.findByText(/Forecast cutoff 2025-12-01/);
-    expect((screen.getByRole('button',{name:'Run'}) as HTMLButtonElement).disabled).toBe(true);
+    const raw=await screen.findByRole('button',{name:/Open candles for .*Raw Count pyramiding/});
+    expect(raw.closest('tr')?.textContent).toContain('$40.00');
+    expect(screen.getByText('Adaptive exits').closest('tr')?.querySelector('input[type=radio]')).toBeNull();
+    fireEvent.click(raw);
+    await screen.findByText('Saved session 2025-12-02');
+    expect(screen.getByRole('tab',{name:'Backtests'}).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('tab',{name:'Forecast Models'}).getAttribute('aria-selected')).toBe('false');
     expect(fetch.mock.calls.some(([url])=>String(url).includes('replayDate=2025-12-02'))).toBe(true);
     fireEvent.click(screen.getByRole('button',{name:'Previous session'}));
     await waitFor(()=>expect(fetch.mock.calls.some(([url])=>String(url).includes('replayDate=2025-12-01'))).toBe(true));

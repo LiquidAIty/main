@@ -239,7 +239,7 @@ def ticker_results(project, deck, card, ticker='', mode='', result_id='', *, inc
             if not market or 'base' not in scope['modeLabels'].get('buy_and_hold',{}):
                 return {'ticker':ticker,'replay':None}
             history = [bar for bar in market['rows'] if bar['session']<days[-1]][-60:]
-            return {'ticker':ticker,'replay':dict(resultId=f'{ticker}/buy_and_hold/base',symbol=ticker,
+            return {'ticker':ticker,'markets':scope['symbols'],'replay':dict(resultId=f'{ticker}/buy_and_hold/base',symbol=ticker,
                         date=days[-1],sessions=days,previewHistory=history)}
         if study_ids:
             cur.execute("""SELECT r.lifecycle_run_id AS id, coalesce(r.data_provenance->>'control',r.status) AS status,

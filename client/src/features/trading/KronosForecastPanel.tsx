@@ -176,8 +176,8 @@ export function ForecastCandles({ forecast, history: inputHistory = NO_ACTUALS, 
   plainPriceChart?: boolean;
   supercandle?: SupercandleEvidence | null;
 }) {
-  const layers = { ...CHART_LAYERS, gamma:showGamma, profile: !plainPriceChart, liquidity: plainPriceChart,
-    zones: !plainPriceChart && priceLevels!=='evidence', priceEvidence: !plainPriceChart && priceLevels!=='custom' };
+  const layers = { ...CHART_LAYERS, gamma:showGamma, profile: true, liquidity: true,
+    zones: priceLevels!=='evidence', priceEvidence: !plainPriceChart && priceLevels!=='custom' };
   const showKronos = forecast?.chart?.status === 'available';
   const selectedKronos = plainPriceChart ? overlays?.find(row => row.component.startsWith('kronos-') &&
     row.native?.candles?.chart?.status === 'available' && display?.[row.component]?.candles!==false &&

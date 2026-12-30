@@ -60,7 +60,7 @@ def _signals(symbol,bars,start,config,*,workbench=False):
                     if isinstance(v,tuple):v=v[end+offset] if end+offset>=0 else None
                     return float(v) if v is not None and isfinite(v) else None
                 return _match_groups(groups,lambda rule:lines[id(rule)],number)
-    elif not turtle and bot!='buy_and_hold':
+    elif not turtle and bot not in ('buy_and_hold','frogtrader'):
         raise ValueError('No compiled input for '+bot)
     entry=[];leave=[];details=[]
     for i in range(start-1,len(bars)):
@@ -71,6 +71,14 @@ def _signals(symbol,bars,start,config,*,workbench=False):
             buy,sell=state['entry'],state['exit']
             readings={'Turtle entry channel':dict(value=state['entryChannel'],onPrice=True),
                       'Turtle exit channel':dict(value=state['exitChannel'],onPrice=True)}
+        elif bot=='frogtrader':
+            entry_length,exit_length=settings.donchianEntryLength,settings.donchianExitLength
+            if i<max(entry_length,exit_length):raise ValueError('FrogTrader channel warm-up unavailable.')
+            upper=max(item['high'] for item in bars[i-entry_length:i])
+            lower=min(item['low'] for item in bars[i-exit_length:i])
+            buy,sell=bar['close']>upper,bar['close']<lower
+            readings={'FrogTrader entry channel':dict(value=upper,onPrice=True),
+                      'FrogTrader exit channel':dict(value=lower,onPrice=True)}
         elif bot=='supertrend_long':
             point=trend[bar['timestamp']]
             buy,sell=point['direction']=='up',point['direction']=='down'

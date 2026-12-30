@@ -154,7 +154,7 @@ export function createTradingRouter(deps: Dependencies = {
       if (!scope) return undefined;
       const params = new URLSearchParams({ projectId: scope.projectId,
         deckId: requiredText(req.query.deckId,'deck_id_required'), cardId: requiredText(req.query.cardId,'card_id_required') });
-      for (const key of ['runId', 'start', 'end', 'results', 'replayDate', 'botsOnly']) {
+      for (const key of ['runId', 'start', 'end', 'results', 'replayDate', 'botsOnly', 'marketSymbol']) {
         const value = optionalText(req.query[key]);
         if (value) params.set(key, value);
       }
@@ -338,6 +338,7 @@ export function createTradingRouter(deps: Dependencies = {
       });
       if (req.query.end) params.set('end', String(req.query.end));
       if (req.query.context === 'true') params.set('context', 'true');
+      if (req.query.saved === 'true') params.set('saved', 'true');
       for (const key of ['currentWindow', 'higherWindow', 'profileWindow'] as const) {
         if (req.query[key] != null) params.set(key, String(req.query[key]));
       }

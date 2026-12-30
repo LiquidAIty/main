@@ -121,7 +121,7 @@ export function useIndicatorSheet(scope:string, bars:ForecastBar[], enabled:bool
       const rule=rules.find(item=>(aliases[item.indicator]??item.indicator)===choice.id);
       const nativeLength=choice.id==='donchian'&&['frogtrader','channel_20_10'].includes(name)?settings.donchianEntryLength:
         choice.id==='supertrend'&&name==='supertrend_long'?settings.trendLength:undefined;
-      if(!rule&&typeof nativeLength!=='number')return choice;
+      if(!rule&&typeof nativeLength!=='number')return {...choice,place:'off' as const};
       return {...choice,place:choice.place??'price',length:rule?.length??(typeof nativeLength==='number'?nativeLength:choice.length),
         multiplier:choice.id==='bands'?rule?.level??choice.multiplier:
           choice.id==='supertrend'&&typeof settings.trendMultiplier==='number'?settings.trendMultiplier:choice.multiplier};
@@ -289,12 +289,10 @@ export function IndicatorSheet({sheet}:{sheet:Sheet}) {
   </>;
 }
 
-export function IndicatorInspector({sheet,memory,gamma}:{sheet:Sheet;memory?:NonNullable<ChartContext['liquidity']>['marketMemory'];
-  gamma?:{enabled:boolean;toggle:(value:boolean)=>void;options?:MarketEvidence['options']}}) {
+export function IndicatorInspector({sheet,memory,gamma,embedded=false}:{sheet:Sheet;memory?:NonNullable<ChartContext['liquidity']>['marketMemory'];
+  gamma?:{enabled:boolean;toggle:(value:boolean)=>void;options?:MarketEvidence['options']};embedded?:boolean}) {
   const {choice:c,update}=sheet;
-  return <RightGlassDrawer isOpen={sheet.inspect} title="Chart settings" compact storageKey="quant.chart.inspector" defaultWidth={282} minWidth={250}
-    maxWidth={400} top={8} bottom={8} collapsedLabel={null} openAriaLabel="Chart settings"
-    onOpen={()=>sheet.setInspect(true)} onClose={()=>sheet.setInspect(false)}>
+  const body=<>
     <div className="knowledge-authority-controls" style={{display:'grid',gap:10,padding:12,fontSize:12}}>
       {gamma&&<section>
         <label><input type="checkbox" checked={gamma.enabled} onChange={e=>gamma.toggle(e.target.checked)}/> Gross gamma levels</label>
@@ -377,5 +375,9 @@ export function IndicatorInspector({sheet,memory,gamma}:{sheet:Sheet;memory?:Non
       {(c.id==='trendRange'||c.id==='bollingerMacdMeanPrice')&&<p>The study averages the close’s distance from the 20-bar mean and the MACD histogram. Each is scaled by two standard deviations and limited to −1 through 1 before averaging and converting back to price.</p>}
       {sheet.error && <span role="alert">{sheet.error} <button type="button" onClick={sheet.retry}>Retry</button></span>}
     </div>
-  </RightGlassDrawer>;
+  </>;
+  if(embedded)return body;
+  return <RightGlassDrawer isOpen={sheet.inspect} title="Inspector" compact storageKey="quant.inspector" defaultWidth={282} minWidth={250}
+    maxWidth={400} top={8} bottom={8} collapsedLabel={null} openAriaLabel="Open Inspector"
+    onOpen={()=>sheet.setInspect(true)} onClose={()=>sheet.setInspect(false)}>{body}</RightGlassDrawer>;
 }

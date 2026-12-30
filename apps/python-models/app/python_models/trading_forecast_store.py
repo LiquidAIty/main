@@ -57,6 +57,35 @@ def require_forecast_card(project_id: str, deck_id: str, card_id: str, *, grant:
         return _require_forecast_card(cursor, project_id, deck_id, card_id, grant=grant)
 
 
+def read_saved_market_candles(project, deck, card, symbol, timeframe):
+    from re import fullmatch
+    from app.python_models.trading_forecast import _INTERVALS
+    symbol=symbol.strip().upper()
+    if not fullmatch(r'[A-Z][A-Z0-9.-]{0,14}',symbol) or timeframe not in _INTERVALS:
+        raise TradingBoundaryError('Choose a supported ticker and timeframe.')
+    with connect_postgres() as db, db.cursor(row_factory=dict_row) as cur:
+        authority=_require_forecast_card(cur,project,deck,card,write=False)
+        if not authority['enabled'] or not (authority['can_forecast'] or authority['runtime_profile']=='trading'):
+            raise TradingBoundaryError('A trading or forecast-enabled Card is required.')
+        cur.execute("""SELECT payload->'history' AS history, payload#>>'{marketData,feed}' AS feed
+            FROM ag_catalog.trading_forecasts WHERE project_id=%s AND deck_id=%s
+            AND payload#>>'{marketData,symbol}'=%s AND payload#>>'{marketData,timeframe}'=%s
+            AND jsonb_typeof(payload->'history')='array' AND payload->'history'!='[]'::jsonb
+            ORDER BY created_at DESC LIMIT 1""", (project,deck,symbol,timeframe))
+        row=cur.fetchone()
+    if not row and timeframe=='1Day':
+        from app.python_models.quant_backtests import _attached_study, _read_report
+        root,scope=_attached_study(project)
+        if root and symbol in scope['symbols']:
+            report=_read_report(root,f'market/{symbol}-daily.json') or {}
+            if report.get('rows'):
+                row={'history':report['rows'],'feed':scope['feed']}
+    if row:
+        return dict(status='available',symbol=symbol,timeframe=timeframe,feed=row['feed'],history=row['history'][-400:])
+    return dict(status='unavailable',symbol=symbol,timeframe=timeframe,history=[],
+                diagnostics='No saved candles for this ticker and timeframe.')
+
+
 def save_forecast(project_id: str, deck_id: str, card_id: str, result: dict[str, Any], card_revision_id: str,
                   *, immutable_cache: bool = False, grant: str | None = None) -> None:
     with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:

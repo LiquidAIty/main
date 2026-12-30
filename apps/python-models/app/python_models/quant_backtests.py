@@ -9,6 +9,7 @@ from math import fsum, isclose, isfinite
 from os import environ
 from pathlib import Path
 from statistics import mean
+from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from psycopg.rows import dict_row
@@ -102,7 +103,8 @@ def _extended_native_arm(root, symbol, bot, capital):
     for receipt in saved:
         if receipt['status']=='completed' and receipt['genome']['strategy']['bot']==bot:
             return dict(endingEquity=receipt['equity'][-1]['equity'], startingEquity=capital,
-                        allFills=receipt['fills'], sessionDecisions=receipt['decisions'])
+                        allFills=receipt['fills'], sessionDecisions=receipt['decisions'],
+                        settings=receipt['genome']['strategy'].get('settings'))
     return None
 
 
@@ -783,7 +785,7 @@ def _annual_candle(root, scope, result_id, day):
     return dict(symbol=symbol, timeframe=scope['timeframe'], feed=scope['feed'], date=day, cutoff=cutoff.isoformat(), origin=origin,
                 actual=[outcome], history=history, context=context, overlays=overlays, coverage=coverage,
                 modelRoster=_replay_roster(arm,orb,saved_harvest,count,risk,aligned),
-                resultId=result_id, title=_orb_name(bot) if orb else
+                resultId=result_id, bot=bot, title=_orb_name(bot) if orb else
                 FROG_HARVEST_LABELS[mode] if saved_harvest else 'Original bot' if extension else scope['modeLabels'][bot][mode],
                 simulation=simulation,capital=starting_capital,parameters=parameters,countEvidence=count,supercandle=supercandle,
                 volatilityCount=risk.get('volatilityCount') if risk else None,
@@ -935,6 +937,11 @@ def _workbench_rows(run):
             row = _saved_row(receipt.get(branch),instrument,config['bot'],f'{key}/{branch}',
                              f'{label} · Window {window}',_number(receipt.get('capital')))
             if row:
+                actual=receipt.get('actual') or []
+                if actual and len(receipt.get('symbols') or [config['symbol']])==1:
+                    row['sessions']=[bar.get('session') or bar['timestamp'][:10] for bar in actual]
+                    row['replayDate']=row['sessions'][-1]
+                    row['parameters']=config.get('botInputs',{}).get('settings')
                 rows.append(row)
     return rows
 
@@ -961,11 +968,94 @@ def _quarterly_rows(report):
     return rows
 
 
-def quant_backtests(project,deck,card,run_id=None, *, start=None, end=None, result_ids=(), replay_date=None, bots_only=False):
+def _retained_candle(cursor, project, deck, card, run, result, day):
+    """Read one exact simulation slot or study event, without invoking a strategy."""
+    slot, _, branch = result.partition('/')
+    cursor.execute("""SELECT p->>'symbol' AS symbol,p->>'timeframe' AS timeframe,p->>'bot' AS bot,
+        p->'botInputs' AS inputs,p->'definition' AS definition,p->>'marketFeed' AS feed,
+        p->'strategy' AS strategy,p->'screenBars' AS bars,e AS event
+        FROM ag_catalog.trading_lifecycle_runs r
+        CROSS JOIN LATERAL (SELECT r.data_provenance AS p) config
+        CROSS JOIN LATERAL jsonb_array_elements(r.lifecycle_events) e
+        WHERE r.project_id=%s AND r.deck_id=%s AND r.card_id=%s AND r.lifecycle_run_id=%s
+        AND r.mode='workbench' AND (e->>'id'=%s OR e->>'slot'=%s) LIMIT 1""", (project,deck,card,run,result,slot))
+    row=cursor.fetchone()
+    if not row:
+        raise TradingBoundaryError('The exact saved candle receipt is unavailable.')
+    event=row['event']
+    if event.get('slot')==slot and branch in ('baseline','conditioned'):
+        saved=event.get('simulation') or {}
+        simulation=saved.get(branch)
+        if not simulation or len(saved.get('symbols') or [row['symbol']])!=1 or not saved.get('origin'):
+            raise TradingBoundaryError('This result does not contain a single-market candle replay.')
+        return dict(resultId=result,symbol=row['symbol'],timeframe=row['timeframe'],bot=row['bot'],title=row['bot'],
+            parameters=(row['inputs'] or {}).get('settings'),assumptions=row['inputs'],capital=saved.get('capital'),
+            simulation=simulation,history=saved.get('history') or [],actual=saved.get('actual') or [],
+            origin=saved['origin'],cutoff=saved['cutoff'],date=day,overlays=[],coverage=[],modelRoster=[],countEvidence=None)
+    bars=row['bars'] or []
+    sessions=[item['session'] for item in event.get('equity',[])]
+    day=sessions[-1] if day=='latest' and sessions else day
+    definition=row['definition'] or {}
+    if event.get('status')!='completed' or day not in sessions or not bars or definition.get('timeframe')!='1Day':
+        raise TradingBoundaryError('This result has no retained daily candles at the selected session.')
+    index=next((i for i,bar in enumerate(bars) if bar['session']==day),0)
+    if not index:
+        raise TradingBoundaryError('The saved study has no candle before the requested session.')
+    genome=event.get('genome') or {}
+    strategy=genome.get('strategy') or row['strategy'] or {}
+    origin=bars[index-1]
+    bot=strategy.get('bot') or definition['bot']
+    return dict(resultId=result,symbol=definition['ticker'],timeframe='1Day',bot=bot,title=bot,
+        parameters=strategy.get('settings'),assumptions={k:strategy[k] for k in ('startingCapital','feeBps','slippagePerShare') if k in strategy},
+        capital=strategy.get('startingCapital') or (row['strategy'] or {}).get('startingCapital'),
+        simulation=dict(endingValue=event['equity'][-1]['equity'],computeSeconds=0,
+            fills=event.get('fills') or [],decisions=event.get('decisions') or []),
+        history=bars[max(0,index-400):index],actual=[bars[index]],origin=origin,cutoff=origin['availableAfter'],date=day,
+        feed=row['feed'],overlays=[],coverage=[],modelRoster=[],countEvidence=None)
+
+
+def _market_bot_results(cursor,project,deck,card,symbol):
+    cursor.execute("""SELECT DISTINCT ON (p->>'bot') r.lifecycle_run_id::text AS run_id,p->>'bot' AS bot,
+        e->>'slot' AS slot, (e#>>'{simulation,capital}')::float AS capital,
+        COALESCE(e#>>'{simulation,baseline,endingValue}',e#>>'{simulation,baseline,endingPortfolioValue}')::float AS ending,
+        COALESCE(e#>>'{simulation,actual,-1,session}',left(e#>>'{simulation,actual,-1,timestamp}',10)) AS session
+        FROM ag_catalog.trading_lifecycle_runs r CROSS JOIN LATERAL (SELECT r.data_provenance p) c,
+        LATERAL jsonb_array_elements(r.lifecycle_events) e
+        WHERE project_id=%s AND deck_id=%s AND card_id=%s AND mode='workbench' AND symbols @> jsonb_build_array(%s::text)
+          AND p->>'symbol'=%s AND p->>'timeframe'='1Day' AND p->>'bot' IS NOT NULL
+          AND e->>'slot' LIKE 'bot@%%' AND jsonb_typeof(e#>'{simulation,baseline}')='object'
+          AND jsonb_array_length(COALESCE(e#>'{simulation,actual}','[]'::jsonb))>0
+          AND COALESCE(jsonb_array_length(e#>'{simulation,symbols}'),1)=1
+        ORDER BY p->>'bot',r.created_at DESC,e->>'slot'""",(project,deck,card,symbol,symbol))
+    rows=[dict(id=f"{r['slot']}/baseline",runId=r['run_id'],instrument=symbol,bot=r['bot'],mode='Saved backtest',
+               status='completed',pnl=r['ending']-r['capital'] if r['ending'] is not None and r['capital'] is not None else None,
+               sessions=[r['session']],replayDate=r['session']) for r in cursor.fetchall() if r['session']]
+    root,scope=_attached_study(project)
+    if root:
+        annual=(root.parent/ANNUAL_STUDY).resolve()
+        reference=_read_report(annual,'scope.json') if annual.parent==root.parent else None
+        if reference and symbol in reference['symbols']:
+            tested={row['bot'] for row in rows}
+            original=_annual_study_view(annual,{**reference,'symbols':[symbol]},bots_only=True)
+            rows.extend({**row,'runId':'annual-study','sessions':[row.get('replayDate') or original['end']]}
+                        for row in original['rows'] if row['status']=='completed' and row['bot'] not in tested)
+    return {'runs':[],'selected':{'id':'market-bots','title':symbol,'status':'saved','rows':rows}}
+
+
+def quant_backtests(project,deck,card,run_id=None, *, start=None, end=None, result_ids=(), replay_date=None, bots_only=False, market_symbol=None):
     with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
         authority = _require_forecast_card(cursor,project,deck,card)
         if authority['runtime_profile']!='quant-analyst':
             raise TradingBoundaryError('Quant Backtests needs the saved Quant Card.')
+        if bots_only and market_symbol and not run_id and not replay_date:
+            return _market_bot_results(cursor,project,deck,card,market_symbol.strip().upper())
+        if run_id and replay_date and len(result_ids)==1:
+            try:
+                identity=UUID(run_id)
+            except ValueError:
+                identity=None
+            if identity:
+                return {'replay':_retained_candle(cursor,project,deck,card,identity,result_ids[0],replay_date)}
         cursor.execute("""SELECT lifecycle_run_id,mode,status,created_at,
               COALESCE(data_provenance->>'bot',snapshot->'request'->>'bot') AS bot,symbols
             FROM ag_catalog.trading_lifecycle_runs WHERE project_id=%s AND deck_id=%s AND card_id=%s
@@ -1008,7 +1098,8 @@ def quant_backtests(project,deck,card,run_id=None, *, start=None, end=None, resu
                 end=manifest['targetDate'],reportedAt=report['reportedAtUtc'],rows=_quarterly_rows(report))}
         if annual_scope and selected=='annual-study':
             if replay_date and len(result_ids) == 1:
-                return {'replay': _annual_candle(annual_root, annual_scope, result_ids[0], replay_date)}
+                day=annual_scope['scoredSessions'][-1] if replay_date=='latest' else replay_date
+                return {'replay': _annual_candle(annual_root, annual_scope, result_ids[0], day)}
             return {'runs':choices,'selected':_annual_study_view(annual_root,annual_scope,start=start,end=end,result_ids=result_ids,
                                                                bots_only=bots_only)}
         if previous and selected=='active-study':

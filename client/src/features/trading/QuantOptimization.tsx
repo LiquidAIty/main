@@ -6,13 +6,13 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { EquityPoint } from './tradingState';
 import { applicationFetch } from '../../lib/applicationApi';
 import { QuantStudyControls } from './QuantStudyControls';
-import { SavedStrategyPanel } from './SavedStrategyPanel';
 import { CandidateTools, periodLabels, QuantResultsSheet, useCandidates, type Point } from './QuantResultsSheet';
 import { QuantSurface } from './QuantSurface';
 import { useStudyPalette } from './QuantPalette';
 import { studyTitle, throughDate, useNativeTrials, usePlayback } from './useNativeTrials';
 import RightGlassDrawer from '../../components/graph/RightGlassDrawer';
 import type { SavedStudyChoice } from './SavedBotResults';
+import type { SavedReplaySelection } from './QuantBacktests';
 import './quantOptimization.css';
 
 
@@ -135,7 +135,9 @@ function exportSolution(data:unknown) {
   window.setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
-export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEquity,parametric}:{projectId:string;deckId:string;cardId:string;initialStudy?:SavedStudyChoice;renderEquity?:(points:EquityPoint[])=>ReactNode;parametric?:boolean}) {
+export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEquity,parametric,active=true,researchDraft,onOpenCandles}:{projectId:string;deckId:string;cardId:string;initialStudy?:SavedStudyChoice;renderEquity?:(points:EquityPoint[])=>ReactNode;parametric?:boolean;
+  onOpenCandles?:(selection:SavedReplaySelection)=>void;
+  active?:boolean;researchDraft?:{ticker:string;bot:string;settings:Record<string,number>}}) {
   const storage=JSON.stringify(['quant-designs',projectId,deckId,cardId]);
   const [mappingOpen,setMappingOpen]=useState(false);
   const [link]=useState(()=>new URLSearchParams(window.location.search));
@@ -171,7 +173,7 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
     !!link.get('quantStudy') && !link.get('receipt') && !link.get('market')));
   const nativeMode=surface||annual;
   useEffect(()=>{if(surface)setAnnual(true);},[surface]);
-  const native=useNativeTrials({projectId,deckId,cardId},nativeMode);
+  const native=useNativeTrials({projectId,deckId,cardId},nativeMode&&active);
   const [markets,setMarkets]=useState<string[]>([]);
   const [bots,setBots]=useState<string[]>([]);
   const [category,setCategory]=useState('');
@@ -205,6 +207,7 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
   const [selectionFirst,setSelectionFirst]=useState(true);
   const [additionalColumns,setAdditionalColumns]=useState<string[]>([]);
   const [panelOpen,setPanelOpen]=useState(false);
+  useEffect(()=>{if(researchDraft){setAnnual(false);setPanelOpen(true);}},[researchDraft]);
   const pull=useRef<{y:number;height:number;moved:boolean;pointer:number}|null>(null);
   useEffect(()=>{
     if(!split.current||typeof ResizeObserver==='undefined')return;
@@ -301,7 +304,7 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
   const axes=bubble?dimensions.map((key,i)=>i===2?colorBy:key):parallelAxes;
   const change=(delta:Partial<Design>)=>{select('');setOverlap([]);setSelectedGroup([]);setDesign({...design,...delta});};
   useEffect(()=>{
-    if(nativeMode){setBusy(false);return;}
+    if(!active||nativeMode){setBusy(false);return;}
     const controller=new AbortController(); setBusy(true);setError('');
     (async()=>{
       try {
@@ -315,7 +318,7 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
       finally{if(!controller.signal.aborted)setBusy(false);}
     })();
     return ()=>controller.abort();
-  },[projectId,deckId,cardId,design,refresh,studyId,cohort,requestScope,annualProfile,population,nativeMode]);
+  },[projectId,deckId,cardId,design,refresh,studyId,cohort,requestScope,annualProfile,population,nativeMode,active]);
   const [detailBusy,setDetailBusy]=useState(false);
   useEffect(()=>{
     if(!solution||(nativeMode&&!detailStudy))return;
@@ -341,10 +344,10 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
     return ()=>controller.abort();
   },[projectId,deckId,cardId,solution,detailKey,detailStudy,detailTicker,design,annualProfile,population,cohort,nativeMode]);
   useEffect(()=>{
-    if(nativeMode||!studyId||!['running','stopping'].includes(result?.studyStatus??'')||busy||error||inspecting&&solution)return;
+    if(!active||nativeMode||!studyId||!['running','stopping'].includes(result?.studyStatus??'')||busy||error||inspecting&&solution)return;
     const timer=window.setTimeout(()=>setRefresh(v=>v+1),4000);
     return ()=>window.clearTimeout(timer);
-  },[nativeMode,studyId,result,busy,error,inspecting,solution]);
+  },[nativeMode,studyId,result,busy,error,inspecting,solution,active]);
   const chartMetrics=useMemo<Record<string,string>>(()=>({...result?.metrics,pnl:'Net P&L ($)',dollar_drawdown:'Max drawdown ($)',
     gross_losses:'Gross losses ($)',loss_adjusted_efficiency:'Loss-adjusted efficiency',profit_factor:'Profit factor',
     original_pnl:'Matched original P&L ($)',count_improvement:'Count P&L change ($)',
@@ -570,7 +573,10 @@ surface?[...Object.keys(native.metrics),...native.parameters].filter(k=>k!=='pro
           {(!studyId||result.combinedMarkets)&&<option value="*">All markets</option>}{result.markets.map(s=><option key={s}>{s}</option>)}</select></label>}</header>}
     {error&&<p role="alert">{error}</p>}
     {nativeMode&&native.error&&<p role="alert">{native.error} <button onClick={native.refresh}>Retry</button></p>}
-    {(!result||busy&&!nativeMode)&&!error&&!native.error&&<p role="status">Reading saved studies…</p>}
+    {(!result||busy&&!nativeMode)&&!error&&!native.error&&<p className="quant-backtests-status" role="status">Reading saved studies…</p>}
+    {!result&&!error&&!native.error&&<div className="lab-loading-layout" aria-hidden="true"><div className="lab-loading-chart"/>
+      <table className="options-table"><thead><tr><th>Symbol</th><th>Bot</th><th>Configuration</th><th>Net P&amp;L</th><th>Drawdown</th></tr></thead></table>
+    </div>}
     {result&&<>
       {nativeMode&&!surface&&<div className="native-filters">
         {studyControl}{tableFilters}
@@ -854,6 +860,14 @@ surface?[...Object.keys(native.metrics),...native.parameters].filter(k=>k!=='pro
           <p role="status">{error||(detailBusy?'Reading saved simulation…':'No further details returned for this simulation.')}</p>
         </>}
       {result.detail&&<section className="lab-inspector"><div className="lab-heading"><h3>{pointName(result.detail.simulation)}</h3>
+        {onOpenCandles&&result.detail.simulation.id===solution&&(typeof result.detail.simulation.studyId==='string'||
+          /^[^/]+\/[^/]+\/long\/base$/.test(solution))&&
+          result.detail.simulation.timeframe!=='5Min'&&typeof result.detail.simulation.ticker==='string'&&<button type="button" onClick={()=>{
+            const selected=result.detail!.simulation;
+            onOpenCandles({resultId:selected.studyId?selected.id:selected.id.replace('/long/','/'),
+              runId:String(selected.studyId??'annual-study'),symbol:String(selected.ticker),
+              bot:selected.bot.split('/')[0],inspect:true,date:'latest',sessions:[]});
+          }}>Open Candles</button>}
         {result.detail.simulation.id===solution&&typeof result.detail.simulation.studyId==='string'&&!result.archivedDemo&&result.detail.eligibility?.eligibleForValidation&&<button onClick={async()=>{
           try{
             const r=await applicationFetch('/api/trading/forecast/optimization',{method:'POST',credentials:'include',
@@ -918,7 +932,7 @@ surface?[...Object.keys(native.metrics),...native.parameters].filter(k=>k!=='pro
         </div>
       </RightGlassDrawer>}
     </>}
-    {!nativeMode&&<div className="lab-advanced-run" hidden={!panelOpen}><QuantStudyControls chartAxes={dimensions.slice(0,2)} studySlot={studySlot} scope={{projectId,deckId,cardId}} selected={studyId} annualProfile={annualProfile}
+    {!nativeMode&&<div className="lab-advanced-run" hidden={!panelOpen}><QuantStudyControls draft={researchDraft} chartAxes={dimensions.slice(0,2)} studySlot={studySlot} scope={{projectId,deckId,cardId}} selected={studyId} annualProfile={annualProfile}
       reference={{ticker:design.ticker==='*'?String(result?.detail?.simulation.ticker||result?.markets[0]||''):design.ticker||result?.markets[0]||'',bot:result?.detail?.simulation.bot||design.bot,
         settings:result?.archivedDemo&&result.detail&&!result.detail.simulation.original?result.detail.configuration:undefined}} onOpen={(id,d,across,profile)=>{
       if(profile)setAnnualProfile(profile);
@@ -929,7 +943,7 @@ surface?[...Object.keys(native.metrics),...native.parameters].filter(k=>k!=='pro
       const x=metrics.find(k=>goals[k]==='min')??metrics[0],y=metrics.find(k=>k!==x)??'pnl';
       setAxes([x,y,'peak_efficiency','drawdown']);
       setDesign(d?{ticker:d.ticker,bot:across||d.evolution||d.screenBots?.length?'':d.bot+'/long',parameters:{},objectives:goals,limits:d.limits}:{...initial,ticker:design.ticker});
-    }}/><SavedStrategyPanel scope={{projectId,deckId,cardId}}/></div>}
+    }}/></div>}
     </div>
   </section>;
 }

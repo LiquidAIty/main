@@ -133,9 +133,17 @@ def _assigned_bot(a):
 
 
 def _automation_assignment(row, a, *, detail=False):
+    entry = a.get('entryOrder') or {}
+    position_basis = a.get('averageFillPrice') or (a.get('stockTransfer') or {}).get('price') or entry.get('averageFillPrice')
+    side = a.get('side') or entry.get('side')
+    direction = ('Short' if a.get('executionSide') == -1 or side in ('sell','sell_short') else
+                 'Long' if a.get('executionSide') == 1 or side in ('buy','buy_to_open') else None)
     result = dict(id=a['assignmentId'], instrument=row['symbol'], strategy=a['strategy'],
                   bot=(a.get('backtestWork') or {}).get('botName') or a['strategy'], status=a['status'],
                   running=not a.get('automationPaused', False), openQuantity=a.get('openQuantity', 0),
+                  sleeve=a['sleeve'], accountMode='paper', accountEnding=str(a['accountId'])[-4:] if a.get('accountId') else None,
+                  direction=direction, allocationUsd=a.get('budgetUsd'), realizedPnlUsd=a.get('realizedNetUsd'),
+                  averageEntryPrice=float(position_basis) if position_basis is not None else None,
                   timeframe='5Min' if a['sleeve'] in ('scalp', 'intraday') else '1Day',
                   lastDecision=a.get('lastDecision'), error=a.get('error'))
     if not detail:
@@ -157,7 +165,9 @@ def _automation_assignment(row, a, *, detail=False):
              for receipt, action in receipts for r in (receipt.get('legs') or [receipt])
              if r.get('filledQuantity') and r.get('averageFillPrice') is not None and r.get('filledAt')]
     fills.sort(key=lambda fill: fill['timestamp'])
-    return dict(result, parameters=parameters, fills=fills, signal=a.get('nativeDecision'))
+    orders=[{key:r[key] for key in ('orderId','symbol','side','status','orderType','quantity','stopPrice','limitPrice') if key in r}
+            for r,_ in receipts if r.get('orderId')]
+    return dict(result, parameters=parameters, fills=fills, orders=orders, signal=a.get('nativeDecision'))
 
 
 def read_automation_assignment(project, deck, card, identifier):

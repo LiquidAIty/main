@@ -19,11 +19,12 @@ def forecast_slot(component, operation, offset):
 
 
 def begin_run(project_id, deck_id, card_id, owner, *, symbol, timeframe, horizon, end,
-              current, historical, bot, bot_inputs, setup, trade_qualification=None, market_dataset=None):
+              current, historical, bot, bot_inputs, setup, trade_qualification=None, market_dataset=None, botOffsets=None):
     from app.python_models.forecast_components import INTRADAY_FRAMES, active_forecast_model
     from app.python_models.indicator_bot_rules import archived_daily_strategy
     from app.python_models.forecast_workbench import FRAMES
     from app.python_models.trading_backtest import _BOTS
+    from app.python_models.trading_strategy_definitions import resolve_bot
     from app.python_models.trading_forecast import _timestamp
 
     if 'tradeQualification' in setup:
@@ -31,10 +32,13 @@ def begin_run(project_id, deck_id, card_id, owner, *, symbol, timeframe, horizon
     if trade_qualification is not None:
         setup = dict(setup,tradeQualification=trade_qualification)
     symbol = symbol.strip().upper()
+    saved_definition=resolve_bot(bot,project_id,deck_id) if bot and bot not in _BOTS else None
     if (not symbol or len(symbol)>32 or timeframe not in FRAMES or not 1<=horizon<=64
             or any(not active_forecast_model(key,options=True,intraday=timeframe in INTRADAY_FRAMES) for key in (*current,*historical))
             or (bot is not None)!=(bot_inputs is not None)
-            or (bot is not None and (bot not in _BOTS or archived_daily_strategy(bot) or timeframe!='1Day'))):
+            or (bot is not None and ((bot not in _BOTS and not saved_definition)
+                                     or archived_daily_strategy(bot) or timeframe!='1Day'))
+            or (botOffsets is not None and (not bot or botOffsets != [1]))):
         raise TradingBoundaryError('workbench_plan_invalid')
     cutoff = _timestamp(end)
     if cutoff > datetime.now(timezone.utc):
@@ -43,7 +47,7 @@ def begin_run(project_id, deck_id, card_id, owner, *, symbol, timeframe, horizon
         *(forecast_slot(key,'current',1) for key in current),
         *(forecast_slot(key,'backtest',i) for key in historical
           for i in range(1, 2 if trade_qualification else 4)),
-        *([f'bot@{i}' for i in ((1,) if bot_inputs.get('frogOverlay') else (1,2,3))] if bot else []),
+        *([f'bot@{i}' for i in (botOffsets or ((1,) if bot_inputs.get('frogOverlay') else (1,2,3)))] if bot else []),
     ])
     if not slots or not owner:
         raise TradingBoundaryError('workbench_plan_empty')
@@ -54,6 +58,10 @@ def begin_run(project_id, deck_id, card_id, owner, *, symbol, timeframe, horizon
                   current=list(current),historical=list(historical),botInputs=bot_inputs,setup=setup)
     if market_dataset is not None:
         config['marketDataset']=market_dataset
+    if botOffsets is not None:
+        config['botOffsets']=botOffsets
+    if saved_definition:
+        config['strategyVersion']=saved_definition['version']
     fingerprint = hashlib.sha256(json.dumps(config,sort_keys=True,allow_nan=False).encode()).hexdigest()
     config.update(setupFingerprint=fingerprint,expectedSlots=list(slots))
     run_id = str(uuid4())

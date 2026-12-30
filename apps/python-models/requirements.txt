@@ -52,6 +52,7 @@ pandas-market-calendars==5.4.0
 # Fixed CPU forecasting families shared with the market workbench.
 chronos-forecasting==2.3.2
 scikit-learn==1.9.1
+optuna==5.1.0
 statsmodels==0.15.0
 arch==9.0.0
 lightgbm==4.6.0

@@ -1822,7 +1822,7 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
           card={workspaceView === 'designer' ? designerCard : tradingCard}
           portfolioCardId={tradingCard?.id}
           workspace={workspaceView === 'quant' || workspaceView === 'designer' ? workspaceView : 'trading'}
-          forecastCard={workspaceView === 'quant' ? quantCard : forecastCard}
+          forecastCard={workspaceView === 'quant' ? quantCard : forecastCard ?? quantCard}
           onSaveConfiguration={tradingCard ? configuration => handleSaveCardConfiguration(tradingCard.id, configuration) : undefined}
         />
       }
