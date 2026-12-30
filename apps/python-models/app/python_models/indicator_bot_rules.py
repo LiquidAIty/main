@@ -242,11 +242,12 @@ def _parameter_bounds(indicator, field, default):
     return [default, default]
 
 
-def _template_parameter_fields(bot):
-    template = TEMPLATES.get(bot, {}).get('template') or {}
+def _template_parameter_fields(bot, template=None):
+    template = template if template is not None else (TEMPLATES.get(bot, {}).get('template') or {})
     occurrences = {}
     for group in ('entry', 'short', 'exit', 'indicators'):
-        for index, rule in enumerate(template.get(group, {}).get('rules', [])):
+        value = template.get(group) or {}
+        for index, rule in enumerate(value.get('rules', []) if isinstance(value, dict) else value):
             indicator = rule['indicator']
             for field in _used_rule_fields(indicator, rule):
                 occurrences.setdefault(field, []).append(
@@ -288,7 +289,7 @@ def _template_parameter_fields(bot):
     return fields
 
 
-def _parameter_fields(bot):
+def _parameter_fields(bot, template=None):
     if bot == STARTER_BOT:
         fields = {}
         for key, spec in STARTER_PARAMETERS.items():
@@ -324,15 +325,15 @@ def _parameter_fields(bot):
             }
             for key, label, kind, default, bounds in _SETTING_PARAMETERS[bot]
         }
-    return _template_parameter_fields(bot)
+    return _template_parameter_fields(bot, template)
 
 
 def default_parameter_values(bot):
     return {key: spec['default'] for key, spec in _parameter_fields(bot).items()}
 
 
-def parameter_contract(bot):
-    fields = list(_parameter_fields(bot).values())
+def parameter_contract(bot, template=None):
+    fields = list(_parameter_fields(bot, template).values())
     return {
         'version': PARAMETER_CONTRACT_VERSION,
         'bot': bot,

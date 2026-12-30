@@ -51,7 +51,7 @@ async def lifespan(app: FastAPI):
     from app.python_models.adaptive_trade_forecasts import start_forecast_observation
     from app.python_models.codegraph_changes import watch_code_sources
     from app.python_models.engraphis import close_engine
-    from app.python_models.workbench_bots import start_paper_rsi, stop_paper_rsi
+    from app.python_models.workbench_bots import stop_paper_rsi
     forecasts = None
     jev_inference.start_account()
     try:
@@ -65,10 +65,6 @@ async def lifespan(app: FastAPI):
                 schedule_observations(forecasts)
             except Exception as error:
                 logging.getLogger(__name__).warning('WorldView observations unavailable at startup: %s', type(error).__name__)
-        try:
-            await asyncio.to_thread(start_paper_rsi)
-        except Exception as error:
-            logging.getLogger(__name__).warning('Paper RSI unavailable at startup: %s', type(error).__name__)
         # The server must be able to accept graph reads while the notification runs.
         notice = asyncio.create_task(asyncio.to_thread(_announce_graph_ready))
         changes = asyncio.create_task(watch_code_sources())

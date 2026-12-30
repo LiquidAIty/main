@@ -36,6 +36,9 @@ from app.python_models.postgres import connect_postgres
 from app.python_models.trading_jobs import _execution_reference
 from app.python_models.trading_contract import TradingBoundaryError, quant_diagnostic
 from app.python_models.indicator_bot_rules import StrategyRules, TEMPLATES, archived_daily_strategy
+from app.python_models.trading_strategy_definitions import (
+    resolve_bot, saved_bot_ids, saved_strategy_definitions, template_entry,
+)
 
 _RUN_LOCK = Lock()
 _BOTS = {
@@ -77,7 +80,13 @@ INDICATOR_BOTS = (*CHANNEL_BOTS,'supertrend_long',*TEMPLATES)
 CARD_BACKTEST_BOTS = tuple(bot for bot in _BOTS if not archived_daily_strategy(bot))
 
 
-def strategy_registry():
+def card_backtest_bots(project=None, deck=None):
+    """Return registered bots plus this Project's saved strategy definitions."""
+    saved = tuple(saved_strategy_definitions(project, deck)) if project else ()
+    return tuple([*CARD_BACKTEST_BOTS, *(bot for bot in saved if bot not in _BOTS)])
+
+
+def strategy_registry(project=None, deck=None):
     from app.python_models.count_condor import strategy_library
     from app.python_models.native_intraday_rules import (
         NATIVE_INTRADAY_BOTS, REGISTERED_ORB_NAMES, SOURCE_NATIVE_SCALP_BOTS, SESSION_RESEARCH_BOTS,
@@ -85,14 +94,20 @@ def strategy_registry():
     from app.python_models.daily_strategy_rules import DAILY_RULES
 
     registry = {}
+    executable_bots = card_backtest_bots(project, deck)
     for key, definition in _BOTS.items():
-        executable = key in CARD_BACKTEST_BOTS
+        executable = key in executable_bots
         registry[key] = dict(definition, id=key, family='swing', timeframe='1Day',
                              cardBacktest=executable, status='available' if executable else 'archived',
                              holdingDuration='Measured from completed trade episodes', historical=executable,
                              syntheticForward=executable and key not in (*TWO_SYMBOL_BOTS,'momentum_rotation'))
         if key in TEMPLATES and executable:
             registry[key]['implementation']='PineWASM daily indicator strategy'
+    for bot_id, saved in (saved_strategy_definitions(project, deck) if project else {}).items():
+        registry[bot_id] = dict(template_entry(saved), id=bot_id, family='swing', timeframe='1Day',
+                                cardBacktest=True, status='available',
+                                holdingDuration='Measured from completed trade episodes',
+                                historical=True, syntheticForward=True)
     for key,(name,group,length,level,description,source) in DAILY_RULES.items():
         if key not in registry:
             registry[key]=dict(id=key,name=name,group=group,rules=description,source=source,family='swing',
@@ -138,7 +153,7 @@ def strategy_registry():
 
 
 async def trading_list_bots(bot=None, family=None, symbol=None, *, compact=False, projectId=None, **_scope) -> dict:
-    registry = strategy_registry()
+    registry = strategy_registry(projectId, _scope.get('deckId'))
     if symbol and projectId:
         from app.python_models.quant_backtests import ANNUAL_STUDY, _attached_study, _read_report
         root,_=_attached_study(projectId)
@@ -180,10 +195,10 @@ async def trading_list_bots(bot=None, family=None, symbol=None, *, compact=False
 
 
 def _inputs(bot, symbols, start, end, capital, fee_bps, slippage_per_share, completed_window=False,
-            *, continuous_bot_history=False, portfolio=False, synthetic_forward=False):
+            *, continuous_bot_history=False, portfolio=False, synthetic_forward=False, known_bots=()):
     if archived_daily_strategy(bot):
         raise ApplicationToolError('backtest_strategy_archived')
-    if (not portfolio and bot not in _BOTS) or not isinstance(symbols, list) or any(not isinstance(value, str) for value in symbols):
+    if (not portfolio and bot not in _BOTS and bot not in known_bots) or not isinstance(symbols, list) or any(not isinstance(value, str) for value in symbols):
         raise ApplicationToolError('backtest_bot_or_symbols_invalid')
     names = [value.strip().upper() for value in symbols]
     if len(set(names)) != len(names) or not all(names) or not (1 <= len(names) <= 5):
@@ -599,7 +614,10 @@ def _public_backtest(row) -> dict:
 def _run_and_retain(project_id, deck_id, card_id, execution, bot, symbols, start, end,
                     capital, fee_bps, slippage_per_share, *, forecast_id=None, path_index=None, historical_id=None,
                     ticker_id=None, optimization_study=None, optimization_solution=None, ticker_forecast=None) -> dict:
-    names, first, last = _inputs(bot, symbols, start, end, capital, fee_bps, slippage_per_share)
+    saved = resolve_bot(bot, project_id, deck_id) if bot not in _BOTS else None
+    known = saved_bot_ids(project_id, deck_id)
+    names, first, last = _inputs(bot, symbols, start, end, capital, fee_bps, slippage_per_share,
+                                 known_bots=known)
     historical_request = dict(bot=bot, symbols=names, start=first.isoformat(), end=last.isoformat(),
                    capital=capital, fee_bps=fee_bps, slippage_per_share=slippage_per_share)
     run_inputs=dict(historical_request)
@@ -686,6 +704,10 @@ def _run_and_retain(project_id, deck_id, card_id, execution, bot, symbols, start
         settings=BotSettings.model_validate(optimized['effectiveSettings'])
         allocation=optimized['baseAllocationPercent']
         run_inputs['bot']=optimized['engine']
+    elif saved is not None:
+        from app.python_models.workbench_bots import BotSettings
+        settings=BotSettings(strategy=StrategyRules.model_validate(saved['template']))
+        run_inputs['bot']='custom_indicator'
     if historical_id:
         with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
             cursor.execute("""SELECT snapshot FROM ag_catalog.trading_lifecycle_runs
@@ -701,6 +723,8 @@ def _run_and_retain(project_id, deck_id, card_id, execution, bot, symbols, start
         inputs = result.pop('_inputSnapshot')
         if optimized:
             result.update(bot=bot,optimizationSource=optimized)
+        elif saved is not None:
+            result.update(bot=bot,strategy=StrategyRules.model_validate(saved['template']).model_dump(mode='json'))
     if (len(names)==1 and inputs and inputs[0].get('bars') and
             {'fills','start','endExclusive','initialCapital','endingPortfolioValue','costs'}.issubset(result)
             and all('high' in row and 'low' in row for row in inputs[0]['bars'])):
@@ -760,7 +784,7 @@ def qualify_ticker_strategies(project, deck, quant, symbol, forecast_id, capital
             raise TradingBoundaryError('Qualification cannot use a later forecast issue.')
         first=last-timedelta(days=365)
         selected=native_optimizer_solutions(cursor,project,deck,quant,symbol,forecast.get('issuedAt') or forecast.get('generatedAt'))
-        bots=sorted((key for key in selected if key in CARD_BACKTEST_BOTS and
+        bots=sorted((key for key in selected if key in card_backtest_bots(project,deck) and
                      key not in (*TWO_SYMBOL_BOTS,'momentum_rotation','buy_and_hold','custom_indicator')),
                     key=lambda key:(-selected[key]['historicalLossAdjustedEfficiency'],key))
         if not bots:
@@ -885,6 +909,8 @@ async def trading_backtest(*, bot: str, symbols: list[str], start: str, end: str
                            historicalBacktestId: str | None = None, optimizationStudyId: str | None = None,
                            optimizationSolution: str | None = None) -> dict:
     try:
+        if bot not in card_backtest_bots(projectId, deckId):
+            raise ApplicationToolError('backtest_bot_or_symbols_invalid')
         return await asyncio.to_thread(_run_and_retain, projectId, deckId, _callerCardId,
             _sourceExecution, bot, symbols, start, end, capital, fee_bps, slippage_per_share,
             forecast_id=forecastId,path_index=pathIndex,historical_id=historicalBacktestId,

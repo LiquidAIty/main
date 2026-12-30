@@ -1,20 +1,25 @@
 # Main Attachments
 
-Validates images in Main and routes PDFs to document ingestion.
+Validates images and text or Markdown files in Main and routes PDFs to document ingestion.
 
 ## Source
 
 - [`client/src/components/knowledge/UploadAttachment.tsx`](../../client/src/components/knowledge/UploadAttachment.tsx)
 
-  Routes images selected from the same picker to the conversation's existing image validator.
+  Offers Attach files for images, text, Markdown, and code in the conversation composer, and a separate Import PDF to Project knowledge action for source-passage indexing.
 
 - [`client/src/components/main/MainProjectChat.tsx`](../../client/src/components/main/MainProjectChat.tsx)
 
-  Validates image type, filename, size, and count, then sends unchanged user text and image records through the Hermes conversation callback while allowing new drafts during active work.
+  Validates image and text-file type, filename, size, and count, previews removable image thumbnails and file chips, then sends unchanged user text with the attachment records through the Hermes conversation callback while allowing new drafts during active work.
+
+- [`client/src/features/hermes/useHermesMainChat.ts`](../../client/src/features/hermes/useHermesMainChat.ts)
+
+  Stages each attached text or Markdown file with Hermes `file.attach` and adds the returned `@file:` reference beside the unchanged message text in the submitted prompt.
 
 ## Associated tests
 
 - [`client/src/components/main/MainProjectChat.spec.tsx`](../../client/src/components/main/MainProjectChat.spec.tsx)
+- [`client/src/features/hermes/useHermesMainChat.spec.tsx`](../../client/src/features/hermes/useHermesMainChat.spec.tsx)
 - [`client/src/components/builder/ProjectReferences.spec.tsx`](../../client/src/components/builder/ProjectReferences.spec.tsx)
 
 ## Related Entities

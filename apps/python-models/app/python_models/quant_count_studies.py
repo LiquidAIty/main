@@ -363,6 +363,11 @@ def optimizer_daily_roster(scope, *, include_disabled=False):
     return [*daily_bot_roster(scope, include_disabled=include_disabled), *OPTIMIZER_TEMPLATE_BOTS]
 
 
+def _saved_strategy_rows(project):
+    from app.python_models.trading_strategy_definitions import saved_strategy_rows
+    return saved_strategy_rows(project)
+
+
 def optimizer_roster(project, family='swing'):
     attached,_=_attached_study(project)
     if not attached or attached.parent!=DATA.parent:
@@ -382,6 +387,9 @@ def optimizer_roster(project, family='swing'):
                 researchIds=[*daily_bot_roster(manifest,include_disabled=True),UNDERLYING],
                 parameterContracts={bot: parameter_contract(bot) for bot in ids},
                 parameterStudies={bot:TEMPLATES[bot].get('optimization') for bot in OPTIMIZER_TEMPLATE_BOTS},
+                savedBots=[dict(botId=row['bot_id'], name=row['name'],
+                                parameterContract=parameter_contract(row['bot_id'], row['rules']))
+                           for row in _saved_strategy_rows(project)],
                 source='Quant Optimization',method='trading.backtest with study.action plan or submit and study.originals')
 
 

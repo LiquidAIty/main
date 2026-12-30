@@ -1024,13 +1024,14 @@ def _selected_winner(cursor, project, deck, card, symbol, strategy):
     from app.python_models.workbench_bots import BotSettings
 
     selected = _selections(cursor, project, deck)
+    categories = ['original','composed','composed_count'] if str(strategy).startswith('custom_') else ['original']
     cursor.execute("""SELECT record_id::text AS id, details->'result' AS result,
         details->'subjectRef' AS ticker, details->'botRef' AS bot
         FROM ag_catalog.agent_records WHERE project_id=%s AND deck_id=%s AND card_id=%s
           AND record_kind='subject_work' AND details->>'origin'=%s
-          AND details#>>'{result,ticker}'=%s AND details#>>'{result,category}'='original'
+          AND details#>>'{result,ticker}'=%s AND details#>>'{result,category}'=ANY(%s)
           AND details#>>'{result,status}'='completed' AND details#>>'{result,timeframe}'='1Day'""",
-        (project, deck, card, ORIGIN, symbol))
+        (project, deck, card, ORIGIN, symbol, categories))
     works = cursor.fetchall()
     picks = [w for w in works if w['result']['bot']==strategy and
              selected.get((w['ticker']['entityId'],w['bot']['entityId']))==w['id']]
@@ -1053,8 +1054,8 @@ def _selected_winner(cursor, project, deck, card, symbol, strategy):
         AND data_provenance#>>'{definition,first}'=%s AND data_provenance#>>'{definition,last}'=%s
         AND data_provenance->>'marketFeed'=%s AND data_provenance->>'executionEngine'=%s
         AND e->>'id'=%s AND e->>'status'='completed' AND e->>'phase'=%s
-        AND e#>>'{genome,category}'='original' AND e#>>'{genome,strategy,bot}'=%s""",
-        (project, deck, card, r['study'], symbol, r['first'], r['last'], r['feed'], ENGINE, r['solution'], r['phase'], strategy))
+        AND e#>>'{genome,category}'=ANY(%s) AND e#>>'{genome,strategy,bot}'=%s""",
+        (project, deck, card, r['study'], symbol, r['first'], r['last'], r['feed'], ENGINE, r['solution'], r['phase'], categories, strategy))
     rows = cursor.fetchall()
     if len(rows)!=1:
         raise TradingBoundaryError('ticker_exact_daily_receipt_required')
@@ -1791,6 +1792,13 @@ def _deadline(assignment,api):
     return False
 
 
+def _phase_rules_triggered(rules, phase, bars, trend_multiplier):
+    """Evaluate one StrategyRules entry or exit check exactly as the LumiBot rule lane does."""
+    from app.python_models.indicator_bot_rules import evaluate
+    (entry_rule, exit_rule), _ = evaluate((rules.entry, rules.exit), bars, trend_multiplier)
+    return bool(entry_rule if phase == 'entry' else exit_rule) and (phase != 'entry' or not exit_rule)
+
+
 def _daily_native_signal(a, symbol, phase):
     """Use the same PineWASM input rules and raw feed as the frozen study."""
     from app.python_models.quant_pine import _signals, ENGINE
@@ -1829,8 +1837,15 @@ def _daily_native_signal(a, symbol, phase):
         bars.extend(updates[1:])
         config = dict(bot=a['strategy'], engine=saved['engine'], settings=saved['effectiveSettings'],
                       allocation=saved['baseAllocationPercent'])
-        program, _ = _signals(symbol, bars, len(bars), config)
-        triggered = bool(program[phase][-1]) and (phase != 'entry' or not program['exit'][-1])
+        from app.python_models.workbench_bots import BotSettings
+        from app.python_models.indicator_bot_rules import evaluate
+        settings = BotSettings.model_validate(saved['effectiveSettings'])
+        rules = settings.strategy
+        if rules and (rules.atrStop or rules.pyramid or rules.forecast):
+            triggered = _phase_rules_triggered(rules, phase, bars, settings.trendMultiplier)
+        else:
+            program, _ = _signals(symbol, bars, len(bars), config)
+            triggered = bool(program[phase][-1]) and (phase != 'entry' or not program['exit'][-1])
     except (TypeError, KeyError, ValueError, IndexError, OSError) as error:
         raise TradingBoundaryError('ticker_complete_native_signal_history_required') from error
     a['nativeDecision'] = dict(phase=phase, observedAt=now.isoformat(), decisionSession=today.isoformat(),
@@ -2142,7 +2157,14 @@ def _operate(project,deck,trader,symbol,action,assignment_id,actor,observer=None
             if row['status']=='exit_requested' and a['prepared']['stage']=='entry':
                 continue
             try:
-                _send_prepared(cur,project,deck,row,a,observer)
+                if actor.get('automation') and a['prepared']['stage']=='entry':
+                    from app.python_models.adaptive_trade_forecasts import automation_entry
+                    with automation_entry() as allowed:
+                        if not allowed:
+                            continue
+                        _send_prepared(cur,project,deck,row,a,observer)
+                else:
+                    _send_prepared(cur,project,deck,row,a,observer)
                 a.pop('error',None)
             except (TradingBoundaryError,APIError,OSError) as error:
                 a['error']=str(error)
@@ -2196,7 +2218,7 @@ def monitor_tickers(project,*,on_fill=None):
             except (TradingBoundaryError,APIError,OSError) as error:
                 logging.getLogger(__name__).debug('Broker push unavailable: %s',error)
         for row in rows:
-            actor=dict(runtime='lumibot',profile='trading',cardId=row['trader_card_id'])
+            actor=dict(runtime='lumibot',profile='trading',cardId=row['trader_card_id'],automation=True)
             try:
                 _operate(project,row['deck_id'],row['trader_card_id'],row['symbol'],'execute',None,actor,observer,return_view=False)
             except (TradingBoundaryError,APIError,OSError) as error:

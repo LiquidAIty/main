@@ -29,6 +29,13 @@ async def _evidence_call(function, arguments):
         raise ApplicationToolError(str(error)) from None
 
 
+async def trading_define_bot_tool(name, rules, *, projectId, deckId, _callerCardId):
+    from app.python_models.trading_strategy_definitions import save_strategy_definition
+    definition = await asyncio.to_thread(save_strategy_definition, projectId, deckId, name, rules,
+                                          created_by=_callerCardId)
+    return {'status': 'saved', 'botId': definition['botId'], 'definition': definition}
+
+
 async def trading_add_ticker_tool(symbol, thesis, evidence, direction, *, projectId, deckId, _callerCardId, _sourceExecution):
     from app.python_models.trading_ticker_lifecycle import add_ticker
     return await _evidence_call(add_ticker, dict(project=projectId, deck=deckId, card=_callerCardId,
@@ -662,6 +669,28 @@ def _annotations(
         "idempotentHint": idempotent,
         "openWorldHint": open_world,
     }
+_RULE_FIELDS = {
+    'indicator': {'type': 'string', 'minLength': 1, 'maxLength': 60},
+    'comparison': {'type': 'string', 'enum': ['above', 'below', 'at_least', 'at_most', 'equals', 'crosses_above', 'crosses_below', 'changes']},
+    'length': {'type': 'integer', 'minimum': 2, 'maximum': 120},
+    'fastLength': {'type': 'integer', 'minimum': 0, 'maximum': 119},
+    'signalLength': {'type': 'integer', 'minimum': 0, 'maximum': 120},
+    'lookback': {'type': 'integer', 'minimum': 0, 'maximum': 120},
+    'level': {'type': 'number', 'minimum': -100000, 'maximum': 100000},
+    'output': {'type': 'integer', 'minimum': 0, 'maximum': 63},
+    'inverted': {'type': 'boolean'},
+}
+_RULE_ITEM = {'type': 'object', 'properties': _RULE_FIELDS, 'required': ['indicator', 'comparison'], 'additionalProperties': False}
+_RULE_GROUP = {'type': 'object', 'properties': {'match': {'type': 'string', 'enum': ['all', 'any']},
+    'rules': {'type': 'array', 'maxItems': 12, 'items': _RULE_ITEM}}, 'additionalProperties': False}
+_STRATEGY_RULES = {'type': 'object', 'additionalProperties': False, 'properties': {
+    'entry': _RULE_GROUP, 'short': _RULE_GROUP, 'exit': _RULE_GROUP,
+    'indicators': {'type': 'array', 'maxItems': 12, 'items': _RULE_ITEM},
+    'atrStop': {'type': ['boolean', 'null']}, 'pyramid': {'type': ['boolean', 'null']},
+    'forecast': {'type': ['object', 'null']}},
+    'description': 'StrategyRules: entry runs on entry checks, exit on held checks; at least one entry rule is required; short rules are not supported.'}
+
+
 def trading_tool_operation_definitions() -> list[OperationDefinition]:
     from app.python_models.forecast_components import ACTIVE_DIRECTIONAL_MODELS, COMPONENTS, FORECAST_TOOL_PURPOSES, forecast_tool_id
     from app.python_models.forecast_workbench import FRAMES
@@ -880,6 +909,21 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
             dispatcher_context_arguments=frozenset({"projectId"}),
         ),
         OperationDefinition(
+            canonical_id="trading.define_bot", title="Save a custom swing strategy definition",
+            description="Create or update one named daily StrategyRules strategy for this Project and return its saved bot id. "
+                        "Supply entry rules (at least one indicator rule) and optional exit rules, indicators, atrStop and pyramid. "
+                        "Short rules are not supported. The bot id appears in trading.list_bots and is accepted by trading.backtest.",
+            parameters_schema={"type": "object", "properties": {
+                "name": {"type": "string", "minLength": 2, "maxLength": 80},
+                "rules": _STRATEGY_RULES},
+                "required": ["name", "rules"], "additionalProperties": False},
+            output_schema={"type": "object"}, handler=trading_define_bot_tool, available=True, publishers=internal,
+            access="write", namespace="trading", grant_eligible=True,
+            grant_profiles=frozenset({"quant-analyst", "trading"}), external_source_id="python_runtime",
+            annotations=_annotations(read_only=False, destructive=False, idempotent=True, open_world=False),
+            dispatcher_context_arguments=frozenset({"projectId", "deckId", "_callerCardId"}),
+        ),
+        OperationDefinition(
             canonical_id="trading.backtest", title="Run Quant Optimization or a historical backtest",
             description="For all original swing bots use study alone with action plan then submit and originals={tickers,first,last,campaignId?}. "
                         "This is the actual Quant Optimization workflow. Dates are inclusive sessions. No tuning, Count or broker orders. "
@@ -898,7 +942,8 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
                         "Use action submit only when authorized to run the requested evaluations. "
                         "Use trading.get_backtest by symbol first to inspect completed work. Study dates are inclusive.",
             parameters_schema={"type": "object", "properties": {
-                "bot": {"type": "string", "enum": list(CARD_BACKTEST_BOTS)},
+                "bot": {"type": "string", "minLength": 1, "maxLength": 120,
+                        "description": "Exact bot id from trading.list_bots, including saved Project strategy definitions."},
                 "symbols": {"type": "array", "minItems": 1, "maxItems": 5, "uniqueItems": True,
                             "items": {"type": "string", "minLength": 1}},
                 "start": {"type": "string", "format": "date"}, "end": {"type": "string", "format": "date"},

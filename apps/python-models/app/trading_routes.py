@@ -24,6 +24,46 @@ from pydantic import BaseModel, ConfigDict, Field
 
 router = APIRouter()
 
+class AutomationRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    projectId: str
+    deckId: str
+    cardId: str
+    running: bool
+
+
+def _automation_authority(project, deck, card):
+    from os import environ
+    from psycopg.rows import dict_row
+    from app.python_models.postgres import connect_postgres
+    from app.python_models.trading_evidence import require_evidence_card
+    if project != environ.get('ALPACA_PAPER_ORDER_PROJECT_ID'):
+        raise TradingBoundaryError('Trading automation is unavailable for this Project.')
+    with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
+        authority = require_evidence_card(cursor, project, deck, card, 'trading.ticker_status')
+        if authority['runtime_profile'] != 'trading':
+            raise TradingBoundaryError('The Trader Card is required.')
+
+
+@router.get('/trading/automation')
+def read_automation(projectId: str, deckId: str, cardId: str):
+    from app.python_models.adaptive_trade_forecasts import automation_status
+    try:
+        _automation_authority(projectId, deckId, cardId)
+        return automation_status()
+    except TradingBoundaryError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+
+@router.post('/trading/automation')
+def change_automation(payload: AutomationRequest):
+    from app.python_models.adaptive_trade_forecasts import set_automation
+    try:
+        _automation_authority(payload.projectId, payload.deckId, payload.cardId)
+        return set_automation(payload.running)
+    except TradingBoundaryError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
 
 class PortfolioRiskRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -138,6 +178,33 @@ def workbench_optimization(payload: StudyRequest | BotLookup | DesignQuery):
             return ticker_results(payload.projectId,payload.deckId,payload.cardId,payload.ticker,payload.mode,payload.resultId)
         return quant_optimization(payload)
     except TradingBoundaryError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+
+class StrategyDefinitionDraft(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    projectId: str
+    deckId: str
+    name: str = Field(min_length=1, max_length=80)
+    rules: dict[str, Any]
+
+
+@router.get("/trading/strategy-definitions")
+def strategy_definitions(projectId: str, deckId: str | None = None):
+    from app.python_models.trading_strategy_definitions import public_definition, saved_strategy_rows
+    try:
+        rows = saved_strategy_rows(projectId, deckId)
+    except Exception:
+        rows = []
+    return {"bots": [public_definition(row) for row in rows]}
+
+
+@router.post("/trading/strategy-definitions")
+def save_strategy_definition(draft: StrategyDefinitionDraft):
+    from app.python_models.trading_strategy_definitions import save_strategy_definition as save
+    try:
+        return {"status": "saved", "definition": save(draft.projectId, draft.deckId, draft.name, draft.rules)}
+    except ApplicationToolError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
 
 

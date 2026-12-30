@@ -163,6 +163,9 @@ type TradingUIProps = {
 export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', card, forecastCard, workspace = 'trading',
   portfolioCardId, onSaveConfiguration }: TradingUIProps) {
   const [view, setView] = useState<'ticker' | 'portfolio' | 'journal' | 'forecast' | 'options' | 'bots'>('portfolio');
+  const [automation, setAutomation] = useState<{running:boolean;available:boolean}|null>(null);
+  const [automationBusy, setAutomationBusy] = useState(false);
+  const [automationError, setAutomationError] = useState('');
   const [selectedStudy,setSelectedStudy]=useState<SavedStudyChoice>();
   const [homeError,setHomeError]=useState('');
   const [quantView, setQuantView] = useState<'candles' | 'parametric' | 'optimization' | 'options' | 'risk'>(() => {
@@ -187,6 +190,35 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
   const [savedReplay,setSavedReplay] = useState<SavedReplaySelection>();
   const [reviewOpen,setReviewOpen] = useState(false);
   const cardId = card?.id ?? portfolioCardId ?? '';
+  useEffect(() => {
+    if (view !== 'bots' || !projectId || !cardId) return;
+    const controller = new AbortController();
+    const params = new URLSearchParams({projectId, deckId, cardId});
+    setAutomation(null);
+    setAutomationError('');
+    void applicationFetch('/api/trading/automation?' + params, {credentials:'include',signal:controller.signal})
+      .then(async response => {
+        const body = await response.json();
+        if (!response.ok) throw new Error(body.error || 'Automation status unavailable.');
+        if (!controller.signal.aborted) setAutomation(body);
+      }).catch(error => { if (!controller.signal.aborted) setAutomationError(String(error.message || error)); });
+    return () => controller.abort();
+  }, [view, projectId, deckId, cardId]);
+  async function changeAutomation(running:boolean) {
+    setAutomationBusy(true);
+    setAutomationError('');
+    try {
+      const response = await applicationFetch('/api/trading/automation', {
+        method:'POST', credentials:'include', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({projectId,deckId,cardId,running}),
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || 'Automation control unavailable.');
+      setAutomation(body);
+    } catch (error) {
+      setAutomationError(error instanceof Error ? error.message : 'Automation control unavailable.');
+    } finally { setAutomationBusy(false); }
+  }
   const portfolioOwner = portfolioCardId || (workspace === 'designer' ? '' : cardId);
   const portfolioScope = projectId + ':' + deckId + ':' + portfolioOwner;
   const optionsSizing = state?.optionsSizing;
@@ -375,8 +407,18 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
       <label>Timeframe<select aria-label="Trading timeframe" value={market.timeframe} onChange={event => setMarket(value => ({ ...value, timeframe: event.target.value as ChartTimeframe }))}>
         {!market.timeframe && <option value="" disabled>Select timeframe</option>}{Object.keys(CHART_INTERVALS).map(value => <option key={value}>{value}</option>)}</select></label>
     </form> : null}
-    {view==='bots'&&projectId&&card&&<SavedBotResults scope={{projectId,deckId,cardId:card.id}} symbol={market.symbol}
-      onMarket={ticker=>{marketEdited.current=true;setSymbolDraft(ticker);setMarket({symbol:ticker,timeframe:'1Day'});setView('ticker');setSelectedJobId(null);}}/>}
+    {view==='bots'&&projectId&&card&&<section aria-label="Bot operations" className="trading-content overflow-auto">
+      <h2>Bot operations</h2>
+      {automationError&&<p role="alert">{automationError}</p>}
+      {automation&&<div><span>Automation {automation.running?'running':'stopped'}</span>{' '}
+        <button type="button" disabled={automationBusy||!automation.available}
+          onClick={()=>void changeAutomation(!automation.running)}>{automation.running?'Stop automation':'Start automation'}</button>
+      </div>}
+      <TickerPortfolio projectId={projectId} deckId={deckId} cardId={card.id}
+        accounts={state?.paperAccounts} settings={card.runtimeOptions?.configuration?settings:undefined} refresh={readRevision}/>
+      <SavedBotResults scope={{projectId,deckId,cardId:card.id}} symbol={market.symbol}
+        onMarket={ticker=>{marketEdited.current=true;setSymbolDraft(ticker);setMarket({symbol:ticker,timeframe:'1Day'});setView('ticker');setSelectedJobId(null);}}/>
+    </section>}
     <main hidden={view === 'options'||view==='bots'} className={'trading-layout min-h-0 flex-1' + (showingChart ? ' trading-layout-chart' : '') + (view === 'forecast' ? ' trading-layout-forecast' : '')}>
       <section aria-label={showingChart ? 'Market chart' : view === 'portfolio' ? 'Portfolio' : view === 'forecast' ? 'Forecast' : 'Journal'} className={'trading-content relative min-h-0 flex-1 ' + (view === 'forecast' ? 'trading-forecast-content' : 'overflow-auto')}>
         <div hidden={!showingChart} className="trading-main-chart">

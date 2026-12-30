@@ -2,9 +2,11 @@
 # Relationship: Schedules paper reconciliation and observation jobs while keeping forecast research outside automatic execution.
 
 from datetime import datetime, timedelta, timezone
+from contextlib import contextmanager
 import json
 import logging
 from os import environ
+from threading import Event, RLock
 
 from psycopg.rows import dict_row
 
@@ -14,6 +16,51 @@ from app.python_models.frogtrader_agreement import SCORING_VERSION, fit_criterio
 from app.python_models.trading_contract import TradingBoundaryError
 from app.python_models.trading_forecast import _bar_windows, _timestamp
 from app.python_models.trading_trade_qualification import RULE, validate_issued_forecast
+
+_automation_lock = RLock()
+_cycle_lock = RLock()
+_entry_lock = RLock()
+_automation_enabled = Event()
+_automation_scheduler = None
+
+
+def automation_status():
+    with _automation_lock:
+        return {'running': _automation_enabled.is_set(), 'available': _automation_scheduler is not None}
+
+@contextmanager
+def automation_entry():
+    with _entry_lock:
+        yield _automation_enabled.is_set()
+
+
+def set_automation(running):
+    with _automation_lock:
+        scheduler = _automation_scheduler
+        if scheduler is None:
+            raise TradingBoundaryError('Trading automation is unavailable for this Project.')
+        if running:
+            if not _automation_enabled.is_set():
+                _automation_enabled.set()
+                try:
+                    scheduler.resume_job('quarterly-paper-study-mark')
+                    scheduler.resume_job('ticker-paper-management')
+                except Exception:
+                    _automation_enabled.clear()
+                    scheduler.pause_job('quarterly-paper-study-mark')
+                    scheduler.pause_job('ticker-paper-management')
+                    raise
+            return automation_status()
+        with _entry_lock:
+            _automation_enabled.clear()
+        scheduler.pause_job('quarterly-paper-study-mark')
+        scheduler.pause_job('ticker-paper-management')
+        # A cycle that already entered is allowed to settle before stop returns.
+        with _cycle_lock:
+            pass
+        from app.python_models.trading_broker_observation import stop_paper_trade_updates
+        stop_paper_trade_updates()
+        return automation_status()
 
 
 def observe_open_trade_forecasts(project):
@@ -46,35 +93,53 @@ def observe_open_trade_forecasts(project):
 
 
 def start_forecast_observation():
+    global _automation_scheduler
     project=environ.get('ALPACA_PAPER_ORDER_PROJECT_ID')
     if not project:
         return None
     from apscheduler.schedulers.background import BackgroundScheduler
     from apscheduler.events import EVENT_SCHEDULER_SHUTDOWN
-    from threading import Event
     from app.python_models.trading_broker_observation import stop_paper_trade_updates
     from app.python_models.trading_ticker_lifecycle import monitor_tickers
     from app.python_models.quarterly_paper_study import refresh_quarterly_paper_study
 
+    with _automation_lock:
+        if _automation_scheduler is not None and _automation_scheduler.running:
+            return _automation_scheduler
     scheduler=BackgroundScheduler(timezone=timezone.utc)
     fill_received=Event()
     def wake():
         fill_received.set()
-        if scheduler.running:
+        if scheduler.running and _automation_enabled.is_set():
             scheduler.modify_job('ticker-paper-management',next_run_time=datetime.now(timezone.utc))
     def reconcile():
-        while True:
-            fill_received.clear()
-            monitor_tickers(project,on_fill=wake)
-            if not fill_received.is_set():
-                break
-    scheduler.add_listener(lambda _:stop_paper_trade_updates(),EVENT_SCHEDULER_SHUTDOWN)
-    scheduler.add_job(refresh_quarterly_paper_study,'interval',minutes=15,args=(project,),
-                      id='quarterly-paper-study-mark',next_run_time=datetime.now(timezone.utc),
+        with _cycle_lock:
+            while _automation_enabled.is_set():
+                fill_received.clear()
+                monitor_tickers(project,on_fill=wake)
+                if not fill_received.is_set():
+                    break
+    def refresh():
+        with _cycle_lock:
+            if _automation_enabled.is_set():
+                refresh_quarterly_paper_study(project)
+    def shutdown(_):
+        global _automation_scheduler
+        _automation_enabled.clear()
+        stop_paper_trade_updates()
+        with _automation_lock:
+            if _automation_scheduler is scheduler:
+                _automation_scheduler = None
+    scheduler.add_listener(shutdown,EVENT_SCHEDULER_SHUTDOWN)
+    scheduler.add_job(refresh,'interval',minutes=15,
+                      id='quarterly-paper-study-mark',next_run_time=None,
                       max_instances=1,coalesce=True)
     scheduler.add_job(reconcile,'interval',seconds=3,id='ticker-paper-management',
-                      next_run_time=datetime.now(timezone.utc),max_instances=1,coalesce=True)
+                      next_run_time=None,max_instances=1,coalesce=True)
     scheduler.start()
+    with _automation_lock:
+        _automation_enabled.clear()
+        _automation_scheduler = scheduler
     return scheduler
 
 

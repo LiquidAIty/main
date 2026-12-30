@@ -165,6 +165,37 @@ export function createTradingRouter(deps: Dependencies = {
     }
   });
 
+  router.get('/strategy-definitions', async (req, res) => {
+    try {
+      const projectId = requiredText(req.query.projectId, 'project_id_required');
+      const scope = await requireOwnedProject(req, res, projectId);
+      if (!scope) return undefined;
+      const params = new URLSearchParams({ projectId: scope.projectId });
+      const deckId = optionalText(req.query.deckId);
+      if (deckId) params.set('deckId', deckId);
+      return res.json(await deps.requestRails(`/trading/strategy-definitions?${params}`, { method: 'GET' }));
+    } catch (error) {
+      return res.status(error instanceof PythonRailsHttpError ? error.status : inputStatus(error))
+        .json({ error: error instanceof Error ? error.message : 'strategy_definitions_read_failed' });
+    }
+  });
+
+  router.post('/strategy-definitions', async (req, res) => {
+    try {
+      const projectId = requiredText(req.body?.projectId, 'project_id_required');
+      const scope = await requireOwnedProject(req, res, projectId);
+      if (!scope) return undefined;
+      return res.json(await deps.requestRails('/trading/strategy-definitions', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ projectId: scope.projectId, deckId: requiredText(req.body?.deckId, 'deck_id_required'),
+          name: req.body?.name, rules: req.body?.rules }),
+      }));
+    } catch (error) {
+      return res.status(error instanceof PythonRailsHttpError ? error.status : inputStatus(error))
+        .json({ error: error instanceof Error ? error.message : 'strategy_definition_save_failed' });
+    }
+  });
+
   router.post('/forecast/optimization', async (req, res) => {
     try {
       const projectId = requiredText(req.body?.projectId, 'project_id_required');
@@ -362,6 +393,35 @@ export function createTradingRouter(deps: Dependencies = {
     } catch (error) {
       return res.status(error instanceof PythonRailsHttpError ? error.status : inputStatus(error))
         .json({error:error instanceof Error ? error.message : 'ticker_read_failed'});
+    }
+  });
+
+  router.get('/automation', async (req, res) => {
+    try {
+      const projectId = requiredText(req.query.projectId, 'project_id_required');
+      if (!await requireOwnedProject(req, res, projectId)) return undefined;
+      const params = new URLSearchParams({ projectId, deckId: requiredText(req.query.deckId, 'deck_id_required'),
+        cardId: requiredText(req.query.cardId, 'card_id_required') });
+      return res.json(await deps.requestRails('/trading/automation?' + params, { method: 'GET' }));
+    } catch (error) {
+      return res.status(error instanceof PythonRailsHttpError ? error.status : inputStatus(error))
+        .json({ error: error instanceof Error ? error.message : 'automation_read_failed' });
+    }
+  });
+
+  router.post('/automation', async (req, res) => {
+    try {
+      const projectId = requiredText(req.body?.projectId, 'project_id_required');
+      if (!await requireOwnedProject(req, res, projectId)) return undefined;
+      if (typeof req.body?.running !== 'boolean') throw new Error('running_invalid');
+      return res.json(await deps.requestRails('/trading/automation', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ projectId, deckId: requiredText(req.body?.deckId, 'deck_id_required'),
+          cardId: requiredText(req.body?.cardId, 'card_id_required'), running: req.body.running }),
+      }, { timeoutMs: 300_000 }));
+    } catch (error) {
+      return res.status(error instanceof PythonRailsHttpError ? error.status : inputStatus(error))
+        .json({ error: error instanceof Error ? error.message : 'automation_change_failed' });
     }
   });
 

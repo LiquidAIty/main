@@ -1,6 +1,8 @@
 /**
  * Entity: Main Chat
  * Relationship: Projects Hermes Bot Chat display history and native session events, including Hermes Desktop's display rules and active-turn cancellation.
+ * Entity: Main Attachments
+ * Relationship: Stages composer images and text or Markdown files with Hermes and adds their @file: references beside the unchanged message text in the submitted prompt.
  * Entity: Agent Messaging
  * Relationship: Adds resolved @agent identity context only to the active prompt's Hermes agent-only api_text; Hermes owns message_agent delivery.
  * Entity: Project Knowledge Graph

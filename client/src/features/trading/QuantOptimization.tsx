@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { EquityPoint } from './tradingState';
 import { applicationFetch } from '../../lib/applicationApi';
 import { QuantStudyControls } from './QuantStudyControls';
+import { SavedStrategyPanel } from './SavedStrategyPanel';
 import { CandidateTools, periodLabels, QuantResultsSheet, useCandidates, type Point } from './QuantResultsSheet';
 import { QuantSurface } from './QuantSurface';
 import { useStudyPalette } from './QuantPalette';
@@ -905,7 +906,7 @@ surface?[...Object.keys(native.metrics),...native.parameters].filter(k=>k!=='pro
       const x=metrics.find(k=>goals[k]==='min')??metrics[0],y=metrics.find(k=>k!==x)??'pnl';
       setAxes([x,y,'peak_efficiency','drawdown']);
       setDesign(d?{ticker:d.ticker,bot:across||d.evolution||d.screenBots?.length?'':d.bot+'/long',parameters:{},objectives:goals,limits:d.limits}:{...initial,ticker:design.ticker});
-    }}/></div>}
+    }}/><SavedStrategyPanel scope={{projectId,deckId,cardId}}/></div>}
     </div>
   </section>;
 }

@@ -348,19 +348,7 @@ export async function builderTerminalUrl(profile: string, params: Record<string,
   // Hermes retains the working directory of an existing chat.
   const { cwd: _cwd, ...attachment } = params;
   const url = await host.buildWsUrl('/api/pty', { ...attachment, profile, resume: session.resolved_id || session.id });
-  return { url, sessionId: session.id, channel: new URL(url).searchParams.get('channel') };
-}
-
-export function cardTerminalEvents(channel: string) {
-  const host = hermesWebappHost();
-  const client = new JsonRpcGatewayClient({ replay: false, heartbeatIntervalMs: 0, heartbeatDeadlineMs: 0 });
-  return {
-    client,
-    async connect(signal: AbortSignal) {
-      const url = await host.buildWsUrl('/api/events', { channel });
-      if (!signal.aborted) await client.connect(url);
-    },
-  };
+  return { url, sessionId: session.resolved_id || session.id, channel: new URL(url).searchParams.get('channel') };
 }
 
 export async function onHermesEvent<K extends GatewayEventName>(

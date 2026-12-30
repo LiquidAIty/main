@@ -1,7 +1,7 @@
 // Entity: Agent Builder
-// Relationship: Projects live tool calls, published assistant updates, and goals from Builder's Hermes CLI channel into CodeForest.
+// Relationship: Projects live tool calls, published updates, and goals from Builder's Hermes profile events into CodeForest.
 import {useEffect,useState} from 'react';
-import {cardTerminalEvents,hermesGateway} from '../../hermes/hermesHost';
+import {hermesGateway,hermesProfileClient} from '../../hermes/hermesHost';
 import type {BuilderTerminalConnection} from '../console/AgentTerminalPanel';
 
 type Entry={id:string;name:string;command:string;summary?:string;state:'running'|'complete'|'failed';
@@ -28,8 +28,7 @@ function filesFrom(args:Record<string,unknown>|null|undefined):string[] {
     ...(Array.isArray(args.paths)?args.paths:[])];
   return [...new Set(candidates.filter((value):value is string=>typeof value==='string')
     .map(value=>value.replaceAll('\\','/').replace(/^\.\//,''))
-    .filter(value=>!!value&&!value.startsWith('/')&&!value.includes(':')&&
-      !value.split('/').some(part=>!part||part==='..'||part.startsWith('.'))))].slice(0,24);
+    .filter(value=>!!value&&!value.split('/').some(part=>part==='..'||part.startsWith('.'))))].slice(0,24);
 }
 
 export function updateBuilderActivity(previous:Entry|undefined,payload:Payload,complete:boolean,now:number):Entry {
@@ -52,15 +51,13 @@ export function updateBuilderActivity(previous:Entry|undefined,payload:Payload,c
 
 export default function useCodeForestActivity(profile:string,terminal:BuilderTerminalConnection|null) {
   const sessionId=terminal?.sessionId;
-  const channel=terminal?.channel;
   const [snapshot,setSnapshot]=useState<BuilderActivity>({available:false,commands:[],messages:[],active:0});
   const [nativeGoal,setNativeGoal]=useState<BuilderGoal|null>(null);
   const [nativeTodos,setNativeTodos]=useState<Todo[]>([]);
   useEffect(()=>{
     setNativeGoal(null);setNativeTodos([]);
     setSnapshot({available:false,commands:[],messages:[],active:0});
-    if(!profile||!sessionId||!channel)return;
-    const connection=new AbortController();
+    if(!profile||!sessionId)return;
     let disposed=false;
     let controlVersion=0;
     const entries=new Map<string,Entry>();
@@ -70,7 +67,7 @@ export default function useCodeForestActivity(profile:string,terminal:BuilderTer
       const commands=[...entries.values()].slice(-100);
       setSnapshot({available,commands,messages:[...messages.values()].slice(-100),active:commands.filter(item=>item.state==='running').length});
     };
-    const {client,connect}=cardTerminalEvents(channel);
+    const client=hermesProfileClient(profile);
     const control=(value:Control)=>{
       if(disposed)return;
       const goal=value.goal;
@@ -86,8 +83,10 @@ export default function useCodeForestActivity(profile:string,terminal:BuilderTer
       setNativeTodos(goal.subgoals.map(item=>({content:item.replace(/^[✓○]\s*/,''),status:item.startsWith('✓')?'completed':'pending'})));
     };
     const accept=(event:{session_id?:string;replayed?:boolean;payload?:Payload},complete:boolean)=>{
-      if(event.replayed||event.session_id!==sessionId||!event.payload?.tool_id)return;
+      if(event.session_id!==sessionId||!event.payload?.tool_id)return;
       const payload=event.payload;
+      const prior=entries.get(payload.tool_id);
+      if((event.replayed&&prior)||(!complete&&prior&&prior.state!=='running'))return;
       entries.set(payload.tool_id,updateBuilderActivity(entries.get(payload.tool_id),payload,complete,Date.now()));
       publish(true);
     };
@@ -95,35 +94,46 @@ export default function useCodeForestActivity(profile:string,terminal:BuilderTer
     const stopComplete=client.on('tool.complete',event=>accept(event,true));
     const stopInterim=client.on('message.interim',event=>{
       const {turn_id,segment,text}=event.payload||{};
-      if(event.replayed||event.session_id!==sessionId||!turn_id||!text)return;
+      if(event.session_id!==sessionId||!turn_id||!text)return;
       const id=`${turn_id}:interim:${segment??0}`;
+      if(event.replayed&&messages.has(id))return;
       messages.set(id,{id,kind:'assistant',title:'Builder',text,at:Date.now()});
       publish(true);
     });
     const stopReply=client.on('message.complete',event=>{
       const text=event.payload?.text;
       const turn=event.admission_id||event.seq;
-      if(event.replayed||event.session_id!==sessionId||turn==null||typeof text!=='string'||!text)return;
+      if(event.session_id!==sessionId||turn==null||typeof text!=='string'||!text)return;
       const id=`${turn}:reply`;
+      if(event.replayed&&messages.has(id))return;
       messages.set(id,{id,kind:'assistant',title:'Builder',text,at:Date.now()});
       publish(true);
     });
     const stopControl=client.on('session.control.update',event=>{
-      if(!event.replayed&&event.session_id===sessionId&&event.payload?.control){
+      if(event.session_id===sessionId&&event.payload?.control){
         controlVersion++;
         control(event.payload.control);
       }
     });
     const stopState=client.onState(state=>publish(state==='open'));
-    void connect(connection.signal).catch(()=>publish(false));
+    void hermesGateway(profile).then(()=>publish(true)).catch(()=>publish(false));
+    void hermesGateway(profile).then(gateway=>gateway.request<{events:{type:string;session_id:string;payload:any}[]}>(
+      'session.events.since',{profile,session_id:sessionId,last_seen:0},
+    )).then(replay=>{
+      if(disposed)return;
+      for(const event of replay.events||[]){
+        if(event.session_id!==sessionId)continue;
+        if(event.type==='tool.start')accept(event,false);
+        else if(event.type==='tool.complete')accept(event,true);
+      }
+    }).catch(()=>{});
     const requestedVersion=controlVersion;
     void hermesGateway(profile).then(gateway=>gateway.request<{control:Control}>('session.control.read',{profile,session_id:sessionId}))
       .then(result=>{if(controlVersion===requestedVersion)control(result.control);}).catch(()=>{});
     return ()=>{
-      disposed=true;connection.abort();
+      disposed=true;
       stopStart();stopComplete();stopInterim();stopReply();stopControl();stopState();
-      client.close();
     };
-  },[profile,channel,sessionId]);
+  },[profile,sessionId]);
   return {liveWork:snapshot,nativeGoal,nativeTodos};
 }
