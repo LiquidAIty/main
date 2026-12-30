@@ -58,6 +58,7 @@ const REQUIRED_MIGRATIONS = [
   '077_ticker_qualification_provenance.sql',
   '078_creative_canvas.sql',
   '079_worker_storage.sql',
+  '080_trading_saved_candle_lookup.sql',
 ] as const;
 const OPTIONAL_MIGRATIONS: readonly string[] = [
   '065_optional_agentgraph_records.sql',

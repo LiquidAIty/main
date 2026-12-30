@@ -393,7 +393,7 @@ def _entry_principal_by_session(trades, *, require_session=False):
     return totals
 
 
-def _annual_study_view(root, scope, *, start=None, end=None, result_ids=()):
+def _annual_study_view(root, scope, *, start=None, end=None, result_ids=(), bots_only=False):
     days = scope['scoredSessions']
     start = start or days[0]
     end = end or days[-1]
@@ -418,7 +418,7 @@ def _annual_study_view(root, scope, *, start=None, end=None, result_ids=()):
             name=path.parent.name
             if len(name)==14 and all(c in '0123456789abcdef' for c in name[2:]):
                 modes[name]=name
-        for kind,label in modes.items():
+        for kind,label in (() if bots_only else modes.items()):
             study=_read_report(root,f'counttrader/{symbol}/{kind}/index.json')
             if not study:
                 continue
@@ -475,7 +475,7 @@ def _annual_study_view(root, scope, *, start=None, end=None, result_ids=()):
                     pnl=native['annualNet'], returnRate=native['annualNet']/native['startingCapital'],
                     drawdown=native['drawdownPct']/100, costs=native['fees'], trades=native['completedCycles'],
                     fillCount=native['fills'], replayDate=native.get('replayDate') or days[-1]))
-        for key,bot,saved in _harvest_replays(root,symbol):
+        for key,bot,saved in (() if bots_only else _harvest_replays(root,symbol)):
             points={row['session']:row for row in saved['equity']}
             first,last=days.index(start),days.index(end)
             needed=days[max(0,first-1):last+1]
@@ -499,7 +499,8 @@ def _annual_study_view(root, scope, *, start=None, end=None, result_ids=()):
                details=dict(equity=equity,fills=fills,countHistory=[])))
         if summaries and summaries.get('window')==days and not any(i.startswith(symbol+'/') for i in result_ids):
             published={(r['bot'],r['mode']):r for r in summaries['markets'].get(symbol,[])}
-            planned=[(bot,key,label) for bot in scope['botRoster'] for key,label in scope['modeLabels'][bot].items()]
+            planned=[(bot,key,label) for bot in scope['botRoster'] for key,label in scope['modeLabels'][bot].items()
+                     if not bots_only or key=='base']
             if all((bot,key) in published for bot,key,_ in planned):
                 for bot,key,label in planned:
                     r=published[bot,key]
@@ -510,11 +511,13 @@ def _annual_study_view(root, scope, *, start=None, end=None, result_ids=()):
                         averageHolding=mean(r['holdingSessions']) if r['holdingSessions'] else None))
                 continue
         baseline = (_read_report(root, f'{symbol}-baseline.json') or {}).get('bots', {})
-        compared = (_read_report(root, f'{symbol}-{len(days)}-session-results.json') or {}).get('bots', {})
+        compared = {} if bots_only else (_read_report(root, f'{symbol}-{len(days)}-session-results.json') or {}).get('bots', {})
         for bot in scope['botRoster']:
             name = f'{bot}/long'
             arms = {**baseline.get(name, {}), **compared.get(name, {})}
             for key, mode in scope['modeLabels'][bot].items():
+                if bots_only and key!='base':
+                    continue
                 result_id = f'{symbol}/{bot}/{key}'
                 record = dict(id=result_id, instrument=symbol, bot=bot, mode=mode, modeKey=key, status='pending')
                 rows.append(record)
@@ -577,7 +580,11 @@ def _annual_study_view(root, scope, *, start=None, end=None, result_ids=()):
         dict(id='brusco',name='Brusco opening bias',rules='Existing control using direction of the first completed five-minute candle.'),
     ))
     from app.python_models.trading_backtest import strategy_registry
-    catalog = list(strategy_registry().values())
+    catalog = [] if bots_only else list(strategy_registry().values())
+    if bots_only:
+        for row in rows:
+            if row.get('sessions')==days:
+                row.pop('sessions')
     return dict(id='annual-study', title=f'{len(days)}-session Confidence Trader study',
                 status='completed' if all(row['status'] == 'completed' for row in rows) else 'partial',
                 start=days[0], end=days[-1], sessions=days, rangeStart=start, rangeEnd=end, rows=rows,
@@ -685,7 +692,7 @@ def _annual_candle(root, scope, result_id, day):
     origin, outcome = bars[index - 1:index + 1]
     cutoff = timestamp(origin['availableAfter'])
     overlays, coverage = [], []
-    for model in (orb['roster'] if orb else scope['models'] + scope['volatilityModels']):
+    for model in (() if mode=='base' else orb['roster'] if orb else scope['models'] + scope['volatilityModels']):
         path = (root / 'forecasts' / f'{symbol}-{model}.jsonl').resolve()
         found = None
         if path.is_relative_to(root) and path.is_file():
@@ -706,7 +713,7 @@ def _annual_candle(root, scope, result_id, day):
                              'timeframe','horizon','origin','targets','native','normalized','seconds','forecastId','metrics') if key in found})
             overlays[-1].update(history=[],actual=[outcome])
 
-    report = {} if orb else _read_report(root, f'{symbol}-{len(days)}-session-results.json') or {}
+    report = {} if orb or mode=='base' else _read_report(root, f'{symbol}-{len(days)}-session-results.json') or {}
     name = f'{bot}/long'
     arm = extension or report.get('bots', {}).get(name, {}).get(mode)
     if arm is None and mode == 'base':
@@ -725,7 +732,7 @@ def _annual_candle(root, scope, result_id, day):
                 if measurement:
                     vote.update(prediction=measurement['prediction'], actual=measurement['actual'],
                                 correct=measurement['prediction'] == measurement['actual'])
-    volatility = (_read_report(root, f'{symbol}-volatility-count-active-ledger.json') or {}).get('rows', {})
+    volatility = {} if mode=='base' else (_read_report(root, f'{symbol}-volatility-count-active-ledger.json') or {}).get('rows', {})
     risk = next((value for key,value in volatility.items() if timestamp(key) == cutoff), None)
     target = timestamp(outcome['timestamp'])
     aligned = [row for row in overlays if row.get('targets') and timestamp(row['targets'][0]) == target]
@@ -762,11 +769,13 @@ def _annual_candle(root, scope, result_id, day):
             computeSeconds=saved_harvest.get('processSeconds',0),fills=_harvest_fills(saved_harvest),
             decisions=saved_harvest.get('permissionDecisions',[]),harvests=saved_harvest.get('reductions',[]))
         starting_capital=saved_harvest['equity'][0]['equity']
+    parameters = (arm or {}).get('settings')
     scalp_opening = False
     if orb:
         run_index = _read_report(folder,'index.json')
         summary=run_index['summary']
         settings=run_index.get('settings',{})
+        parameters=settings
         scalp_opening=settings.get('opening_entry_deadline_minutes')==70 or settings.get('short_opening_scalp',False)
         simulation=dict(endingValue=summary['endingEquity'],computeSeconds=0,fills=orb['fills'],
                         decisions=orb['decisions'],assignments=orb.get('assignments',[]))
@@ -776,7 +785,7 @@ def _annual_candle(root, scope, result_id, day):
                 modelRoster=_replay_roster(arm,orb,saved_harvest,count,risk,aligned),
                 resultId=result_id, title=_orb_name(bot) if orb else
                 FROG_HARVEST_LABELS[mode] if saved_harvest else 'Original bot' if extension else scope['modeLabels'][bot][mode],
-                simulation=simulation,capital=starting_capital,countEvidence=count,supercandle=supercandle,
+                simulation=simulation,capital=starting_capital,parameters=parameters,countEvidence=count,supercandle=supercandle,
                 volatilityCount=risk.get('volatilityCount') if risk else None,
                 volatilityModels=risk.get('models', {}) if risk else {},
                 intraday=_saved_intraday_models(root,symbol,day,days,scalp_opening,
@@ -952,7 +961,7 @@ def _quarterly_rows(report):
     return rows
 
 
-def quant_backtests(project,deck,card,run_id=None, *, start=None, end=None, result_ids=(), replay_date=None):
+def quant_backtests(project,deck,card,run_id=None, *, start=None, end=None, result_ids=(), replay_date=None, bots_only=False):
     with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
         authority = _require_forecast_card(cursor,project,deck,card)
         if authority['runtime_profile']!='quant-analyst':
@@ -1000,7 +1009,8 @@ def quant_backtests(project,deck,card,run_id=None, *, start=None, end=None, resu
         if annual_scope and selected=='annual-study':
             if replay_date and len(result_ids) == 1:
                 return {'replay': _annual_candle(annual_root, annual_scope, result_ids[0], replay_date)}
-            return {'runs':choices,'selected':_annual_study_view(annual_root,annual_scope,start=start,end=end,result_ids=result_ids)}
+            return {'runs':choices,'selected':_annual_study_view(annual_root,annual_scope,start=start,end=end,result_ids=result_ids,
+                                                               bots_only=bots_only)}
         if previous and selected=='active-study':
             return {'runs':choices,'selected':_study_view(root,previous)}
         if selected not in saved:

@@ -176,7 +176,8 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
   const [bots,setBots]=useState<string[]>([]);
   const [category,setCategory]=useState('');
   const [timeframe,setTimeframe]=useState('');
-  const [nativeDetail,setNativeDetail]=useState<Detail|null>(null);
+  const [retainedDetail,setNativeDetail]=useState<Detail|null>(null);
+  const detailCache=useRef(new Map<string,Detail>());
   const nativeResult=useMemo<Results|undefined>(()=>{
     const group=native.bundle;
     if(!group)return;
@@ -185,9 +186,9 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
       (!category||r.category===category)&&(!timeframe||r.timeframe===timeframe));
     return {period:[date.first,date.last],markets:Array.from(new Set(group.studies.map(s=>s.definition.ticker))).sort(),
       bots:Array.from(new Set(native.data.map(r=>r.bot))).sort(),rows:trials,parameters:[],metrics:native.metrics,frontier:[],
-      configurations:{},detail:nativeDetail,generations:[],parameterLabels:native.parameterLabels,
+      configurations:{},detail:null,generations:[],parameterLabels:native.parameterLabels,
       studyStatus:group.studies.find(s=>['running','stopping'].includes(s.status))?.status??group.studies[0].status};
-  },[native.bundle,native.data,nativeDetail,native.parameterLabels,markets,bots,surface,category,timeframe,native.metrics]);
+  },[native.bundle,native.data,native.parameterLabels,markets,bots,surface,category,timeframe,native.metrics]);
   const [parallelAxes,setParallelAxes]=useState(['peak_commitment','drawdown','peak_efficiency','pnl']);
   const [plot,setPlot]=useState<SVGSVGElement|null>(null);
   const [plotWidth,setPlotWidth]=useState(720);
@@ -286,9 +287,13 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
   }
   const requestScope=JSON.stringify([projectId,deckId,cardId,studyId,annualProfile,population,design,cohort]);
   useEffect(()=>{setSelectedGroup([]);},[requestScope]);
-  const result=nativeMode?nativeResult:loaded?.scope===requestScope?loaded.response:undefined;
+  const overview=nativeMode?nativeResult:loaded?.response;
+  const result=useMemo(()=>overview?{...overview,detail:retainedDetail}:undefined,[overview,retainedDetail]);
   const names:Record<string,string>={...baseNames,...result?.parameterLabels};
   const nativeOrigin=nativeMode&&solution?native.data.find(r=>r.id===solution):undefined;
+  const detailStudy=String(nativeOrigin?.studyId??studyId);
+  const detailTicker=String(nativeOrigin?.ticker??design.ticker);
+  const detailKey=JSON.stringify([requestScope,nativeMode,detailStudy,detailTicker,solution]);
   function changeNative(){
     select('');inspect(false);setNativeDetail(null);setOverlap([]);setSelectedGroup([]);setError('');
   }
@@ -296,27 +301,45 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
   const axes=bubble?dimensions.map((key,i)=>i===2?colorBy:key):parallelAxes;
   const change=(delta:Partial<Design>)=>{select('');setOverlap([]);setSelectedGroup([]);setDesign({...design,...delta});};
   useEffect(()=>{
-    if(nativeMode&&!nativeOrigin){setBusy(false);return;}
+    if(nativeMode){setBusy(false);return;}
     const controller=new AbortController(); setBusy(true);setError('');
     (async()=>{
       try {
         const response=await applicationFetch('/api/trading/forecast/optimization',{method:'POST',credentials:'include',
-          headers:{'Content-Type':'application/json'},body:JSON.stringify(nativeOrigin?
-            {projectId,deckId,cardId,studyId:nativeOrigin.studyId,solution,ticker:nativeOrigin.ticker,population:'all',cohort:'training'}:
-            {projectId,deckId,cardId,...design,annualProfile,population,cohort,solution,studyId:studyId||null}),signal:controller.signal});
+          headers:{'Content-Type':'application/json'},body:JSON.stringify({projectId,deckId,cardId,...design,
+            annualProfile,population,cohort,studyId:studyId||null}),signal:controller.signal});
         const payload=await response.json();
         if(!response.ok)throw new Error(payload.error||'Could not read the optimization study.');
-        if(!controller.signal.aborted){
-          if(nativeOrigin){
-            if(payload.detail?.simulation?.id!==solution)throw new Error('Saved backtest details unavailable.');
-            setNativeDetail(payload.detail);
-          }else setLoaded({scope:requestScope,response:payload});
-        }
+        if(!controller.signal.aborted)setLoaded({scope:requestScope,response:payload});
       }catch(e){if(!controller.signal.aborted)setError(e instanceof Error?e.message:'Study unavailable.');}
       finally{if(!controller.signal.aborted)setBusy(false);}
     })();
     return ()=>controller.abort();
-  },[projectId,deckId,cardId,design,solution,refresh,studyId,cohort,requestScope,annualProfile,population,nativeOrigin,nativeMode]);
+  },[projectId,deckId,cardId,design,refresh,studyId,cohort,requestScope,annualProfile,population,nativeMode]);
+  const [detailBusy,setDetailBusy]=useState(false);
+  useEffect(()=>{
+    if(!solution||(nativeMode&&!detailStudy))return;
+    const cached=detailCache.current.get(detailKey);
+    if(cached){setNativeDetail(cached);setDetailBusy(false);return;}
+    const controller=new AbortController();
+    setDetailBusy(true);setError('');
+    void applicationFetch('/api/trading/forecast/optimization',{method:'POST',credentials:'include',signal:controller.signal,
+      headers:{'Content-Type':'application/json'},body:JSON.stringify({projectId,deckId,cardId,...(nativeMode?{}:design),
+        annualProfile,population:nativeMode?'all':population,cohort:nativeMode?'training':cohort,studyId:detailStudy||null,
+        ticker:detailTicker,solution,detailOnly:true})}).then(async response=>{
+      const payload=await response.json();
+      if(!response.ok||payload.detail?.simulation?.id!==solution)throw new Error(payload.error||'Saved simulation details unavailable.');
+      if(controller.signal.aborted)return;
+      const detail=payload.detail as Detail;
+      if(!detail.simulation.studyId){
+        if(detailCache.current.size>=12)detailCache.current.delete(detailCache.current.keys().next().value!);
+        detailCache.current.set(detailKey,detail);
+      }
+      setNativeDetail(detail);
+    }).catch(cause=>{if(!controller.signal.aborted)setError(cause instanceof Error?cause.message:'Saved simulation unavailable.');})
+      .finally(()=>{if(!controller.signal.aborted)setDetailBusy(false);});
+    return ()=>controller.abort();
+  },[projectId,deckId,cardId,solution,detailKey,detailStudy,detailTicker,design,annualProfile,population,cohort,nativeMode]);
   useEffect(()=>{
     if(nativeMode||!studyId||!['running','stopping'].includes(result?.studyStatus??'')||busy||error||inspecting&&solution)return;
     const timer=window.setTimeout(()=>setRefresh(v=>v+1),4000);
@@ -508,7 +531,7 @@ surface?[...Object.keys(native.metrics),...native.parameters].filter(k=>k!=='pro
       setStudyId('');
     }
   }
-  const studyControl=nativeMode&&<select aria-label="Saved study" value={native.bundle?.id} onChange={e=>{
+  const studyControl=nativeMode&&<select aria-label="Saved study" value={native.choice} onChange={e=>{
           changeNative();setMarkets([]);setBots([]);setCategory('');setTimeframe('');native.choose(e.target.value);
         }}>{native.catalog.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select>;
   const tableFilters=nativeMode&&result&&<>
@@ -828,10 +851,10 @@ surface?[...Object.keys(native.metrics),...native.parameters].filter(k=>k!=='pro
         {result.detail?.simulation.id!==solution&&<>
           {selectedPoint&&<><h3>{pointName(selectedPoint)}</h3>
             <p>Net P&amp;L {displayValue('pnl',selectedPoint.pnl)} · Drawdown {format('drawdown',selectedPoint.drawdown)}</p></>}
-          <p role="status">{error||(busy?'Reading saved simulation…':'No further details returned for this simulation.')}</p>
+          <p role="status">{error||(detailBusy?'Reading saved simulation…':'No further details returned for this simulation.')}</p>
         </>}
-      {result.detail&&result.detail.simulation.id===solution&&<section className="lab-inspector"><div className="lab-heading"><h3>{pointName(result.detail.simulation)}</h3>
-        {typeof result.detail.simulation.studyId==='string'&&!result.archivedDemo&&result.detail.eligibility?.eligibleForValidation&&<button onClick={async()=>{
+      {result.detail&&<section className="lab-inspector"><div className="lab-heading"><h3>{pointName(result.detail.simulation)}</h3>
+        {result.detail.simulation.id===solution&&typeof result.detail.simulation.studyId==='string'&&!result.archivedDemo&&result.detail.eligibility?.eligibleForValidation&&<button onClick={async()=>{
           try{
             const r=await applicationFetch('/api/trading/forecast/optimization',{method:'POST',credentials:'include',
               headers:{'Content-Type':'application/json'},body:JSON.stringify({projectId,deckId,cardId,action:'save_solution',studyId:result.detail?.simulation.studyId,solution})});
@@ -839,7 +862,7 @@ surface?[...Object.keys(native.metrics),...native.parameters].filter(k=>k!=='pro
             setSavedSolution(studyId+solution);
           }catch(e){setError(e instanceof Error?e.message:'Could not save configuration.');}
         }}>{savedSolution===studyId+solution||result.detail.savedCandidate?.status==='selected_for_validation'?'Saved for validation':'Save candidate for validation'}</button>}
-        <button onClick={()=>exportSolution({design,period:result.period,...result.detail})}>Export solution</button></div>
+        <button disabled={result.detail.simulation.id!==solution} onClick={()=>exportSolution({design,period:result.period,...result.detail})}>Export solution</button></div>
         {result.detail.simulation.accounting&&<p>{result.detail.simulation.accounting} {result.detail.simulation.engineVersion}
           {' · '}{result.detail.simulation.signalSource}</p>}
         <dl className="lab-stats">{primaryStats.map(k=><div key={k}><dt>{metricName(k).replace(' ($)','')}</dt>
@@ -899,7 +922,7 @@ surface?[...Object.keys(native.metrics),...native.parameters].filter(k=>k!=='pro
       reference={{ticker:design.ticker==='*'?String(result?.detail?.simulation.ticker||result?.markets[0]||''):design.ticker||result?.markets[0]||'',bot:result?.detail?.simulation.bot||design.bot,
         settings:result?.archivedDemo&&result.detail&&!result.detail.simulation.original?result.detail.configuration:undefined}} onOpen={(id,d,across,profile)=>{
       if(profile)setAnnualProfile(profile);
-      setStudyId(id);setCohort(null);setGeneration('');setStrategyMode('all');select('');setSelectedGroup([]);setError('');setLoaded(undefined);setOverlap([]);setView('Bubble chart');
+      setStudyId(id);setCohort(null);setGeneration('');setStrategyMode('all');select('');setSelectedGroup([]);setError('');setOverlap([]);setView('Bubble chart');
       setDisplayPopulation('upper');setRank({key:'pnl',ascending:false});
       const goals=d&&!across?d.objectives:initial.objectives;
       const metrics=Object.keys(goals);

@@ -103,9 +103,30 @@ function useReadings(scope:string, history:ForecastBar[], choices:Choice[], volu
   return {data:current?.data,error:current?.error,retry:()=>setResponse(undefined)};
 }
 
-export function useIndicatorSheet(scope:string, bars:ForecastBar[], enabled:boolean, open:boolean,forecast?:Forecast) {
-  const [choices,setChoices]=useState<Choice[]>(()=>new URLSearchParams(window.location.search).get('optionsDemo')==='reversion'?
+export function useIndicatorSheet(scope:string, bars:ForecastBar[], enabled:boolean, open:boolean,forecast?:Forecast,
+  strategy?:Record<string,unknown>, engine?:string) {
+  const [preferences,setChoices]=useState<Choice[]>(()=>new URLSearchParams(window.location.search).get('optionsDemo')==='reversion'?
     defaults.map(c=>['bands','rsi'].includes(c.id)?{...c,place:'price'}:c):defaults);
+  const choices=useMemo(()=>{
+    if(!strategy&&!engine)return preferences;
+    const payload=strategy??{};
+    const settings=(payload.settings??payload) as Record<string,unknown>;
+    const ruleSet=settings.strategy as {entry?:{rules?:{indicator:string;length?:number;level?:number}[]};
+      exit?:{rules?:{indicator:string;length?:number;level?:number}[]};indicators?:{indicator:string;length?:number;level?:number}[]}|undefined;
+    const rules=[...ruleSet?.entry?.rules??[],...ruleSet?.exit?.rules??[],...ruleSet?.indicators??[]];
+    const aliases:Record<string,string>={bollinger_middle:'bands',bollinger_width:'bands',anchored_vwap:'vwap',
+      macd_histogram:'macd',atr_stop:'atr'};
+    const name=String(payload.engine??payload.bot??engine??'').split('/')[0];
+    return preferences.map(choice=>{
+      const rule=rules.find(item=>(aliases[item.indicator]??item.indicator)===choice.id);
+      const nativeLength=choice.id==='donchian'&&['frogtrader','channel_20_10'].includes(name)?settings.donchianEntryLength:
+        choice.id==='supertrend'&&name==='supertrend_long'?settings.trendLength:undefined;
+      if(!rule&&typeof nativeLength!=='number')return choice;
+      return {...choice,place:choice.place??'price',length:rule?.length??(typeof nativeLength==='number'?nativeLength:choice.length),
+        multiplier:choice.id==='bands'?rule?.level??choice.multiplier:
+          choice.id==='supertrend'&&typeof settings.trendMultiplier==='number'?settings.trendMultiplier:choice.multiplier};
+    });
+  },[preferences,strategy,engine]);
   const [selected,setSelected]=useState('ema');
   const [inspect,setInspect]=useState(false);
   const [style,setStyle]=useState<ChartType>('standard');
@@ -114,8 +135,10 @@ export function useIndicatorSheet(scope:string, bars:ForecastBar[], enabled:bool
     ({timestamp,availableAfter,open,high,low,close,volume})) : [],[active,bars]);
   const first=forecast?.samplePaths?.[0]?.points[0]?.timestamp;
   const causal=useMemo(()=>first?history.filter(b=>Date.parse(b.timestamp)<Date.parse(first)):history,[history,first]);
-  const price=useReadings(scope,causal,choices,false,style==='heikin',forecast?.samplePaths);
-  const volume=useReadings(scope,history,choices,true,false);
+  const placedPrice=useMemo(()=>open?choices:choices.filter(c=>c.place==='price'),[choices,open]);
+  const placedVolume=useMemo(()=>choices.filter(c=>c.volume&&c.place==='volume'),[choices]);
+  const price=useReadings(scope,placedPrice.length||style==='heikin'?causal:[],placedPrice,false,style==='heikin',forecast?.samplePaths);
+  const volume=useReadings(scope,placedVolume.length?history:[],placedVolume,true,false);
   const columns=useMemo(()=>choices.flatMap(c=>{
     const fromVolume=c.volume && c.place==='volume';
     const data=fromVolume ? volume.data : price.data;

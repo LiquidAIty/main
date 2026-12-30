@@ -326,15 +326,15 @@ def _submit_prepared(assignment,observer,episode,now,permitted):
     return True
 
 
-def manage_paper_scalp(assignment, observer, *, symbol, available_cash, now, stale_seconds):
-    return _manage(assignment,observer,symbol,available_cash,now,stale_seconds,is_long=False)
+def manage_paper_scalp(assignment, observer, *, symbol, available_cash, now, stale_seconds, observe_only=False):
+    return _manage(assignment,observer,symbol,available_cash,now,stale_seconds,is_long=False,observe_only=observe_only)
 
 
-def manage_paper_long(assignment, observer, *, symbol, available_cash, now, stale_seconds):
-    return _manage(assignment,observer,symbol,available_cash,now,stale_seconds,is_long=True)
+def manage_paper_long(assignment, observer, *, symbol, available_cash, now, stale_seconds, observe_only=False):
+    return _manage(assignment,observer,symbol,available_cash,now,stale_seconds,is_long=True,observe_only=observe_only)
 
 
-def _manage(assignment,observer,symbol,available_cash,now,stale_seconds,*,is_long):
+def _manage(assignment,observer,symbol,available_cash,now,stale_seconds,*,is_long,observe_only=False):
     if not getattr(observer.broker,'is_paper',False):
         raise TradingBoundaryError('paper_scalp_requires_paper_account')
     api=observer.broker.api
@@ -375,6 +375,9 @@ def _manage(assignment,observer,symbol,available_cash,now,stale_seconds,*,is_lon
         episode.cutoff=min(episode.cutoff,strategy_cutoff) if assignment.get('scalpState') else strategy_cutoff
     if close.date() == start.date():
         episode.cutoff=min(episode.cutoff,close-timedelta(minutes=30))
+    if observe_only:
+        _reconcile(assignment,episode,api,now)
+        return _write(assignment,episode)
     if assignment.get('exitRequested'):
         episode._exit('ticker-exit')
     elif not is_long and paper_signal(assignment,symbol,now).get('primaryValid') is False:

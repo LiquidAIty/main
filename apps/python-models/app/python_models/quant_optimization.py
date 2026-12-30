@@ -13,6 +13,7 @@ from pathlib import Path
 from psycopg.rows import dict_row
 from pydantic import BaseModel, ConfigDict, Field
 from typing import Literal
+from uuid import UUID
 
 from app.python_models.postgres import connect_postgres
 from app.python_models.quant_backtests import ANNUAL_STUDY, _attached_study, _read_report
@@ -40,6 +41,8 @@ class BotLookup(BaseModel):
     ticker: str = ''
     mode: str = ''
     resultId: str = Field(default='', max_length=200)
+    studyIds: list[UUID] = Field(default_factory=list, max_length=250)
+    previewOnly: bool = False
 
 
 def annual_candle_controls(cursor, project, deck, ticker, root, scope, result_id):
@@ -218,9 +221,39 @@ def saved_comparison(project, deck, card, mode, *, symbol='', timeframe='', firs
         return report
 
 
-def ticker_results(project, deck, card, ticker='', mode='', result_id='', *, include_memory=False):
+def ticker_results(project, deck, card, ticker='', mode='', result_id='', *, include_memory=False,
+                   study_ids=(), preview_only=False):
     with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cur:
         _require_forecast_card(cur,project,deck,card,write=False,grant='trading.get_backtest')
+        if preview_only:
+            attached, _ = _attached_study(project)
+            if not attached:
+                return {'replay':None}
+            root = (attached.parent / ANNUAL_STUDY).resolve()
+            scope = _read_report(root,'scope.json') if root.parent==attached.parent else None
+            if not scope:
+                return {'replay':None}
+            ticker = ticker.strip().upper() or scope['symbols'][0]
+            days = scope['scoredSessions']
+            market = _read_report(root,f'market/{ticker}-daily.json') if ticker in scope['symbols'] else None
+            if not market or 'base' not in scope['modeLabels'].get('buy_and_hold',{}):
+                return {'ticker':ticker,'replay':None}
+            history = [bar for bar in market['rows'] if bar['session']<days[-1]][-60:]
+            return {'ticker':ticker,'replay':dict(resultId=f'{ticker}/buy_and_hold/base',symbol=ticker,
+                        date=days[-1],sessions=days,previewHistory=history)}
+        if study_ids:
+            cur.execute("""SELECT r.lifecycle_run_id AS id, coalesce(r.data_provenance->>'control',r.status) AS status,
+                r.data_provenance->'definition' AS definition,
+                (SELECT coalesce(jsonb_agg(jsonb_build_object('id',e->'id','status',e->'status','metrics',e->'metrics',
+                    'phase',e->'phase','family',e->'genome'->'category','genes',e->'genome'->'genes',
+                    'parameters',e->'genome'->'parameters') ORDER BY ord),'[]')
+                 FROM jsonb_array_elements(r.lifecycle_events) WITH ORDINALITY AS events(e,ord)
+                 WHERE e->>'status'='completed' AND e->>'phase' IS DISTINCT FROM 'validation') AS candidates
+                FROM ag_catalog.trading_lifecycle_runs r JOIN ag_catalog.agent_card_revisions rev ON rev.revision_id=r.card_revision_id
+                WHERE r.project_id=%s AND r.deck_id=%s AND rev.runtime_profile='quant-analyst' AND r.mode='workbench'
+                AND r.data_provenance->>'format'='quant.count-study.v1' AND r.data_provenance->'definition'->>'ticker'=%s
+                AND r.lifecycle_run_id=ANY(%s) ORDER BY r.created_at DESC""", (project,deck,ticker,list(study_ids)))
+            return {'studies':cur.fetchall()}
         attached,_=_attached_study(project)
         if not attached: raise TradingBoundaryError('No saved annual market study is attached to this Project.')
         root=(attached.parent/ANNUAL_STUDY).resolve()
@@ -325,6 +358,7 @@ class DesignQuery(BaseModel):
     countMode: str = ''
     limits: dict[str, tuple[float | None, float | None]] = Field(default_factory=dict, max_length=24)
     solution: str = Field(default='', max_length=250)
+    detailOnly: bool = False
 
 
 def frontier(rows, objectives):
@@ -397,7 +431,7 @@ def receipt_metrics(event,capital):
 
 
 @lru_cache(maxsize=6)
-def _annual_fill_metrics(database, ticker, modes, closes, capital, version):
+def _annual_fill_metrics(database, ticker, modes, closes, capital, version, bot='', solution=''):
     measured={}
     # Different policies can execute the same ledger. Only the ordered economic
     # fills share marks within this exact market, capital and database revision.
@@ -407,8 +441,9 @@ def _annual_fill_metrics(database, ticker, modes, closes, capital, version):
     slots=','.join('?' for _ in modes)
     with closing(sqlite3.connect(database.as_uri()+'?mode=ro',uri=True)) as db:
         fills=db.execute(f'''SELECT f.simulation,f.side,f.quantity,f.price,f.fee AS tradeCost,f.session FROM fill f
-            JOIN simulation s ON s.id=f.simulation WHERE s.ticker=? AND s.mode IN ({slots}) ORDER BY f.simulation,f.session,
-            CAST(substr(f.id,length(f.simulation)+2) AS INTEGER)''',(ticker,*modes))
+            JOIN simulation s ON s.id=f.simulation WHERE s.ticker=? AND s.mode IN ({slots})
+            {'AND s.bot=?' if bot else ''} {'AND s.id=?' if solution else ''} ORDER BY f.simulation,f.session,
+            CAST(substr(f.id,length(f.simulation)+2) AS INTEGER)''',(ticker,*modes,*([bot] if bot else []),*([solution] if solution else [])))
         for key,group in groupby(fills,key=lambda f:f[0]):
             ledger=tuple(f[1:] for f in group)
             if ledger in ledgers:
@@ -464,6 +499,8 @@ def explore(root: Path, query: DesignQuery):
     if not manifest:
         raise TradingBoundaryError('This study has no saved optimization definition.')
     if query.ticker=='*':
+        if query.detailOnly and query.solution.split('/')[0] in manifest['symbols']:
+            return explore(root,query.model_copy(update={'ticker':query.solution.split('/')[0]}))
         markets=[explore(root,query.model_copy(update={'ticker':t})) for t in manifest['symbols']]
         view=dict(markets[0])
         view['rows']=[r for market in markets for r in market['rows']]
@@ -506,9 +543,11 @@ def explore(root: Path, query: DesignQuery):
                      if bar['session'] in dates)
         if len(closes)!=len(dates): raise TradingBoundaryError('Incomplete closing-price history for this study.')
         wal=database.with_name(database.name+'-wal')
+        chosen=query.solution if query.detailOnly else ''
         measures=_annual_fill_metrics(database,ticker,tuple(configurations),closes,capital,
-            (database.stat().st_mtime_ns,wal.stat().st_mtime_ns if wal.is_file() else None))
-        candidates = db.execute('SELECT * FROM simulation WHERE ticker=? ORDER BY bot,mode', (ticker,))
+            (database.stat().st_mtime_ns,wal.stat().st_mtime_ns if wal.is_file() else None),query.bot,chosen)
+        candidates = db.execute('SELECT * FROM simulation WHERE ticker=?' + (' AND id=?' if chosen else ' ORDER BY bot,mode'),
+                                (ticker,chosen) if chosen else (ticker,))
         references={r['bot'].removesuffix('/long'):r['pnl'] for r in db.execute(
             "SELECT bot,pnl FROM simulation WHERE ticker=? AND mode='base'",(ticker,))}
         rows = []
@@ -554,7 +593,7 @@ def explore(root: Path, query: DesignQuery):
                               validation='Annual historical comparison; independent qualification has not been established.',
                               months=[dict(r) for r in db.execute('SELECT month,pnl,equity FROM month WHERE simulation=? ORDER BY month', (item['id'],))],
                               fills=[dict(r) for r in db.execute('SELECT order_id,session,side,quantity,price,fee FROM fill WHERE simulation=? ORDER BY session,id', (item['id'],))])
-        generations = [dict(r) for r in db.execute('''SELECT train_end,generation,count(*) AS evaluated,
+        generations = [] if chosen else [dict(r) for r in db.execute('''SELECT train_end,generation,count(*) AS evaluated,
             sum(pareto) AS pareto,max(pnl) AS bestPnl FROM evolution_population WHERE ticker=?
             GROUP BY train_end,generation ORDER BY train_end,generation''', (ticker,))]
     profile={}
@@ -607,11 +646,14 @@ def quant_optimization(query: DesignQuery, *, frontier_only=False):
     def read(study_id, campaign=None):
         return study_action(StudyRequest(action='read',projectId=query.projectId,deckId=query.deckId,
             cardId=query.cardId,ownerUserId=query.ownerUserId,studyId=study_id),
-            overview=not query.solution, campaign=campaign, frontier_only=frontier_only)
+            overview=not query.solution or query.detailOnly, campaign=campaign, frontier_only=frontier_only,
+            detail_receipt=query.solution if query.detailOnly else '')
 
     if query.studyId:
         study=read(query.studyId)
         view=saved_view(study,query,frontier_only=frontier_only)
+        if query.detailOnly:
+            return {'detail':view['detail']}
         d=study['design']['definition']
         def progress(v):
             return dict(status=v['studyStatus'],expected=v['expected'],settled=v['settled'],
@@ -646,6 +688,8 @@ def quant_optimization(query: DesignQuery, *, frontier_only=False):
             scope=(query.projectId,query.deckId,query.cardId)
             _,annual=annual_campaign_members(cursor,scope,_read_report(root,'scope.json'))
     view=explore(root,query)
+    if query.detailOnly and view.get('detail'):
+        return {'detail':view['detail']}
     view.update(accountBasis='Separate cash accounts',combinedMarkets=True)
     ticker=query.ticker or view['markets'][0]
     markets=annual if ticker=='*' else {ticker:annual[ticker]} if ticker in annual else {}
@@ -665,7 +709,7 @@ def quant_optimization(query: DesignQuery, *, frontier_only=False):
         if 'coverage' in view:
             view['coverage']['originals']+=len(new_originals)
             view['coverage']['profitableOriginals']+=sum(pnl>0 for pnl in new_originals.values())
-    return view
+    return {'detail':view['detail']} if query.detailOnly else view
 
 
 def merge_result_views(primary, supplements, query):

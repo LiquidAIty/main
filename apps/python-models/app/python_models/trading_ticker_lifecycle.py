@@ -102,6 +102,98 @@ def _assignment(ticker_id,strategy,sleeve,run_id,budget,exit_plan):
                 entryOrder=None,exitOrders=[],settlements=[],createdAt=_now().isoformat())
 
 
+def automation_assignments(project, deck, card, ids=None, running=None):
+    """Read assigned bots or atomically change their automation flags without contacting the broker."""
+    with connect_postgres(autocommit=False) as db, db.cursor(row_factory=dict_row) as cur:
+        if ids is not None:
+            _lock(cur, project)
+            _trade_authority(cur, project, deck, card)
+        cur.execute("""SELECT * FROM ag_catalog.trading_ticker_mandates
+            WHERE project_id=%s AND deck_id=%s AND trader_card_id=%s AND status!='closed' ORDER BY symbol""",
+            (project, deck, card))
+        rows = cur.fetchall()
+        eligible = [(row, a) for row in rows for a in row['assignments'] if _assigned_bot(a)]
+        if ids is not None:
+            requested = {str(identifier) for identifier in ids}
+            if not requested <= {a['assignmentId'] for _, a in eligible}:
+                raise TradingBoundaryError('An assignment changed. Refresh Bots and try again.')
+            changed = {}
+            for row, a in eligible:
+                if a['assignmentId'] in requested and running != (not a.get('automationPaused', False)):
+                    a['automationPaused'] = not running
+                    changed[row['ticker_id']] = row
+            for row in changed.values():
+                _save(cur, row)
+        return [_automation_assignment(row, a) for row, a in eligible]
+
+
+def _assigned_bot(a):
+    return (a['strategy'] != 'retained_core' and a['status'] not in TERMINAL and
+            (a.get('openQuantity', 0) > 0 or a['status'] in ('qualified', 'waiting_for_entry', 'working', 'risk_blocked')))
+
+
+def _automation_assignment(row, a, *, detail=False):
+    result = dict(id=a['assignmentId'], instrument=row['symbol'], strategy=a['strategy'],
+                  bot=(a.get('backtestWork') or {}).get('botName') or a['strategy'], status=a['status'],
+                  running=not a.get('automationPaused', False), openQuantity=a.get('openQuantity', 0),
+                  timeframe='5Min' if a['sleeve'] in ('scalp', 'intraday') else '1Day',
+                  lastDecision=a.get('lastDecision'), error=a.get('error'))
+    if not detail:
+        return result
+    from app.python_models.managed_scalp import ENTRY_STAGES
+
+    source = a.get('optimizationSource') or {}
+    parameters = {key: value for key, value in (
+        ('strategy', source.get('effectiveSettings')), ('intraday', a.get('scalpSettings')),
+        ('allocationPercent', source.get('baseAllocationPercent')), ('budgetUsd', a.get('budgetUsd')),
+        ('exitPlan', a.get('exitPlan')), ('costs', a.get('costs')),
+    ) if value is not None}
+    receipts = [(a.get('entryOrder') or {}, 'entry'), *((r, 'exit') for r in a.get('exitOrders', ())),
+                *((r, 'entry' if r.get('stage') in ENTRY_STAGES else 'exit')
+                  for r in a.get('scalpOrders', ()))]
+    fills = [dict(orderId=r['orderId'], timestamp=r['filledAt'], symbol=r.get('symbol') or row['symbol'],
+                  side=r['side'], price=float(r['averageFillPrice']), quantity=r['filledQuantity'],
+                  orderType=r.get('orderType'), action=action)
+             for receipt, action in receipts for r in (receipt.get('legs') or [receipt])
+             if r.get('filledQuantity') and r.get('averageFillPrice') is not None and r.get('filledAt')]
+    fills.sort(key=lambda fill: fill['timestamp'])
+    return dict(result, parameters=parameters, fills=fills, signal=a.get('nativeDecision'))
+
+
+def read_automation_assignment(project, deck, card, identifier):
+    with connect_postgres() as db, db.cursor(row_factory=dict_row) as cur:
+        cur.execute("""SELECT symbol, a AS assignment FROM ag_catalog.trading_ticker_mandates,
+            LATERAL jsonb_array_elements(assignments) a
+            WHERE project_id=%s AND deck_id=%s AND trader_card_id=%s AND status!='closed'
+              AND a->>'assignmentId'=%s""", (project, deck, card, str(identifier)))
+        row = cur.fetchone()
+        if not row or not _assigned_bot(row['assignment']):
+            raise TradingBoundaryError('This bot assignment is no longer active.')
+        a = row['assignment']
+        detail = _automation_assignment(row, a, detail=True)
+        source = a.get('optimizationSource') or {}
+        study = source.get('studyId')
+        feed = a.get('marketFeed')
+        history = []
+        if study and detail['timeframe']=='1Day':
+            cur.execute("""SELECT data_provenance->'screenBars' AS history
+                FROM ag_catalog.trading_lifecycle_runs WHERE lifecycle_run_id=%s AND project_id=%s AND deck_id=%s
+                AND data_provenance->'definition'->>'ticker'=%s
+                AND data_provenance->'definition'->>'marketFeed'=%s""", (study, project, deck, row['symbol'], feed))
+            history = (cur.fetchone() or {}).get('history') or []
+        cur.execute("""SELECT payload->'history' AS history, payload#>>'{marketData,feed}' AS feed
+            FROM ag_catalog.trading_forecasts WHERE project_id=%s AND deck_id=%s
+              AND payload#>>'{marketData,symbol}'=%s AND payload#>>'{marketData,timeframe}'=%s
+              AND (%s::text IS NULL OR payload#>>'{marketData,feed}'=%s)
+              AND jsonb_typeof(payload->'history')='array' AND payload->'history'!='[]'::jsonb
+            ORDER BY created_at DESC LIMIT 1""", (project, deck, row['symbol'], detail['timeframe'], feed, feed))
+        saved = cur.fetchone()
+        if saved:
+            history = sorted({bar['timestamp']: bar for bar in [*history, *saved['history']]}.values(),
+                             key=lambda bar: bar['timestamp'])
+        return dict(detail, history=history[-400:], feed=feed or (saved or {}).get('feed'))
+
+
 def _intent_key(assignment,stage):
     return 'liq-tkr-'+UUID(_id(assignment['assignmentId'],stage)).hex
 
@@ -1939,6 +2031,10 @@ def _advance_one(cur,project,deck,row,a,observer,*,action,actor):
         if a['status'] not in TERMINAL and (action=='close' or row['status']=='exit_requested'):
             a.update(status='withdrawn',reservedCashUsd=0.,reservedShares=0)
         return False
+    paused = a.get('automationPaused', False) and action != 'close' and row['status'] != 'exit_requested'
+    if paused and a['sleeve'] not in ('scalp', 'intraday'):
+        _reconcile(cur,project,row,a,api)
+        return False
     if a.get('oneShare') and action=='execute' and not a.get('traderApproval') and not a.get('entryOrder'):
         raise TradingBoundaryError('ticker_trader_must_confirm_exact_budget')
     if a['strategy']=='count_intraday' and not a.get('scalpState') and not a.get('scalpOrders') and not a.get('openQuantity'):
@@ -1954,6 +2050,12 @@ def _advance_one(cur,project,deck,row,a,observer,*,action,actor):
         if a.get('accountId') and a['accountId']!=str(hedge_account.id):
             raise TradingBoundaryError('ticker_sleeve_paper_account_changed')
         a['accountId']=str(hedge_account.id)
+        manage=manage_paper_scalp if a['strategy']=='managed_scalp' else manage_paper_long
+        if paused:
+            if a.get('scalpState') or a.get('scalpOrders') or a.get('scalpPrepared'):
+                manage(a,hedge,symbol=row['symbol'],available_cash=0,now=_now(),
+                       stale_seconds=settings['staleDataSeconds'],observe_only=True)
+            return False
         a['exitRequested']=action=='close' or row['status']=='exit_requested'
         if a['exitRequested'] and not a.get('scalpOrders') and not a.get('scalpPrepared') and not a.get('openQuantity'):
             a.update(status='withdrawn',reservedCashUsd=0.,reservedShares=0)
@@ -1999,7 +2101,6 @@ def _advance_one(cur,project,deck,row,a,observer,*,action,actor):
             a['budgetUsd']=float(_amount(count['referencePrice'])*sizing['quantity'])
             a['executionRiskPolicy'].update(assignmentBudgetUsd=a['budgetUsd'],
                                          permittedLossUsd=float(assignment_loss_budget(settings,a['budgetUsd'])))
-        manage=manage_paper_scalp if a['strategy']=='managed_scalp' else manage_paper_long
         manage(a,hedge,symbol=row['symbol'],available_cash=capacity,now=_now(),stale_seconds=settings['staleDataSeconds'])
         if a['openQuantity']==0 and not a['exitRequested']:
             intents=a.get('transferIntents',[]) if a['strategy']=='managed_scalp' else []
@@ -2088,6 +2189,8 @@ def _finish_status(row):
             item.update({key:prior[key] for key in ('cashBasket','automaticEntry','accountId','optimizationSource',
                 'qualifiedBy','qualificationSource','orderInstruction','backtestWork','projectId','deckId',
                 'executionEngine','marketFeed','costs','side')})
+            if prior.get('automationPaused'):
+                item['automationPaused'] = True
             item.update(assignmentId=_id(prior['assignmentId'],'next'),previousAssignmentId=prior['assignmentId'],
                         closedSession=_now().astimezone(NY).date().isoformat(),reentryBudgetUsd=prior['budgetUsd'],
                         status='waiting_for_entry',lastDecision='waiting_for_next_native_entry')
@@ -2153,6 +2256,9 @@ def _operate(project,deck,trader,symbol,action,assignment_id,actor,observer=None
             row=_row(cur,project,deck,symbol)
             a=next(x for x in row['assignments'] if x['assignmentId']==identifier)
             if not a.get('prepared') or a['status'] in TERMINAL:
+                continue
+            if a.get('automationPaused') and (a['prepared']['stage']=='entry' or
+                    action!='close' and row['status']!='exit_requested'):
                 continue
             if row['status']=='exit_requested' and a['prepared']['stage']=='entry':
                 continue

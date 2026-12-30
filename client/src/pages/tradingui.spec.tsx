@@ -89,6 +89,42 @@ describe('Trading agent UI', () => {
     new URL(visibleChart().getAttribute('src')!).hash.slice(1),
   ));
   const readResponse = (url: string | URL | Request) => new Response(JSON.stringify(String(url).includes('/forecasts?') ? { forecasts: [] } : String(url).includes('/history?') ? { history: [], status: 'available' } : snapshot), { status: 200 });
+  it('opens the assigned bot from saved evidence and changes only checked assignments under a stopped master', async () => {
+    let assignments = ['SPY','QQQ'].map((instrument,index)=>({id:`assignment-${index}`,instrument,bot:'channel_20_10',
+      strategy:'channel_20_10',status:index===0?'open':'waiting_for_entry',running:true,openQuantity:index===0?1:0,timeframe:'1Day'}));
+    const fetch=vi.fn(async (url:string|URL|Request,init?:RequestInit)=>{
+      const path=String(url);
+      if(path.includes('assignmentId=assignment-0'))return new Response(JSON.stringify({
+        ...assignments[0],history:[],parameters:{strategy:{donchianEntryLength:20}},fills:[],
+      }));
+      if(path.includes('/api/trading/automation')) {
+        if(init?.method==='POST'){
+          const {assignmentIds,running}=JSON.parse(String(init.body));
+          assignments=assignments.map(row=>assignmentIds.includes(row.id)?{...row,running}:row);
+        }
+        return new Response(JSON.stringify({running:false,available:true,assignments}));
+      }
+      return readResponse(url);
+    });
+    vi.stubGlobal('fetch',fetch);
+    render(<TradingUI symbol="SPY" projectId="project-one" card={trader} forecastCard={trader}/>);
+    fireEvent.click(screen.getByRole('tab',{name:'Bots'}));
+    await screen.findByRole('button',{name:'Open candles for SPY · Turtle'});
+    fireEvent.click(screen.getByRole('checkbox',{name:'Select SPY · Turtle'}));
+    fireEvent.click(screen.getByRole('checkbox',{name:'Select QQQ · Turtle'}));
+    fireEvent.click(screen.getByRole('button',{name:'Stop selected'}));
+    await screen.findByRole('button',{name:'Start SPY · Turtle'});
+    expect(screen.getByRole('button',{name:'Start QQQ · Turtle'})).toBeTruthy();
+    expect(screen.getByText('Automation stopped')).toBeTruthy();
+    expect(fetch.mock.calls.filter(([,init])=>init?.method==='POST').map(([,init])=>JSON.parse(String(init?.body))))
+      .toEqual([{projectId:'project-one',deckId:'deck_builder',cardId:trader.id,running:false,
+        assignmentIds:['assignment-0','assignment-1']}]);
+    fireEvent.click(screen.getByRole('button',{name:'Open candles for SPY · Turtle'}));
+    await screen.findByRole('group',{name:'Assigned bot candle view'});
+    expect(screen.getByText('Executed fills (0)')).toBeTruthy();
+    expect(fetch.mock.calls.some(([url])=>String(url).includes('/forecast/history?'))).toBe(false);
+    expect(fetch.mock.calls.some(([url])=>String(url).includes('/forecast/backtests?'))).toBe(false);
+  });
   it('loads saved and pending results in Quant Backtests and keeps forecast controls with the models', async () => {
     const quant:AgentCardInstance={...trader,id:'quant-one',title:'Quant',
       runtime:{kind:'hermes',mode:'delegate',profile:'quant-analyst'},runtimeOptions:{tools:['backtest_market_bars']}};

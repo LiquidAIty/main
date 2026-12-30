@@ -21,9 +21,9 @@ const usd=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximum
 const percent=new Intl.NumberFormat('en-US',{style:'percent',maximumFractionDigits:2});
 const botName=(id:string)=>id.split('/')[0].replace('channel_20_10','Turtle').replaceAll('_',' ');
 
-export async function readTickerResults(scope:Scope,ticker:string,mode:string,signal:AbortSignal):Promise<Evidence>{
+export async function readTickerResults(scope:Scope,ticker:string,mode:string,signal:AbortSignal,previewOnly=false):Promise<Evidence>{
   const response=await applicationFetch('/api/trading/forecast/optimization',{method:'POST',credentials:'include',signal,
-    headers:{'Content-Type':'application/json'},body:JSON.stringify({...scope,action:'ticker_results',ticker,mode})});
+    headers:{'Content-Type':'application/json'},body:JSON.stringify({...scope,action:'ticker_results',ticker,mode,previewOnly})});
   const value=await response.json();
   if(!response.ok)throw new Error(value.error||'Could not load saved ticker results.');
   return value;

@@ -30,6 +30,7 @@ class AutomationRequest(BaseModel):
     deckId: str
     cardId: str
     running: bool
+    assignmentIds: list[UUID] | None = Field(default=None, min_length=1, max_length=250)
 
 
 def _automation_authority(project, deck, card):
@@ -46,21 +47,30 @@ def _automation_authority(project, deck, card):
 
 
 @router.get('/trading/automation')
-def read_automation(projectId: str, deckId: str, cardId: str):
+def read_automation(projectId: str, deckId: str, cardId: str, assignmentId: UUID | None = None):
     from app.python_models.adaptive_trade_forecasts import automation_status
+    from app.python_models.trading_ticker_lifecycle import automation_assignments, read_automation_assignment
     try:
         _automation_authority(projectId, deckId, cardId)
-        return automation_status()
+        if assignmentId is not None:
+            return read_automation_assignment(projectId, deckId, cardId, assignmentId)
+        return {**automation_status(), 'assignments': automation_assignments(projectId, deckId, cardId)}
     except TradingBoundaryError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
 
 
 @router.post('/trading/automation')
 def change_automation(payload: AutomationRequest):
-    from app.python_models.adaptive_trade_forecasts import set_automation
+    from app.python_models.adaptive_trade_forecasts import automation_status, set_automation
+    from app.python_models.trading_ticker_lifecycle import automation_assignments
     try:
         _automation_authority(payload.projectId, payload.deckId, payload.cardId)
-        return set_automation(payload.running)
+        scope = (payload.projectId, payload.deckId, payload.cardId)
+        if payload.assignmentIds is not None:
+            assignments = automation_assignments(*scope, ids=payload.assignmentIds, running=payload.running)
+            return {**automation_status(), 'assignments': assignments}
+        status = set_automation(payload.running)
+        return {**status, 'assignments': automation_assignments(*scope)}
     except TradingBoundaryError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
 
@@ -175,7 +185,8 @@ def workbench_optimization(payload: StudyRequest | BotLookup | DesignQuery):
         if isinstance(payload, StudyRequest):
             return study_action(payload)
         if isinstance(payload, BotLookup):
-            return ticker_results(payload.projectId,payload.deckId,payload.cardId,payload.ticker,payload.mode,payload.resultId)
+            return ticker_results(payload.projectId,payload.deckId,payload.cardId,payload.ticker,payload.mode,payload.resultId,
+                                  study_ids=payload.studyIds,preview_only=payload.previewOnly)
         return quant_optimization(payload)
     except TradingBoundaryError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
@@ -210,7 +221,8 @@ def save_strategy_definition(draft: StrategyDefinitionDraft):
 
 @router.get('/trading/forecast/backtests')
 def workbench_backtests(projectId: str, deckId: str, cardId: str, runId: str | None = None,
-                        start: str | None = None, end: str | None = None, results: str = '', replayDate: str | None = None):
+                        start: str | None = None, end: str | None = None, results: str = '', replayDate: str | None = None,
+                        botsOnly: bool = False):
     from app.python_models.quant_backtests import quant_backtests
 
     try:
@@ -218,7 +230,7 @@ def workbench_backtests(projectId: str, deckId: str, cardId: str, runId: str | N
         if len(result_ids) > 6 or (replayDate and len(result_ids) != 1):
             raise TradingBoundaryError('Select one replay result or up to five charts and one detailed result.')
         return quant_backtests(projectId, deckId, cardId, runId, start=start, end=end,
-                               result_ids=result_ids, replay_date=replayDate)
+                               result_ids=result_ids, replay_date=replayDate, bots_only=botsOnly)
     except (TradingBoundaryError, ApplicationToolError) as error:
         raise HTTPException(status_code=400,detail=str(error)) from error
     except (KeyError, OSError, ValueError):

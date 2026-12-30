@@ -1051,7 +1051,8 @@ def saved_view(study,query,*,frontier_only=False):
     # The Optimizer's feasible frontier uses measured metrics and constraints.
     # Validation eligibility and opportunity impact require complete accounts.
     reviews = {} if frontier_only else study_comparisons(p,study['receipts'])
-    impact = opportunity_impact(p,study['receipts'],reviews) if query.solution in reviews else {}
+    selected_baseline = reviews.get(query.solution, {}).get('baselineId')
+    impact = opportunity_impact(p,study['receipts'],reviews, baseline_id=selected_baseline) if selected_baseline else {}
     baselines = {event['id']:event['metrics']|{'id':event['id']} for event in study['receipts'] if event['status']=='completed'}
     pilot=p.get('pilot') or {}
     pilot_ids={cell['receipt'] for cells in pilot.get('cells',{}).values() for cell in cells if cell['receipt']}
@@ -1072,6 +1073,7 @@ def saved_view(study,query,*,frontier_only=False):
     for event in study['receipts']:
         if event['status']!='completed': continue
         key=event['id']; choice=choices.get(key,{})
+        if query.detailOnly and key!=query.solution: continue
         if pilot_only and key not in pilot_ids: continue
         config=event.get('effective') if event.get('genome') else choice.get('display',choice.get('effective',{}))
         config=dict(config or {})
@@ -1438,7 +1440,8 @@ def continue_ticker_into_count(cur, study_id, scope, plan):
                 (Jsonb(outcome),study_id))
 
 
-def study_action(req, *, source_turn=None, remaining_originals=None, overview=False, campaign=None, frontier_only=False):
+def study_action(req, *, source_turn=None, remaining_originals=None, overview=False, campaign=None, frontier_only=False,
+                 detail_receipt=''):
     started=monotonic()
     scope=(req.projectId,req.deckId,req.cardId)
     with connect_postgres() as db, db.cursor(row_factory=dict_row) as cur:
@@ -1582,6 +1585,11 @@ def study_action(req, *, source_turn=None, remaining_originals=None, overview=Fa
             # Keep the original event order and read the full record for chart detail.
             receipts = """(SELECT coalesce(json_agg(e - ARRAY['decisions','orders','months'] ORDER BY ord),'[]')
                 FROM jsonb_array_elements(lifecycle_events) WITH ORDINALITY AS events(e,ord))""" if overview else 'lifecycle_events'
+            if detail_receipt:
+                receipts = """(SELECT coalesce(json_agg(CASE WHEN e->>'id'=%s OR
+                    COALESCE(e->'genome'->>'category','') IN ('','original') THEN e - 'orders'
+                    ELSE e - ARRAY['decisions','orders','months'] END ORDER BY ord),'[]')
+                    FROM jsonb_array_elements(lifecycle_events) WITH ORDINALITY AS events(e,ord))"""
             if frontier_only:
                 # A constraint may depend on ratios computed from the full path.
                 # Never trim paths in that case, or for a requested derived objective.
@@ -1591,12 +1599,13 @@ def study_action(req, *, source_turn=None, remaining_originals=None, overview=Fa
                     ELSE {receipts} END"""
             cur.execute(f"""SELECT lifecycle_run_id AS id,status,data_provenance AS design,{receipts} AS receipts,error_code,
                             EXTRACT(EPOCH FROM coalesce(finished_at,clock_timestamp())-created_at)::float AS elapsed_seconds
-                FROM ag_catalog.trading_lifecycle_runs WHERE {SCOPED} AND lifecycle_run_id=%s""",(*scope,req.studyId))
+                FROM ag_catalog.trading_lifecycle_runs WHERE {SCOPED} AND lifecycle_run_id=%s""",
+                (*([detail_receipt] if detail_receipt else []),*scope,req.studyId))
             row=cur.fetchone()
             if not row:
                 row=archive_study(req.studyId)
             if not row: raise TradingBoundaryError('Study unavailable in this Quant Card.')
-            row['marketStudies']=campaign if campaign is not None else campaign_members(cur,scope,row)
+            row['marketStudies']=campaign if campaign is not None else {} if detail_receipt else campaign_members(cur,scope,row)
             if overview:
                 # saved_view applies the comparison policy and requested objectives once.
                 return row

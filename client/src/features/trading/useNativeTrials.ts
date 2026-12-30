@@ -207,10 +207,12 @@ export function useNativeTrials(scope:Scope,enabled:boolean){
   const [parameterLabels,setParameterLabels]=useState<Record<string,string>>({});
   const [choice,setChoice]=useState(()=>new URLSearchParams(location.search).get('quantStudy')??'');
   const [parts,setParts]=useState<Record<string,MarketResult>>({});
+  const [shownBundle,setShownBundle]=useState<Bundle>();
   const [error,setError]=useState('');
   const [pending,setPending]=useState(false);
   const [revision,reload]=useState(0);
-  const bundle=catalog.find(b=>b.id===choice);
+  const requestedBundle=catalog.find(b=>b.id===choice);
+  const bundle=shownBundle??requestedBundle;
   const expected=useMemo(()=>{
     if(!bundle)return 0;
     if(bundle.matrix){
@@ -242,21 +244,30 @@ export function useNativeTrials(scope:Scope,enabled:boolean){
     return ()=>controller.abort();
   },[enabled,projectId,deckId,cardId,revision]);
   useEffect(()=>{
-    if(!enabled||!bundle)return;
+    if(!enabled||!requestedBundle)return;
     const controller=new AbortController(),signal=controller.signal;
     let timer:number|undefined;
     setPending(true);
-    const markets=Array.from(new Set(bundle.studies.map(s=>s.definition.ticker))).sort();
-    const incoming:Record<string,MarketResult>={};
+    const markets=Array.from(new Set(requestedBundle.studies.map(s=>s.definition.ticker))).sort();
+    let received=false;
     async function loadMarket(){
       while(!signal.aborted&&markets.length){
         const ticker=markets.shift()!;
         try{
-          const {studies}=await read<{studies:(Study&{candidates:RecordRow[]})[]}>(
-            {projectId,deckId,cardId},{action:'ticker_results',ticker},signal);
+          const ids=requestedBundle!.studies.filter(study=>study.definition.ticker===ticker).map(study=>study.id);
+          const studies:(Study&{candidates:RecordRow[]})[]=[];
+          for(let offset=0;offset<ids.length;offset+=250){
+            const response=await read<{studies:typeof studies}>({projectId,deckId,cardId},
+              {action:'ticker_results',ticker,studyIds:ids.slice(offset,offset+250)},signal);
+            studies.push(...response.studies);
+          }
           const timeline:Timeline={},accounts:Accounts={};
-          const rows=nativeRows(studies,bundle!,timeline,accounts);
-          incoming[ticker]={rows,timeline,accounts};
+          const rows=nativeRows(studies,requestedBundle!,timeline,accounts);
+          if(signal.aborted)return;
+          const first=!received;
+          received=true;
+          setParts(old=>({...(!first||shownBundle?.id===requestedBundle!.id?old:{}),[ticker]:{rows,timeline,accounts}}));
+          setShownBundle(requestedBundle);
         }catch(e){
           if(!signal.aborted)setError('Could not read '+ticker+'. Refresh to retry.');
         }
@@ -264,12 +275,11 @@ export function useNativeTrials(scope:Scope,enabled:boolean){
     }
     void Promise.all(Array.from({length:Math.min(3,markets.length)},loadMarket)).then(()=>{
       if(signal.aborted)return;
-      setParts(old=>({...old,...incoming}));
       setPending(false);
-      if(bundle.studies.some(s=>['running','stopping'].includes(s.status)))timer=window.setTimeout(()=>reload(n=>n+1),1500);
+      if(requestedBundle.studies.some(s=>['running','stopping'].includes(s.status)))timer=window.setTimeout(()=>reload(n=>n+1),1500);
     });
     return ()=>{controller.abort();window.clearTimeout(timer);};
-  },[bundle,enabled,projectId,deckId,cardId]);
+  },[requestedBundle,enabled,projectId,deckId,cardId]);
   const {data,timeline,accounts}=useMemo(()=>{
     const timeline:Timeline={},accounts:Accounts={};
     const data=Object.keys(parts).sort().flatMap(ticker=>{
@@ -280,8 +290,7 @@ export function useNativeTrials(scope:Scope,enabled:boolean){
     return {data,timeline,accounts};
   },[parts]);
   function choose(id:string){
-    if(id===bundle?.id)return;
-    setParts({});
+    if(id===choice)return;
     setChoice(id);
     const url=new URL(window.location.href);
     if(id===catalog[0]?.id)url.searchParams.delete('quantStudy');
@@ -306,6 +315,6 @@ export function useNativeTrials(scope:Scope,enabled:boolean){
     }
     return {metrics,parameters:[...parameters]};
   },[data]);
-  return {catalog,bundle,data,timeline,accounts,calendar,expected,pending,error,choose,refresh:()=>reload(n=>n+1),
+  return {catalog,bundle,choice,data,timeline,accounts,calendar,expected,pending,error,choose,refresh:()=>reload(n=>n+1),
     parameterLabels,...dimensions};
 }

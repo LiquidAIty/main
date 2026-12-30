@@ -154,7 +154,7 @@ export function createTradingRouter(deps: Dependencies = {
       if (!scope) return undefined;
       const params = new URLSearchParams({ projectId: scope.projectId,
         deckId: requiredText(req.query.deckId,'deck_id_required'), cardId: requiredText(req.query.cardId,'card_id_required') });
-      for (const key of ['runId', 'start', 'end', 'results', 'replayDate']) {
+      for (const key of ['runId', 'start', 'end', 'results', 'replayDate', 'botsOnly']) {
         const value = optionalText(req.query[key]);
         if (value) params.set(key, value);
       }
@@ -402,6 +402,8 @@ export function createTradingRouter(deps: Dependencies = {
       if (!await requireOwnedProject(req, res, projectId)) return undefined;
       const params = new URLSearchParams({ projectId, deckId: requiredText(req.query.deckId, 'deck_id_required'),
         cardId: requiredText(req.query.cardId, 'card_id_required') });
+      const assignmentId = optionalText(req.query.assignmentId);
+      if (assignmentId) params.set('assignmentId', assignmentId);
       return res.json(await deps.requestRails('/trading/automation?' + params, { method: 'GET' }));
     } catch (error) {
       return res.status(error instanceof PythonRailsHttpError ? error.status : inputStatus(error))
@@ -414,10 +416,15 @@ export function createTradingRouter(deps: Dependencies = {
       const projectId = requiredText(req.body?.projectId, 'project_id_required');
       if (!await requireOwnedProject(req, res, projectId)) return undefined;
       if (typeof req.body?.running !== 'boolean') throw new Error('running_invalid');
+      const assignmentIds: unknown = req.body.assignmentIds;
+      if (assignmentIds !== undefined && (!Array.isArray(assignmentIds) || assignmentIds.length < 1 ||
+          assignmentIds.length > 250 || assignmentIds.some(id => typeof id !== 'string'))) {
+        return res.status(400).json({error: 'Choose between 1 and 250 assignments.'});
+      }
       return res.json(await deps.requestRails('/trading/automation', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ projectId, deckId: requiredText(req.body?.deckId, 'deck_id_required'),
-          cardId: requiredText(req.body?.cardId, 'card_id_required'), running: req.body.running }),
+          cardId: requiredText(req.body?.cardId, 'card_id_required'), running: req.body.running, assignmentIds }),
       }, { timeoutMs: 300_000 }));
     } catch (error) {
       return res.status(error instanceof PythonRailsHttpError ? error.status : inputStatus(error))

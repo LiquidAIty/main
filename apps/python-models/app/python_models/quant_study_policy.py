@@ -270,14 +270,15 @@ def study_comparisons(design, events):
     return result
 
 
-def opportunity_impact(design, events, reviews):
+def opportunity_impact(design, events, reviews, *, baseline_id=None):
     """Inspect archived decision evidence without creating forecast answers or changing a replay."""
     from collections import Counter
 
     by_id = {row['id']:row for row in events}
     limits = design['definition']['limits']
     impact = {}
-    for baseline_id in {review['baselineId'] for review in reviews.values() if review['baselineEligible']}:
+    eligible = {review['baselineId'] for review in reviews.values() if review['baselineEligible']}
+    for baseline_id in eligible if baseline_id is None else eligible.intersection({baseline_id}):
         if baseline_id not in by_id:
             continue
         original=by_id[baseline_id]

@@ -15,7 +15,7 @@ import { inspectForecastCandle } from './ForecastMiniVisual';
 import type { ChartContext, MarketEvidence, SupercandleEvidence } from './ChartIndicators';
 import type { ForecastBandPoint } from './ForecastBands';
 import type { CountGroup, CountReview } from './CountEvidence';
-import { QuantBacktests, type SavedReplaySelection } from './QuantBacktests';
+import { QuantBacktests, type AssignedBotReview, type SavedReplaySelection } from './QuantBacktests';
 import type { BotReplay, Simulation } from './TradingBotPanel';
 
 type Model = {id:string; family:string; group:string; use:string; task:string; inputs?:string; policy?:string;
@@ -34,7 +34,7 @@ export type QualifiedForwardChart = { symbol: string; timeframe: string; history
 type SavedCandle = { symbol:string; timeframe:string; feed?:string; date:string; cutoff:string; title:string; resultId:string; modelRoster?:string[]|null;
   origin:ForecastBar; history:ForecastBar[]; actual:ForecastBar[]; overlays:ComponentResult[]; context:ChartContext;
   coverage:{component:string;status:string;reason?:string}[]; countEvidence:CountGroup|null;
-  simulation:BotReplay|null; capital:number|null; supercandle?: SupercandleEvidence | null };
+  simulation:BotReplay|null; capital:number|null; parameters?:Record<string,unknown>|null; supercandle?: SupercandleEvidence | null };
 type JevInputs = {benchmark:string; lower:string; upper:string};
 type Setup = {symbol:string; timeframe:string; horizon:number; models:string[]; visible:string[]; bot?:string; second?:string;
   colors?:Record<string,string>; chartShare?:number; display?:ForecastDisplay; botSettings?:Record<string,string>;
@@ -44,7 +44,8 @@ type Setup = {symbol:string; timeframe:string; horizon:number; models:string[]; 
 type Props = {projectId:string;deckId:string;cardId:string;setupCardId?:string;backtestEnabled?:boolean;quantChartFirst?:boolean;symbol:string;timeframe:string;marketControls?:React.ReactNode;marketPending?:boolean;
   restoreMarket?:(symbol:string,frame:string)=>void; qualifiedForward?: QualifiedForwardChart; clearQualifiedForward?:()=>void;
   onUseOptionsForecast?:(forecastId:string,targets:string[])=>void;
-  savedReplay?:SavedReplaySelection; onShowForecasts?:()=>void; onReviewCandles?:(selection:SavedReplaySelection)=>void};
+  savedReplay?:SavedReplaySelection; onShowForecasts?:()=>void; onReviewCandles?:(selection:SavedReplaySelection)=>void;
+  assignedBot?:AssignedBotReview; onBackToBots?:()=>void};
 type State = {status:'queued'|'running'|'complete'|'unavailable'|'error'; result?:ComponentResult; message?:string};
 type SavedRun = {workbenchRunId:string;status:string;unresolvedSlots?:string[]};
 const initial = ['kronos-mini.ohlc','chronos2.sequence','garch.variance'];
@@ -105,7 +106,7 @@ function readSetups(key:string):Record<string,Setup> {
 }
 
 export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=cardId,backtestEnabled=true,quantChartFirst=false,symbol,timeframe,marketControls,marketPending,restoreMarket,onUseOptionsForecast,
-  qualifiedForward,clearQualifiedForward,savedReplay,onShowForecasts,onReviewCandles}:Props) {
+  qualifiedForward,clearQualifiedForward,savedReplay,onShowForecasts,onReviewCandles,assignedBot,onBackToBots}:Props) {
   const scope=new URLSearchParams({projectId,deckId,cardId}).toString();
   const key='trading.forecast.setups.'+new URLSearchParams({projectId,deckId,cardId:setupCardId});
   const [models,setModels]=useState<Model[]>([]);
@@ -138,6 +139,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   const [compareBot,setCompareBot]=useState(false);
   const [modelReplays,setModelReplays]=useState(false);
   const [replayRead,setReplayRead]=useState<{key:string;data?:SavedCandle;error?:string}>();
+  const [lastReplay,setLastReplay]=useState<{scope:string;key:string;data:SavedCandle}>();
   const [simulations,setSimulations]=useState<Record<number,SimulationState>>({});
   const [saved,setSaved]=useState(()=>readSetups(key)),[name,setName]=useState('');
   const [horizon,setHorizon]=useState(String(defaults[timeframe]||5));
@@ -163,7 +165,9 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
     if(date&&savedReplay&&onReviewCandles)onReviewCandles({...savedReplay,date,previewHistory:undefined});
   };
   const replayQuery=reviewing?new URLSearchParams({runId:savedReplay.runId??'annual-study',results:savedReplay.resultId,replayDate:replayDay}).toString():'';
-  const replay=replayRead?.key===replayQuery?replayRead?.data:undefined;
+  const replayPending=reviewing&&replayRead?.key!==replayQuery;
+  const previousReplay=lastReplay?.scope===scope?lastReplay:undefined;
+  const replay=reviewing?(replayRead?.key===replayQuery?replayRead.data??previousReplay?.data:previousReplay?.data):undefined;
   const [reviewSelection,setReviewSelection]=useState<{key:string;ids:string[]}>();
   const checked=reviewing?(reviewSelection?.key===replayQuery?reviewSelection.ids:replay?.modelRoster??[]):selected;
   const replayProblem=replayRead?.key===replayQuery?replayRead?.error:undefined;
@@ -175,7 +179,10 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
     if(!replayQuery)return;
     const ac=new AbortController();
     request('/api/trading/forecast/backtests?'+scope+'&'+replayQuery,{signal:ac.signal})
-      .then(value=>{if(!ac.signal.aborted)setReplayRead({key:replayQuery,data:value.replay});})
+      .then(value=>{if(!ac.signal.aborted){
+        if(!value.replay)throw new Error('Saved candles are unavailable for this result.');
+        setReplayRead({key:replayQuery,data:value.replay});setLastReplay({scope,key:replayQuery,data:value.replay});
+      }})
       .catch(cause=>{if(!ac.signal.aborted)setReplayRead({key:replayQuery,error:cause.message});});
     return ()=>ac.abort();
   },[scope,replayQuery]);
@@ -260,7 +267,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
     return ()=>ac.abort();
   },[scope,catalogRefresh]);
   useLayoutEffect(()=>{
-    if (reviewing) return;
+    if (reviewing||assignedBot) return;
     clearRun();setError('');setObserved(empty);
     if(priorFrame.current!==timeframe && !restoring.current)setHorizon(String(defaults[timeframe]||5));
     restoring.current=false;priorFrame.current=timeframe;
@@ -272,9 +279,9 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
       .catch(e=>{if(!ac.signal.aborted)setError(e.message);})
       .finally(()=>{if(!ac.signal.aborted)setHistoryPending(false);});
     return ()=>{ac.abort();pending.current?.abort();epoch.current++;};
-  },[scope,symbol,timeframe,reviewing]);
+  },[scope,symbol,timeframe,reviewing,assignedBot]);
   useLayoutEffect(()=>{
-    if(reviewing)return;
+    if(reviewing||assignedBot)return;
     const ac=new AbortController();setContext(null);
     setProfilePending(!!end);
     if(end) {
@@ -285,9 +292,9 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
         .finally(()=>{if(!ac.signal.aborted)setProfilePending(false);});
     }
     return ()=>ac.abort();
-  },[scope,symbol,timeframe,end,reviewing]);
+  },[scope,symbol,timeframe,end,reviewing,assignedBot]);
   useEffect(()=>{
-    if(reviewing)return;
+    if(reviewing||assignedBot)return;
     const ac=new AbortController();
     setMarketEvidence(null);
     if(end&&((priceLevels!=='custom'&&(view===0||showTape))||(showGamma&&view===0))) {
@@ -297,7 +304,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
         .catch(error=>{if(!ac.signal.aborted)setMarketEvidence({cutoff:end,options:{status:'unavailable',levels:[],reason:String(error)}});});
     }
     return ()=>ac.abort();
-  },[end,scope,symbol,timeframe,view,priceLevels,showTape,showGamma,reviewing]);
+  },[end,scope,symbol,timeframe,view,priceLevels,showTape,showGamma,reviewing,assignedBot]);
   const captureSetup=():Setup=>({symbol,timeframe,horizon:Number(horizon),models:selected,visible,colors,chartShare,display,
     bot,second,botSettings,botDisplay,modelReplays,botStrategy,priceLevels,showTape,showGamma,jevInputs});
   const run=async(quick?:string[])=>{
@@ -499,37 +506,66 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
     }
     return replay?.actual.map(bar=>bar.timestamp);
   },[replay,replayForecast]);
-  const chartHistory=tradeChart?.history??history;
+  const chartHistory=assignedBot?.history??tradeChart?.history??history;
   const projection=scene.find(r=>r.component.startsWith('kronos-')&&shownModels.has(r.component)
     &&display[r.component]?.candles!==false&&r.native?.candles?.samplePaths?.length)?.native?.candles;
-  const sheet=useIndicatorSheet(scope,chartHistory,!!quantChartFirst,chartTable==='indicators',projection);
-  const graph = <ForecastCandles symbol={symbol} timeframe={timeframe} history={chartHistory} actual={tradeChart?empty:actual}
+  const replayIsCurrent=!!replay&&replayRead?.key===replayQuery&&!!replayRead.data;
+  const parameters=assignedBot?.parameters??(replay?.parameters||(replayIsCurrent?savedReplay?.parameters:undefined));
+  const strategy=(assignedBot?.parameters.strategy as Record<string,unknown>|undefined)??parameters;
+  const chartSymbol=assignedBot?.instrument??replay?.symbol??symbol;
+  const chartTimeframe=assignedBot?.timeframe??replay?.timeframe??timeframe;
+  const sheet=useIndicatorSheet(scope,chartHistory,!!quantChartFirst||!!assignedBot,chartTable==='indicators',
+    assignedBot?undefined:projection,strategy,assignedBot?.strategy??(replayIsCurrent?savedReplay?.bot:undefined));
+  const graph = <ForecastCandles symbol={chartSymbol} timeframe={chartTimeframe} history={chartHistory} actual={assignedBot||tradeChart?empty:actual}
       plots={sheet.plots} chartType={sheet.style} displayCandles={sheet.display} macdSignals={sheet.macdSignals}
-      overlays={scene}
+      overlays={assignedBot?undefined:scene}
       colors={tradeChart?{...Object.fromEntries(tradeChart.overlays.filter(row=>row.task==='variance')
         .map(row=>[row.component,'#9a76df'])),'qualified-forecast-mean':'#efae61',...colors}:colors}
       shownModels={shownModels} display={display} onInspectTime={setInspectionTime}
-      countCandles={quantChartFirst?undefined:countGroup?.candles} plainPriceChart={quantChartFirst}
-      runKey={reviewing?replayQuery:tradeChart?.cutoff??[view,viewCutoff||countGroup?.cutoff||'observed'].join('/')}
-      targets={reviewing?replayTimes:tradeChart?.targets??countGroup?.candles?.map(candle=>candle.target)??targets}
-      origin={reviewing?replay?.origin:tradeChart?.origin??(current?.origin||simulation?.origin||(view===0?observed.at(-1):undefined))}
-      context={reviewing?replay?.context:displayedContext}
+      countCandles={quantChartFirst||assignedBot?undefined:countGroup?.candles} plainPriceChart={quantChartFirst||!!assignedBot}
+      runKey={assignedBot?.id??(reviewing?(replayIsCurrent?replayQuery:previousReplay?.key):tradeChart?.cutoff??[view,viewCutoff||countGroup?.cutoff||'observed'].join('/'))}
+      targets={assignedBot?undefined:reviewing?replayTimes:tradeChart?.targets??countGroup?.candles?.map(candle=>candle.target)??targets}
+      origin={assignedBot?undefined:reviewing?replay?.origin:tradeChart?.origin??(current?.origin||simulation?.origin||(view===0?observed.at(-1):undefined))}
+      context={assignedBot?undefined:reviewing?replay?.context:displayedContext}
       supercandle={quantChartFirst?(reviewing?replay?.supercandle:tradeChart?.supercandle):undefined}
       originLabel={reviewing?'Saved forecast cutoff':tradeChart?'Forward forecast':view===0?'Now':'Replay cutoff'}
-      simulation={reviewing?replaySimulation:tradeChart?undefined:botChart} botDisplay={botDisplay}
-      observedPrice={observedPriceReadout([],history,actual,'iex')?.description}
-      profileMessage={quantChartFirst?'':reviewing?(replay?.context.profile.reason??''):profileMessage}
-      loadingHistory={reviewing?!replay&&!replayProblem:loadingHistory} priceLevels={priceLevels} showGamma={showGamma&&view===0&&!reviewing&&!tradeChart}/>;
+      assignment={assignedBot} simulation={assignedBot?undefined:reviewing?replaySimulation:tradeChart?undefined:botChart}
+      botDisplay={assignedBot?{...defaultBotDisplay,signals:true}:botDisplay}
+      observedPrice={observedPriceReadout([],assignedBot?.history??history,assignedBot?empty:actual,assignedBot?.feed??'iex')?.description}
+      profileMessage={quantChartFirst||assignedBot?'':profileMessage}
+      loadingHistory={assignedBot?false:reviewing?!replay&&!replayProblem:loadingHistory} priceLevels={priceLevels}
+      showGamma={showGamma&&view===0&&!reviewing&&!tradeChart&&!assignedBot}/>;
+  const parameterDetails=parameters&&Object.keys(parameters).length>0&&<details>
+    <summary>Strategy parameters</summary><pre>{JSON.stringify(parameters,null,2)}</pre>
+  </details>;
+  if(assignedBot)return <div className="kronos-panel wb-quant-full">
+    <IndicatorInspector sheet={sheet}/>
+    <div className="forecast-topbar" role="group" aria-label="Assigned bot candle view">
+      <button type="button" onClick={onBackToBots}>Back to Bots</button>
+      <strong>{chartSymbol} · {chartTimeframe} · {assignedBot.bot.replaceAll('_',' ')}</strong>
+      {assignedBot.history.length>0&&<span>Saved candles through {assignedBot.history.at(-1)?.timestamp.slice(0,10)}</span>}
+    </div>
+    {!assignedBot.history.length&&<p role="status">No saved {chartTimeframe} candles for this assignment.</p>}
+    <div className="wb-split" style={{'--wb-chart-weight':'1fr','--wb-result-weight':'0fr'} as React.CSSProperties}>{graph}</div>
+    <div className="forecast-topbar quant-backtests-toolbar">
+      {parameterDetails}
+      <details><summary>Executed fills ({assignedBot.fills.length})</summary><ul>{assignedBot.fills.map(fill=><li key={fill.orderId}>
+        {new Date(fill.timestamp).toLocaleString()} · {fill.symbol} · {fill.side} {fill.quantity} @ {fill.price}</li>)}</ul></details>
+      {assignedBot.signal&&<span>{assignedBot.signal.phase} signal {assignedBot.signal.triggered?'triggered':'pending'}</span>}
+      {!assignedBot.signal&&assignedBot.lastDecision&&<span>{assignedBot.lastDecision.replaceAll('_',' ')}</span>}
+    </div>
+  </div>;
   return <div className={'kronos-panel'+(quantChartFirst?' wb-quant-full':'')+(chartExpanded?' wb-chart-expanded':'')}>
     {quantChartFirst && <IndicatorInspector sheet={sheet} memory={(reviewing?replay?.context:displayedContext)?.liquidity?.marketMemory}
       gamma={view===0&&!reviewing&&!tradeChart?{enabled:showGamma,toggle:setShowGamma,options:displayedContext?.marketEvidence?.options}:undefined}/>}
     {reviewing&&<div className="forecast-topbar" role="group" aria-label="Saved candle review">
-      <strong>{symbol} · 1D</strong>
+      <strong>{chartSymbol} · {chartTimeframe}</strong>
       <button type="button" aria-label="Previous session" disabled={replayPosition<=0} onClick={()=>stepReplay(-1)}>←</button>
-      <span>{replayProblem|| (replay?.cutoff?'Forecast cutoff '+replay.cutoff:'Reading saved candle…')}</span>
+      <span role={replayProblem?'alert':'status'}>{replayProblem|| (replayPending?'Reading saved candle…':replay?.cutoff?'Forecast cutoff '+replay.cutoff:'Reading saved candle…')}</span>
       <button type="button" aria-label="Next session" disabled={replayPosition<0||replayPosition>=savedReplay.sessions.length-1}
         onClick={()=>stepReplay(1)}>→</button>
       <button type="button" onClick={onShowForecasts}>Exit review</button>
+      {parameterDetails}
     </div>}
     {!quantChartFirst ? chartControls : !reviewing&&<div className="forecast-topbar">{marketControls||<strong>{symbol} · {timeframe}</strong>}</div>}
     <div className="wb-split" ref={split} style={{ '--wb-chart-weight': `${chartShare}fr`, '--wb-result-weight': `${1-chartShare}fr`,

@@ -1,6 +1,6 @@
 /**
  * Entity: Trading
- * Relationship: Presents market and options views, shared Quant parametric and optimization studies, the paper portfolio and Trader journal.
+ * Relationship: Presents Trader assignments and the paper portfolio alongside shared Candle View, market, options and Quant research surfaces.
  * Entity: Portfolio
  * Relationship: Presents positions, working orders and broker exposure and opens saved Portfolio analysis drafts in the shared Options editor.
  */
@@ -11,9 +11,9 @@ import { applicationFetch } from '../lib/applicationApi';
 import { resolveInstrument } from '../features/trading/instrument';
 import KronosForecastPanel, { ForecastCandles } from '../features/trading/KronosForecastPanel';
 import type { QualifiedForwardChart } from '../features/trading/ForecastWorkbench';
-import type { SavedReplaySelection } from '../features/trading/QuantBacktests';
+import { QuantBacktests, type AssignedBot, type AssignedBotReview, type SavedReplaySelection } from '../features/trading/QuantBacktests';
 import { QuantOptimization } from '../features/trading/QuantOptimization';
-import { SavedBotResults, readTickerResults, type SavedStudyChoice } from '../features/trading/SavedBotResults';
+import { readTickerResults, type SavedStudyChoice } from '../features/trading/SavedBotResults';
 import PortfolioAllocationPanel from '../features/trading/PortfolioAllocationPanel';
 import PortfolioExposureMap from '../features/trading/PortfolioExposureMap';
 import PortfolioRisk from '../features/trading/PortfolioRisk';
@@ -163,9 +163,15 @@ type TradingUIProps = {
 export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', card, forecastCard, workspace = 'trading',
   portfolioCardId, onSaveConfiguration }: TradingUIProps) {
   const [view, setView] = useState<'ticker' | 'portfolio' | 'journal' | 'forecast' | 'options' | 'bots'>('portfolio');
-  const [automation, setAutomation] = useState<{running:boolean;available:boolean}|null>(null);
+  const [automation, setAutomation] = useState<{running:boolean;available:boolean;assignments:AssignedBot[]}|null>(null);
   const [automationBusy, setAutomationBusy] = useState(false);
   const [automationError, setAutomationError] = useState('');
+  const [automationReading, setAutomationReading] = useState(true);
+  const [assignmentReview,setAssignmentReview] = useState<AssignedBotReview>();
+  const [assignmentLoading,setAssignmentLoading] = useState(false);
+  const [assignmentError,setAssignmentError] = useState('');
+  const [automationRevision,setAutomationRevision] = useState(0);
+  const assignmentRequest=useRef<AbortController|null>(null);
   const [selectedStudy,setSelectedStudy]=useState<SavedStudyChoice>();
   const [homeError,setHomeError]=useState('');
   const [quantView, setQuantView] = useState<'candles' | 'parametric' | 'optimization' | 'options' | 'risk'>(() => {
@@ -191,29 +197,31 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
   const [reviewOpen,setReviewOpen] = useState(false);
   const cardId = card?.id ?? portfolioCardId ?? '';
   useEffect(() => {
-    if (view !== 'bots' || !projectId || !cardId) return;
+    if (workspace !== 'trading' || view !== 'bots' || !projectId || !cardId) return;
     const controller = new AbortController();
     const params = new URLSearchParams({projectId, deckId, cardId});
-    setAutomation(null);
+    setAutomationReading(true);
     setAutomationError('');
     void applicationFetch('/api/trading/automation?' + params, {credentials:'include',signal:controller.signal})
       .then(async response => {
         const body = await response.json();
-        if (!response.ok) throw new Error(body.error || 'Automation status unavailable.');
+        if (!response.ok || !Array.isArray(body.assignments)) throw new Error(body.error || 'Bot assignments are unavailable.');
         if (!controller.signal.aborted) setAutomation(body);
-      }).catch(error => { if (!controller.signal.aborted) setAutomationError(String(error.message || error)); });
+      }).catch(error => { if (!controller.signal.aborted) setAutomationError(String(error.message || error)); })
+      .finally(()=>{if(!controller.signal.aborted)setAutomationReading(false);});
     return () => controller.abort();
-  }, [view, projectId, deckId, cardId]);
-  async function changeAutomation(running:boolean) {
+  }, [view, projectId, deckId, cardId, workspace, automationRevision]);
+  useEffect(()=>()=>assignmentRequest.current?.abort(),[view,projectId,deckId,cardId]);
+  async function changeAutomation(running:boolean, assignmentIds?:string[]) {
     setAutomationBusy(true);
     setAutomationError('');
     try {
       const response = await applicationFetch('/api/trading/automation', {
         method:'POST', credentials:'include', headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({projectId,deckId,cardId,running}),
+        body:JSON.stringify({projectId,deckId,cardId,running,assignmentIds}),
       });
       const body = await response.json();
-      if (!response.ok) throw new Error(body.error || 'Automation control unavailable.');
+      if (!response.ok || !Array.isArray(body.assignments)) throw new Error(body.error || 'Automation control unavailable.');
       setAutomation(body);
     } catch (error) {
       setAutomationError(error instanceof Error ? error.message : 'Automation control unavailable.');
@@ -229,7 +237,7 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
   const initialChartTimeframe = workspace==='quant'&&new URLSearchParams(window.location.search).get('optionsDemo')==='reversion'?'1Day':
     timeframe === '1Min' || timeframe === '5Min' || timeframe === '15Min' ? '' : timeframe;
   const initialSymbol = (symbol || new URLSearchParams(window.location.search).get('symbol') || '').trim().toUpperCase();
-  const [market, setMarket] = useState<{ symbol: string; timeframe: ChartTimeframe | '' }>({ symbol: initialSymbol, timeframe: initialChartTimeframe });
+  const [market, setMarket] = useState<{ symbol: string; timeframe: ChartTimeframe | '5Min' | '' }>({ symbol: initialSymbol, timeframe: initialChartTimeframe });
   const [symbolDraft, setSymbolDraft] = useState(initialSymbol);
   useEffect(() => { setMarket({ symbol: initialSymbol, timeframe: initialChartTimeframe }); setSymbolDraft(initialSymbol); }, [initialSymbol, initialChartTimeframe, projectId, deckId, cardId]);
   const showingChart = view === 'ticker' || (view === 'portfolio' && chartOpen);
@@ -245,7 +253,7 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
     setState(current => reconcileTradingState(current, incoming));
     setStateError(false);
   }, [cardId]);
-  useEffect(() => { setState(null); setSelectedJobId(null); setExecutionId(undefined); setQualifiedForward(undefined); setSavedReplay(undefined); setChartOpen(false); }, [projectId, deckId, cardId, forecastCard?.id]);
+  useEffect(() => { setState(null); setSelectedJobId(null); setExecutionId(undefined); setQualifiedForward(undefined); setSavedReplay(undefined); setChartOpen(false); setAutomation(null); setAssignmentReview(undefined); }, [projectId, deckId, cardId, forecastCard?.id]);
   const forecastCardId=forecastCard?.id;
   const isTraderMarketView=workspace==='trading'&&(view==='ticker'||view==='options'||view==='forecast');
   const marketEdited=useRef(false);
@@ -254,7 +262,7 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
     if((workspace!=='quant'&&!isTraderMarketView)||initialSymbol||!projectId||!reader||marketEdited.current)return;
     const controller=new AbortController();
     setHomeError('');
-    readTickerResults({projectId,deckId,cardId:reader},'','',controller.signal).then(data=>{
+    readTickerResults({projectId,deckId,cardId:reader},'','',controller.signal,true).then(data=>{
       if(controller.signal.aborted||marketEdited.current||!data.replay)return;
       if(workspace==='quant')setSavedReplay(data.replay);
       setMarket(current=>current.symbol?current:{symbol:data.ticker,timeframe:'1Day'});
@@ -281,6 +289,7 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
     const nextSymbol = symbolDraft.trim().toUpperCase();
     if (!nextSymbol) { setSymbolDraft(market.symbol); return; }
     marketEdited.current=true;
+    if(nextSymbol!==market.symbol||nextTimeframe!==market.timeframe)setAssignmentReview(undefined);
     setSymbolDraft(nextSymbol);
     setMarket({ symbol: nextSymbol, timeframe: nextTimeframe });
   };
@@ -295,6 +304,34 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
   const optionsMarket = `${projectId}:${deckId}:${market.symbol}`;
   const optionsCard = workspace === 'quant' ? forecastCard : card;
   const optionsScope = `${optionsMarket}:${optionsCard?.id}`;
+  const reviewingAssignment = workspace==='trading'&&view==='forecast'&&assignmentReview?.instrument===market.symbol
+    &&assignmentReview.timeframe===market.timeframe?assignmentReview:undefined;
+  const openAssignment=async(assignment:AssignedBot)=>{
+    if(!projectId||!cardId)return;
+    assignmentRequest.current?.abort();
+    const controller=new AbortController();
+    assignmentRequest.current=controller;
+    setAssignmentError('');
+    setAssignmentLoading(true);
+    try {
+      const params=new URLSearchParams({projectId,deckId,cardId,assignmentId:assignment.id});
+      const response=await applicationFetch('/api/trading/automation?'+params,{credentials:'include',signal:controller.signal});
+      const detail=await response.json() as AssignedBotReview;
+      if(!response.ok||detail.id!==assignment.id)throw new Error(detail.error||'The assigned bot could not be opened.');
+      if(controller.signal.aborted)return;
+      marketEdited.current=true;
+      setQualifiedForward(undefined);
+      setReviewOpen(false);
+      setAssignmentReview(detail);
+      setSymbolDraft(detail.instrument);
+      setMarket({symbol:detail.instrument,timeframe:detail.timeframe});
+      setView('forecast');
+    } catch(error) {
+      if(!controller.signal.aborted)setAssignmentError(error instanceof Error?error.message:'The assigned bot could not be opened.');
+    } finally {
+      if(!controller.signal.aborted)setAssignmentLoading(false);
+    }
+  };
   const forecastSurface = projectId && forecastCard ? <KronosForecastPanel key={`${projectId}:${deckId}:${forecastCard.id}`}
     projectId={projectId} deckId={deckId} cardId={forecastCard.id} setupCardId={cardId}
     quantChartFirst={workspace === 'quant'}
@@ -302,6 +339,7 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
     symbol={market.symbol} timeframe={market.timeframe}
     qualifiedForward={qualifiedForward} clearQualifiedForward={()=>setQualifiedForward(undefined)}
     savedReplay={workspace==='quant'?savedReplay:undefined}
+    assignedBot={reviewingAssignment} onBackToBots={()=>setView('bots')}
     onShowForecasts={()=>setSavedReplay(undefined)}
     onReviewCandles={workspace==='quant'?selection=>{
       marketEdited.current=true;
@@ -318,6 +356,7 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
        <select aria-label="Trading timeframe"
         value={market.timeframe} onChange={event => applyForecastMarket(event.target.value as ChartTimeframe)}>
         {!market.timeframe && <option value="" disabled>Select timeframe</option>}
+        {market.timeframe==='5Min'&&<option value="5Min">5m</option>}
         {Object.keys(CHART_INTERVALS).map(value => <option key={value} value={value}>{{ '1Hour': '1H', '2Hour': '2H', '4Hour': '4H', '1Day': '1D', '1Week': '1W' }[value]}</option>)}
       </select>
     </form>} /> : <p>Select a Project with an enabled forecast Card.</p>;
@@ -407,17 +446,21 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
       <label>Timeframe<select aria-label="Trading timeframe" value={market.timeframe} onChange={event => setMarket(value => ({ ...value, timeframe: event.target.value as ChartTimeframe }))}>
         {!market.timeframe && <option value="" disabled>Select timeframe</option>}{Object.keys(CHART_INTERVALS).map(value => <option key={value}>{value}</option>)}</select></label>
     </form> : null}
-    {view==='bots'&&projectId&&card&&<section aria-label="Bot operations" className="trading-content overflow-auto">
-      <h2>Bot operations</h2>
-      {automationError&&<p role="alert">{automationError}</p>}
-      {automation&&<div><span>Automation {automation.running?'running':'stopped'}</span>{' '}
-        <button type="button" disabled={automationBusy||!automation.available}
-          onClick={()=>void changeAutomation(!automation.running)}>{automation.running?'Stop automation':'Start automation'}</button>
-      </div>}
-      <TickerPortfolio projectId={projectId} deckId={deckId} cardId={card.id}
-        accounts={state?.paperAccounts} settings={card.runtimeOptions?.configuration?settings:undefined} refresh={readRevision}/>
-      <SavedBotResults scope={{projectId,deckId,cardId:card.id}} symbol={market.symbol}
-        onMarket={ticker=>{marketEdited.current=true;setSymbolDraft(ticker);setMarket({symbol:ticker,timeframe:'1Day'});setView('ticker');setSelectedJobId(null);}}/>
+    {projectId&&card&&<section hidden={view!=='bots'} aria-label="Bots" className="trading-content overflow-auto">
+      {(automationError||assignmentError)&&<p role="alert">{automationError||assignmentError}</p>}
+      {assignmentLoading&&<p role="status">Reading assigned bot…</p>}
+      <div className="forecast-topbar quant-backtests-toolbar"><span role="status">{automation?
+        automationError?'Last read · automation '+(automation.running?'running':'stopped'):
+          'Automation '+(automation.running?'running':'stopped'):automationReading?'Reading automation status…':'Automation status unavailable'}</span>
+        {automation&&<button type="button" disabled={automationBusy||automationReading||!automation.available}
+          onClick={()=>void changeAutomation(!automation.running)}>{automation.running?'Stop automation':'Start automation'}</button>}
+        <button type="button" disabled={automationReading||automationBusy} onClick={()=>setAutomationRevision(revision=>revision+1)}>Refresh</button>
+      </div>
+      {(automation||automationReading)&&<QuantBacktests key={portfolioScope+':'+card.id} projectId={projectId} deckId={deckId} cardId={card.id}
+        tableMode="bots" assignments={{rows:automation?.assignments??[],loading:automationReading,
+          busy:automationBusy||automationReading||!!automationError,masterRunning:automation?.running??false,
+          activeId:assignmentReview?.id,open:row=>void openAssignment(row),
+          change:(running,ids)=>void changeAutomation(running,ids)}}/>}
     </section>}
     <main hidden={view === 'options'||view==='bots'} className={'trading-layout min-h-0 flex-1' + (showingChart ? ' trading-layout-chart' : '') + (view === 'forecast' ? ' trading-layout-forecast' : '')}>
       <section aria-label={showingChart ? 'Market chart' : view === 'portfolio' ? 'Portfolio' : view === 'forecast' ? 'Forecast' : 'Journal'} className={'trading-content relative min-h-0 flex-1 ' + (view === 'forecast' ? 'trading-forecast-content' : 'overflow-auto')}>
@@ -425,11 +468,11 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
           {chartSymbol && chartTimeframe ? <TVChart key={`${chartSymbol}:${chartTimeframe}`} symbol={chartSymbol} timeframe={chartTimeframe} locked={!!selectedJob} /> : <p>Choose a ticker and supported timeframe to open its chart.</p>}
         </div>
         {view === 'forecast' && <div className="trading-forecast-section">
-          {(managed?.length??0)>1&&<label>Paper position <select value={reviewExecutionId??''} onChange={e=>{
+          {!reviewingAssignment&&(managed?.length??0)>1&&<label>Paper position <select value={reviewExecutionId??''} onChange={e=>{
             setExecutionId(e.target.value||undefined);setQualifiedForward(undefined);setReviewOpen(!!e.target.value);
           }}><option value="">Choose a position</option>{managed?.filter(item=>item.executionId).map(item=>
             <option key={item.executionId} value={item.executionId}>{item.symbols.join(', ')} · {item.executionId!.slice(0,8)}</option>)}</select></label>}
-          {workspace==='trading'&&projectId&&reviewExecutionId&&<details open={reviewOpen}
+          {!reviewingAssignment&&workspace==='trading'&&projectId&&reviewExecutionId&&<details open={reviewOpen}
             onToggle={event=>setReviewOpen(event.currentTarget.open)}>
             <summary>Review Trade</summary>
             {reviewOpen&&<PaperExecutionOrder key={reviewExecutionId}
@@ -442,7 +485,7 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
             targets={qualifiedForward.targets} overlays={qualifiedForward.overlays} originLabel="Pinned forward forecast"
             shownModels={new Set(qualifiedForward.overlays.map(row=>row.component))} runKey={qualifiedForward.cutoff}/>:<div className="quant-backtests">
             <p>{reviewExecutionId?'Open Review Trade to inspect the forecasts pinned to this position.':managed?.length?'Choose a paper position to review its retained evidence.':'No managed paper execution is available for review.'}</p>
-            <button onClick={()=>setView('bots')}>View saved bot studies</button>
+            <button onClick={()=>setView('bots')}>View assigned bots</button>
           </div>}
         </div>}
         {!showingChart && view === 'portfolio' ? <div className="grid gap-3 p-3" data-testid="trading-portfolio">

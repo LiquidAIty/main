@@ -1,10 +1,11 @@
 /**
  * Entity: Trading
- * Relationship: Draws native forecast outputs and recorded LumiBot replay events on the shared market chart.
+ * Relationship: Draws native forecasts, simulated strategy events, and recorded broker fills and signals on the shared market chart.
  */
 import { CandlestickSeries, LineSeries, LineStyle, createSeriesMarkers, type IChartApi, type ISeriesApi, type UTCTimestamp, type SeriesMarker } from 'lightweight-charts';
 import { ForecastBands, type ForecastBandPoint } from './ForecastBands';
-import { forecastCandleData } from './KronosForecastPanel';
+import { forecastCandleData, type ForecastBar } from './KronosForecastPanel';
+import type { AssignedBotReview } from './QuantBacktests';
 import type { ComponentResult } from './ForecastWorkbench';
 import type { BotDisplay, BotLayer, Simulation } from './TradingBotPanel';
 
@@ -26,14 +27,16 @@ export function detailLayerShown(task: string, key: ForecastDetailLayer, options
   return options?.[key] ?? (key === 'candles' || key === 'path' || (key === 'uncertainty' && task === 'variance'));
 }
 
-export function attachBotLayers(api: IChartApi, observed: ISeriesApi<'Candlestick'|'Bar'|'Line'>, simulation: Simulation, symbol: string, includeIndicators = true) {
-  const sessions = new Map(simulation.actual.map(bar => [bar.timestamp.slice(0, 10), time(bar.timestamp)]));
-  const decisions = simulation.baseline.decisions || [];
+export function attachBotLayers(api: IChartApi, observed: ISeriesApi<'Candlestick'|'Bar'|'Line'>,
+  simulation: Simulation|undefined, symbol: string, includeIndicators = true, assignment?: AssignedBotReview,
+  history: ForecastBar[] = []) {
+  const sessions = new Map((simulation?.actual??[]).map(bar => [bar.timestamp.slice(0, 10), time(bar.timestamp)]));
+  const decisions = simulation?.baseline.decisions || [];
   const actions = new Map(decisions.filter(row => row.orderId).map(row => [row.orderId, row.action]));
-  const countReductions=new Map((simulation.baseline.harvests??[]).map(row=>[row.orderId,row]));
+  const countReductions=new Map((simulation?.baseline.harvests??[]).map(row=>[row.orderId,row]));
   const markers: { layer: BotLayer; value: SeriesMarker<UTCTimestamp> }[] = [];
   let held = 0;
-  const fills = [...(simulation.baseline.fills || [])].sort((a,b) => Date.parse(a.timestamp) - Date.parse(b.timestamp) || a.id - b.id);
+  const fills = [...(simulation?.baseline.fills || [])].sort((a,b) => Date.parse(a.timestamp) - Date.parse(b.timestamp) || a.id - b.id);
   for (const fill of fills) {
     const at = sessions.get(fill.session);
     if (at === undefined || fill.symbol.toUpperCase() !== symbol) continue;
@@ -70,6 +73,30 @@ export function attachBotLayers(api: IChartApi, observed: ISeriesApi<'Candlestic
     if (['ENTER','ADD','EXIT','SHORT','COVER','ADD_SHORT'].includes(decision.action)) markers.push({ layer:'signals', value:{ time:at, position:'aboveBar',
       color:'#87b4df', shape:'circle', size:0.45, text:`Signal ${decision.action.toLowerCase()}` } });
   }
+  if (assignment) {
+    const bars=forecastCandleData(history);
+    const intraday=assignment.timeframe==='5Min';
+    const day=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'});
+    const daily=new Map(bars.map(bar=>[day.format(bar.time*1000),bar.time]));
+    const markerTime=(stamp:string)=>{
+      const at=time(stamp);
+      if(!Number.isFinite(at))return undefined;
+      return intraday?bars.find(bar=>bar.time<=at&&at<bar.time+300)?.time:daily.get(day.format(at*1000));
+    };
+    for (const fill of assignment.fills) {
+      const at=markerTime(fill.timestamp);
+      if(at===undefined)continue;
+      const buy=fill.side.startsWith('buy');
+      const entry=fill.action==='entry';
+      markers.push({layer:entry?'entries':'exits',value:{time:at,position:buy?'belowBar':'aboveBar',
+        color:entry?'#79cbd1':'#e9b55e',shape:buy?'arrowUp':'arrowDown',size:.65,
+        text:`${fill.side} ${fill.quantity} @ ${fill.price.toFixed(2)}`}});
+    }
+    const signal=assignment.signal;
+    const at=signal?.triggered?markerTime(signal.cutoff):undefined;
+    if(at!==undefined&&signal)markers.push({layer:'signals',value:{time:at,position:'aboveBar',color:'#87b4df',
+      shape:'circle',size:.45,text:`${signal.phase} signal`}});
+  }
   markers.sort((a,b) => a.value.time - b.value.time);
   const plugin = createSeriesMarkers(observed, []);
   const stopSeries: ISeriesApi<'Line'>[] = [];
@@ -86,7 +113,7 @@ export function attachBotLayers(api: IChartApi, observed: ISeriesApi<'Candlestic
     else segment.push({time:at,value});
   }
   addSegment();
-  const availableTimes = new Set([...sessions.values(), ...(simulation.origin ? [time(simulation.origin.timestamp)] : [])]);
+  const availableTimes = new Set([...sessions.values(), ...(simulation?.origin ? [time(simulation.origin.timestamp)] : [])]);
   const indicatorValues = new Map<string,Map<UTCTimestamp,number>>();
   for (const decision of includeIndicators ? decisions : []) {
     if (!decision.indicatorTimestamp) continue;

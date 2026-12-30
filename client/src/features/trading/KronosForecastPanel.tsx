@@ -8,6 +8,7 @@ import type { ChartColumn, ChartType } from './IndicatorSheet';
 import { attachBotLayers, attachComponentLayers, type ForecastDisplay } from './ForecastLayers';
 import type { BotDisplay, Simulation } from './TradingBotPanel';
 import type { ComponentResult } from './ForecastWorkbench';
+import type { AssignedBotReview } from './QuantBacktests';
 import type { CountCandle } from './CountEvidence';
 import { ForecastOrigin } from './ForecastOrigin';
 import { ForecastBands, type GarchShadowPoint } from './ForecastBands';
@@ -159,7 +160,7 @@ export function visibleHistoryStart(history: ForecastBar[], timeframe: string, c
 }
 export function ForecastCandles({ forecast, history: inputHistory = NO_ACTUALS, actual = NO_ACTUALS, context = null, profileMessage = '', loadingHistory = false, priceLevels = 'custom', showGamma=false,
   symbol, timeframe, observedPrice, overlays, targets, origin, originLabel, runKey, colors, shownModels, display, onInspectTime, countCandles, onSelectForecastTime, simulation, botDisplay,
-  referenceLevels, supercandle, plainPriceChart = false, plots, chartType='standard', displayCandles, macdSignals,
+  referenceLevels, supercandle, plainPriceChart = false, plots, chartType='standard', displayCandles, macdSignals, assignment,
   visibleHistory = DEFAULT_VISIBLE_HISTORY[timeframe] || 30 }: {
   plots?:ChartColumn[]; chartType?:ChartType; displayCandles?:ForecastBar[];
   macdSignals?:{points:PriceIndicatorPoint[];color?:string};
@@ -170,7 +171,7 @@ export function ForecastCandles({ forecast, history: inputHistory = NO_ACTUALS, 
   origin?: ForecastBar; originLabel?: string; runKey?: string; colors?: Record<string, string>; shownModels?: Set<string>; display?: ForecastDisplay;
   onInspectTime?: (timestamp: number|null) => void;
   countCandles?: CountCandle[]; onSelectForecastTime?: (timestamp: number) => void;
-  simulation?: Simulation; botDisplay?: BotDisplay;
+  simulation?: Simulation; botDisplay?: BotDisplay; assignment?:AssignedBotReview;
   referenceLevels?: {price:number;title:string;color:string}[];
   plainPriceChart?: boolean;
   supercandle?: SupercandleEvidence | null;
@@ -494,14 +495,14 @@ export function ForecastCandles({ forecast, history: inputHistory = NO_ACTUALS, 
   }, [identity, shownModels, overlays, colors, display, selectedKronos]);
   useEffect(() => {
     const instance = chart.current;
-    if (!instance || !simulation) return;
+    if (!instance || (!simulation&&!assignment)) return;
     const scale = instance.api.timeScale();
     const range = scale.getVisibleLogicalRange();
-    const plottedSimulation = cutoffTime ? {
+    const plottedSimulation = cutoffTime && simulation ? {
       ...simulation,
       actual: simulation.actual.filter(bar => chartTime(bar.timestamp) <= chartTime(cutoffTime)),
     } : simulation;
-    const attached = attachBotLayers(instance.api, instance.observed, plottedSimulation, symbol, !plainPriceChart);
+    const attached = attachBotLayers(instance.api, instance.observed, plottedSimulation, symbol, !plainPriceChart, assignment, assignment?.history);
     botLayers.current = attached;
     if (range) scale.setVisibleLogicalRange(range);
     return () => {
@@ -511,10 +512,10 @@ export function ForecastCandles({ forecast, history: inputHistory = NO_ACTUALS, 
       attached.detach();
       if (previousRange) scale.setVisibleLogicalRange(previousRange);
     };
-  }, [identity, simulation, symbol, cutoffTime, plainPriceChart]);
+  }, [identity, simulation, symbol, cutoffTime, plainPriceChart, assignment]);
   useEffect(() => {
     if (botDisplay) botLayers.current?.update(botDisplay);
-  }, [identity, simulation, botDisplay]);
+  }, [identity, simulation, botDisplay, assignment]);
   useEffect(() => {
     const state = chart.current;
     if (!state) return;
