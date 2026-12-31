@@ -3,9 +3,10 @@
  * Relationship: Renders the persistent rail, shares its glyphs with the Card canvas and routes destinations to existing workspace owners.
  */
 
+import { CanvasHexButton, CanvasHexCluster } from '../../../components/CanvasHexCluster';
 import { WorldcyclerOrb } from './BuilderRailWorldView';
 import type { ProfessionalIcon } from '../rail/railVisibility';
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from 'react';
 
 import {
   CALM_STATE_COLORS,
@@ -43,7 +44,6 @@ type AgentBuilderRailProps = {
   onShowCanvasWorkspace: () => void;
   onShowCodeForestWorkspace?: () => void;
   onShowHomeWorkspace?: () => void;
-  projectSiteLogo?: string;
   onOpenAddAgent: () => void;
   onShowKnowledgeWorkspace: () => void;
   onShowTradingWorkspace: () => void;
@@ -77,7 +77,7 @@ export function WorkspaceIcon({ workspace, size = 22 }: { workspace: 'knowledge'
   if (workspace === 'analyst') return <Icon size={size} d="M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5M8 15v-4m4 4V8m4 7v-5" />;
   return <Icon size={size} d={workspace === 'knowledge'
     ? 'M12 1v3M12 20v3M4.22 4.22l2.12 2.12M17.66 17.66l2.12 2.12M1 12h3M20 12h3M4.22 19.78l2.12-2.12M17.66 6.34l2.12-2.12M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z'
-    : 'M4 18h16M6 15l3-3 3 2 4-6 2 2'} />;
+    : 'M4 17h16M6 14l3-3 3 2 4-6 2 2'} />;
 }
 
 const professionalPaths = {
@@ -199,38 +199,25 @@ function PresentationMark({ size, ring = 'currentColor', lines = ring, backgroun
   </svg>;
 }
 
-function ProjectMark({ src }: { src?: string }) {
-  const [failed, setFailed] = useState<string>();
-  if (src && src !== failed) return <img src={src} width={26} height={26} alt=""
-    style={{ width:26, height:26, objectFit:'contain' }} onError={() => setFailed(src)} />;
-  return <CanvasHexIcon mark="equals" size={26} />;
-}
-
-const HEX_MARK_PATHS = {
-  plus: 'M32 19V45 M19 32H45',
-  cross: 'M22 22L42 42 M22 42L42 22',
-  equals: 'M20 27H44 M20 37H44',
-  hash: 'M29 20L25 44 M39 20L35 44 M21 27H44 M20 37H43',
+const RAIL_ORB_SIZE = 28;
+const RAIL_WIDTH = 54;
+const RAIL_BORDER_WIDTH = 1;
+/** Tailwind p-2 on every rail icon button — the old buttons carried this padding above and below the glyph. */
+const RAIL_ICON_PADDING = 8;
+/** 16px of clearance above the hex cluster — slightly farther from the top edge. */
+const RAIL_TOP_CLEARANCE = 16;
+/** The shared cluster is drawn at 75% of the rail width (40.5px), centred by items-center. */
+const CANVAS_HEX_CLUSTER_WIDTH = RAIL_WIDTH * 0.75;
+/** Agent icons share a fixed 44px slot with a 6px gap → identical 50px center-to-center pitch. */
+const AGENT_SLOT_HEIGHT = 44;
+const AGENT_GROUP_GAP = 6;
+const AGENT_ICON_PITCH = AGENT_SLOT_HEIGHT + AGENT_GROUP_GAP;
+/** The taller hex cluster sits outside the 50px pitch; gap-3 (12px) + this margin (6px) + slot centring (8px) puts MoonEarthCycler 26px below its bottom edge. */
+const AGENT_GROUP_TOP_MARGIN = 6;
+const CLUSTER_TO_AGENT_CLEARANCE = 12 + AGENT_GROUP_TOP_MARGIN + (AGENT_SLOT_HEIGHT - RAIL_ORB_SIZE) / 2;
+const AGENT_SLOT_STYLE: CSSProperties = {
+  height: AGENT_SLOT_HEIGHT, display: 'flex', alignItems: 'center', justifyContent: 'center',
 };
-
-function CanvasHexIcon({ mark, size }: { mark: keyof typeof HEX_MARK_PATHS; size: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 64 64"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="4.75"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M32 4.5L55.5 18V46L32 59.5L8.5 46V18L32 4.5Z" />
-      <path d={HEX_MARK_PATHS[mark]} strokeLinecap="round" />
-    </svg>
-  );
-}
-
 export default function AgentBuilderRail({
   colors,
   workspaceView,
@@ -242,7 +229,6 @@ export default function AgentBuilderRail({
   onShowCanvasWorkspace,
   onShowCodeForestWorkspace,
   onShowHomeWorkspace,
-  projectSiteLogo,
   onOpenAddAgent,
   onShowKnowledgeWorkspace,
   onShowTradingWorkspace,
@@ -253,8 +239,6 @@ export default function AgentBuilderRail({
   navigationOpen = false,
   onOpenNavigationDrawer,
 }: AgentBuilderRailProps) {
-  const moduleMark = import.meta.env.MODE === 'joomla'
-    ? document.getElementById('project-rail')?.dataset.mark : undefined;
   const [focusedWorkspace, setFocusedWorkspace] = useState<string | null>(null);
   const stateFor = (workspace: string, running = false): CalmState => (
     running
@@ -282,71 +266,84 @@ export default function AgentBuilderRail({
   };
   const worldviewIcon = railIcon('worldview', 'worldview');
   const worldviewState = stateFor('worldview', runningFor('worldview'));
+  const knowledgeState = stateFor('knowledge', runningFor('knowledge'));
   const agentsState = stateFor('canvas', agentsRunning);
   const homeState = stateFor('home', runningFor('home'));
   const codeForestState = stateFor('codeforest', runningFor('codeforest'));
   const menuState = navigationOpen ? 'selected' : stateFor('menu');
   return (
     <aside
-      className="h-full flex flex-col items-center gap-3 py-3"
+      className="h-full flex flex-col items-center gap-3 pb-3"
       style={{
-        width: 54, flexShrink: 0, overflowY: 'auto', overflowX: 'hidden', scrollbarWidth: 'none',
+        paddingTop: RAIL_TOP_CLEARANCE,
+        width: RAIL_WIDTH, flexShrink: 0, overflowY: 'auto', overflowX: 'hidden', scrollbarWidth: 'none',
         background: colors.panel,
-        borderRight: `1px solid ${colors.border}`,
+        borderRight: `${RAIL_BORDER_WIDTH}px solid ${colors.border}`,
       }}
     >
-      {visibleRailItems.showKnowledge ? (
-        <button
-          type="button"
-          title="Graphs"
-          aria-label="Graphs"
-          data-testid="rail-graphs-button"
-          data-icon-state={stateFor('knowledge', runningFor('knowledge'))}
-          onClick={onShowKnowledgeWorkspace}
-          className="p-2 rounded"
-          style={{ color: RAIL_STATE_COLORS[stateFor('knowledge', runningFor('knowledge'))] }}
-          {...focusHandlers('knowledge')}
-        >
-          <CanvasHexIcon mark="plus" size={28} />
-        </button>
-      ) : null}
-      <button
-        type="button"
-        title="Agents"
-        aria-label="Agents"
-        data-testid="rail-plus-button"
-        data-icon-state={agentsState}
-        // One normal Add Agent control owns both saved-Card reuse and new-Card
-        // creation. Off-canvas it first switches to the canvas workspace.
-        onClick={() => {
-          if (workspaceView === 'canvas') {
-            onOpenAddAgent();
-          } else {
-            onShowCanvasWorkspace();
-          }
-        }}
-        className="p-2 rounded"
-        style={{ color: RAIL_STATE_COLORS[agentsState] }}
-        {...focusHandlers('canvas')}
+      <CanvasHexCluster
+        states={{ graphs: knowledgeState, agents: agentsState, home: homeState, codeforest: codeForestState }}
+        palette={RAIL_STATE_COLORS}
+        width={CANVAS_HEX_CLUSTER_WIDTH}
       >
-        <CanvasHexIcon mark="cross" size={26} />
-      </button>
-      {onShowHomeWorkspace && (
-        <button type="button" className="p-2 rounded" title="Project Home" aria-label="Project Home"
-          aria-pressed={workspaceView === 'home'} data-icon-state={homeState} onClick={onShowHomeWorkspace}
-          style={{ color: RAIL_STATE_COLORS[homeState] }} {...focusHandlers('home')}>
-          <ProjectMark src={moduleMark || projectSiteLogo} />
-        </button>
-      )}
-      {onShowCodeForestWorkspace && (
-        <button type="button" title="CodeForest" aria-label="CodeForest"
-          aria-pressed={workspaceView === 'codeforest'} data-testid="rail-codeforest-button"
-          data-icon-state={codeForestState} onClick={onShowCodeForestWorkspace}
-          className="p-2 rounded" style={{ color: RAIL_STATE_COLORS[codeForestState] }}
-          {...focusHandlers('codeforest')}>
-          <CanvasHexIcon mark="hash" size={26} />
-        </button>
-      )}
+        {visibleRailItems.showKnowledge ? (
+          <CanvasHexButton
+            cell="graphs"
+            state={knowledgeState}
+            color={RAIL_STATE_COLORS[knowledgeState]}
+            title="Graphs"
+            aria-label="Graphs"
+            data-testid="rail-graphs-button"
+            onClick={onShowKnowledgeWorkspace}
+            {...focusHandlers('knowledge')}
+          />
+        ) : null}
+        <CanvasHexButton
+          cell="agents"
+          state={agentsState}
+          color={RAIL_STATE_COLORS[agentsState]}
+          title="Agents"
+          aria-label="Agents"
+          data-testid="rail-plus-button"
+          // One normal Add Agent control owns both saved-Card reuse and new-Card
+          // creation. Off-canvas it first switches to the canvas workspace.
+          onClick={() => {
+            if (workspaceView === 'canvas') {
+              onOpenAddAgent();
+            } else {
+              onShowCanvasWorkspace();
+            }
+          }}
+          {...focusHandlers('canvas')}
+        />
+        {onShowHomeWorkspace && (
+          <CanvasHexButton
+            cell="home"
+            state={homeState}
+            color={RAIL_STATE_COLORS[homeState]}
+            title="Project Home"
+            aria-label="Project Home"
+            aria-pressed={workspaceView === 'home'}
+            onClick={onShowHomeWorkspace}
+            {...focusHandlers('home')}
+          />
+        )}
+        {onShowCodeForestWorkspace && (
+          <CanvasHexButton
+            cell="codeforest"
+            state={codeForestState}
+            color={RAIL_STATE_COLORS[codeForestState]}
+            title="CodeForest"
+            aria-label="CodeForest"
+            aria-pressed={workspaceView === 'codeforest'}
+            data-testid="rail-codeforest-button"
+            onClick={onShowCodeForestWorkspace}
+            {...focusHandlers('codeforest')}
+          />
+        )}
+      </CanvasHexCluster>
+      <div data-testid="rail-agent-group"
+        style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: AGENT_GROUP_GAP, marginTop: AGENT_GROUP_TOP_MARGIN }}>
       {visibleRailItems.showWorldview ? (
         <button
           type="button"
@@ -356,15 +353,15 @@ export default function AgentBuilderRail({
           data-icon-state={worldviewState}
           onClick={onShowWorldviewWorkspace}
           className="p-2 rounded"
-          style={{ color: RAIL_STATE_COLORS[worldviewState] }}
+          style={{ ...AGENT_SLOT_STYLE, color: RAIL_STATE_COLORS[worldviewState] }}
           {...focusHandlers('worldview')}
         >
           <div
             data-icon-state={worldviewState}
             style={{
               position: 'relative',
-              width: 28,
-              height: 28,
+              width: RAIL_ORB_SIZE,
+              height: RAIL_ORB_SIZE,
               borderRadius: '50%',
               overflow: 'visible',
               filter: worldviewIcon === 'worldview' ? agentGlyphFilter('worldview', worldviewState) : undefined,
@@ -376,10 +373,10 @@ export default function AgentBuilderRail({
             }}
           >
             {worldviewIcon === 'worldview'
-              ? (moonOrb ?? <WorldcyclerOrb size={28} />)
+              ? (moonOrb ?? <WorldcyclerOrb size={RAIL_ORB_SIZE} />)
               : worldviewIcon
-                ? <ProfessionalGlyph icon={worldviewIcon} size={28} state={worldviewState} inheritColor />
-                : <NoIconGlyph size={28} state={worldviewState} inheritColor />}
+                ? <ProfessionalGlyph icon={worldviewIcon} size={RAIL_ORB_SIZE} state={worldviewState} inheritColor />
+                : <NoIconGlyph size={RAIL_ORB_SIZE} state={worldviewState} inheritColor />}
           </div>
         </button>
       ) : null}
@@ -387,7 +384,7 @@ export default function AgentBuilderRail({
         <button type="button" title="Analyst" aria-label="Analyst" data-testid="rail-analyst-button"
           data-icon-state={stateFor('analyst', runningFor('analyst'))}
           onClick={onShowAnalystWorkspace} className="p-2 rounded"
-          style={{ color: RAIL_STATE_COLORS[stateFor('analyst', runningFor('analyst'))] }}
+          style={{ ...AGENT_SLOT_STYLE, color: RAIL_STATE_COLORS[stateFor('analyst', runningFor('analyst'))] }}
           {...focusHandlers('analyst')}>
           {glyphFor('analyst', 'analyst')}
         </button>
@@ -396,7 +393,7 @@ export default function AgentBuilderRail({
         <button type="button" title="Hedger Screener" aria-label="Hedger Screener" aria-pressed={workspaceView === 'hedger'}
           data-testid="rail-hedger-button" data-icon-state={stateFor('hedger', runningFor('hedger'))}
           className="p-2 rounded" onClick={onShowHedgerWorkspace}
-          style={{ color: RAIL_STATE_COLORS[stateFor('hedger', runningFor('hedger'))] }}
+          style={{ ...AGENT_SLOT_STYLE, color: RAIL_STATE_COLORS[stateFor('hedger', runningFor('hedger'))] }}
           {...focusHandlers('hedger')}>
           {glyphFor('hedger', 'hedger')}
         </button>
@@ -405,7 +402,7 @@ export default function AgentBuilderRail({
         <button type="button" title="Designer" aria-label="Designer" aria-pressed={workspaceView === 'designer'}
           data-testid="rail-designer-button" data-icon-state={stateFor('designer', runningFor('designer'))}
           className="p-2 rounded" onClick={onShowDesignerWorkspace}
-          style={{ color: RAIL_STATE_COLORS[stateFor('designer', runningFor('designer'))] }}
+          style={{ ...AGENT_SLOT_STYLE, color: RAIL_STATE_COLORS[stateFor('designer', runningFor('designer'))] }}
           {...focusHandlers('designer')}>
           {glyphFor('designer', 'designer')}
         </button>
@@ -418,7 +415,7 @@ export default function AgentBuilderRail({
           data-icon-state={stateFor('trading', runningFor('trading'))}
           onClick={onShowTradingWorkspace}
           className="p-2 rounded"
-          style={{ color: RAIL_STATE_COLORS[stateFor('trading', runningFor('trading'))] }}
+          style={{ ...AGENT_SLOT_STYLE, color: RAIL_STATE_COLORS[stateFor('trading', runningFor('trading'))] }}
           {...focusHandlers('trading')}
         >
           {glyphFor('trading', 'trading')}
@@ -428,11 +425,12 @@ export default function AgentBuilderRail({
         <button type="button" title="Quant" aria-label="Quant" data-testid="rail-quant-button"
           data-icon-state={stateFor('quant', runningFor('quant'))}
           onClick={onShowQuantWorkspace} className="p-2 rounded"
-          style={{ color: RAIL_STATE_COLORS[stateFor('quant', runningFor('quant'))] }}
+          style={{ ...AGENT_SLOT_STYLE, color: RAIL_STATE_COLORS[stateFor('quant', runningFor('quant'))] }}
           {...focusHandlers('quant')}>
           {glyphFor('quant', 'quant')}
         </button>
       ) : null}
+      </div>
       <button
         type="button"
         title="Menu"
@@ -443,6 +441,7 @@ export default function AgentBuilderRail({
         onClick={onOpenNavigationDrawer}
         className="p-2 rounded"
         style={{
+          marginTop: 'auto',
           color: menuState === 'inactive' ? colors.text : RAIL_STATE_COLORS[menuState],
           background: 'transparent',
         }}

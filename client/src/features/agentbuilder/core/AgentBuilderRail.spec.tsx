@@ -72,26 +72,27 @@ describe('AgentBuilderRail Add Agent control', () => {
       workspaceView="codeforest" onShowCodeForestWorkspace={open}/>);
     const button=host.querySelector<HTMLButtonElement>('[aria-label="CodeForest"]')!;
     expect(button.getAttribute('aria-pressed')).toBe('true');
-    expect(button.querySelector('svg path:nth-child(2)')?.getAttribute('d'))
-      .toBe('M29 20L25 44 M39 20L35 44 M21 27H44 M20 37H43');
+    const cell=host.querySelector('[data-canvas="codeforest"]')!;
+    expect(cell.getAttribute('data-icon-state')).toBe('selected');
+    expect(cell.querySelector('path')?.getAttribute('d'))
+      .toBe('M14.7 22.14L13.85 26.74 M17.15 22.14L16.3 26.74 M13.25 23.54L17.75 23.54 M13.25 25.34L17.75 25.34');
     act(()=>button.click());
     expect(open).toHaveBeenCalledOnce();
   });
-  it('opens Presentation Home and falls back to the equals mark after a custom image fails', () => {
+  it('opens Presentation Home from the right hex and keeps its equals mark', () => {
     const onShowHomeWorkspace = vi.fn();
     const props = {...baseProps, visibleRailItems:baseVisibility, onShowHomeWorkspace};
     const host = render(<AgentBuilderRail {...props}/>);
     const home = host.querySelector<HTMLButtonElement>('[aria-label="Project Home"]')!;
-    expect(home.querySelector('img')).toBeNull();
-    expect(home.querySelector('svg')?.getAttribute('width')).toBe('26');
     expect(home.style.color).toBe('rgb(208, 208, 208)');
+    expect(host.querySelector('[data-canvas="presentation"] path')?.getAttribute('d'))
+      .toBe('M18.6615 14.4L22.6615 14.4 M18.6615 16.6L22.6615 16.6');
     act(() => home.click());
     expect(onShowHomeWorkspace).toHaveBeenCalledOnce();
-    act(() => mountedRoot?.render(<AgentBuilderRail {...props} workspaceView="home" projectSiteLogo="/broken.svg"/>));
-    act(() => { home.querySelector('img')!.dispatchEvent(new Event('error')); });
-    expect(home.querySelector('img')).toBeNull();
-    expect(home.querySelector('svg path:nth-child(2)')?.getAttribute('d')).toBe('M20 27H44 M20 37H44');
+    act(() => mountedRoot?.render(<AgentBuilderRail {...props} workspaceView="home"/>));
+    expect(home.getAttribute('aria-pressed')).toBe('true');
     expect(home.style.color).toBe('rgb(221, 167, 125)');
+    expect(host.querySelector('[data-canvas="presentation"]')?.getAttribute('data-icon-state')).toBe('selected');
   });
   it('keeps the Presenter Card and Property glyphs independent of the rail', () => {
     const host = render(<>
@@ -99,11 +100,11 @@ describe('AgentBuilderRail Add Agent control', () => {
       <ProfessionalGlyph icon="presenter" size={20} inheritColor />
       <ProfessionalGlyph icon="home" size={20} />
     </>);
-    const rail = host.querySelector('[aria-label="Project Home"] svg');
+    const rail = host.querySelector('[data-testid="rail-canvas-cluster"] svg');
     const presenter = host.querySelector('svg[data-professional-icon="presenter"][width="20"]');
     expect(presenter?.querySelector('circle')?.getAttribute('r')).toBe('14');
     expect(presenter?.querySelector('path')?.getAttribute('d')).toBe('M9.5 13h13 M9.5 19h13');
-    expect(rail?.getAttribute('viewBox')).toBe('0 0 64 64');
+    expect(rail?.getAttribute('viewBox')).toBe('4.627 0.05 21.746 30.9');
     expect(host.querySelector('[data-professional-icon="home"] circle')).toBeNull();
   });
   it('keeps Agent Canvas but hides disconnected optional icons even in an open workspace', () => {
@@ -128,7 +129,8 @@ describe('AgentBuilderRail Add Agent control', () => {
     const button = host.querySelector('[data-testid="rail-plus-button"]') as HTMLButtonElement;
     expect(button).not.toBeNull();
     expect(button.getAttribute('aria-label')).toBe('Agents');
-    expect(button.querySelector('svg path:nth-child(2)')?.getAttribute('d')).toBe('M22 22L42 42 M22 42L42 22');
+    expect(host.querySelector('[data-canvas="agent-canvas"] path')?.getAttribute('d'))
+      .toBe('M8.6385 13.8L12.0385 17.2 M8.6385 17.2L12.0385 13.8');
     expect(button.dataset.iconState).toBe('inactive');
     expect(button.style.color).toBe('rgb(208, 208, 208)');
 
@@ -366,11 +368,13 @@ describe('AgentBuilderRail product destinations', () => {
     expect(button.getAttribute('title')).toBe('Graphs');
     expect(button.dataset.iconState).toBe('selected');
     expect(button.style.color).toBe('rgb(221, 167, 125)');
-    const glyph = button.querySelector('svg');
-    expect(glyph?.getAttribute('width')).toBe('28');
-    expect(glyph?.getAttribute('height')).toBe('28');
-    expect(glyph?.getAttribute('stroke')).toBe('currentColor');
-    expect(glyph?.querySelector('path:nth-child(2)')?.getAttribute('d')).toBe('M32 19V45 M19 32H45');
+    const glyph = host.querySelector('[data-testid="rail-canvas-cluster"] svg');
+    expect(glyph?.getAttribute('width')).toBe('40.5');
+    expect(parseFloat(glyph?.getAttribute('height') || '0')).toBeCloseTo(57.55, 1);
+    const graphs = host.querySelector('[data-canvas="combined-graph"]')!;
+    expect(graphs.getAttribute('data-icon-state')).toBe('selected');
+    expect(graphs.querySelector('path')?.getAttribute('stroke')).toBe('currentColor');
+    expect(graphs.querySelector('path')?.getAttribute('d')).toBe('M13.35 6.56L17.65 6.56 M15.5 4.41L15.5 8.71');
     act(() => button.click());
     expect(onOpen).toHaveBeenCalledOnce();
 
@@ -380,26 +384,81 @@ describe('AgentBuilderRail product destinations', () => {
     expect(button.style.color).toBe('rgb(208, 208, 208)');
   });
 
-  it('uses the Git hex outline for all four canvas buttons and keeps WorldView next', () => {
+  it('replaces the four hex buttons with the shared 75%-width cluster and keeps WorldView next', () => {
     const host = render(<AgentBuilderRail {...baseProps}
       visibleRailItems={{ ...baseVisibility, showWorldview: true }}
       onShowHomeWorkspace={() => undefined} onShowCodeForestWorkspace={() => undefined} />);
     const rail = host.querySelector('aside')!;
-    const buttons = Array.from(rail.children).slice(0, 5);
-    expect(buttons.map(button => button.getAttribute('aria-label')))
-      .toEqual(['Graphs', 'Agents', 'Project Home', 'CodeForest', 'WorldView']);
-    expect(buttons.slice(0, 4).map(button => button.querySelector('svg')?.getAttribute('width')))
-      .toEqual(['28', '26', '26', '26']);
-    for (const button of buttons.slice(0, 4)) {
-      expect(button.querySelector('svg path')?.getAttribute('d'))
-        .toBe('M32 4.5L55.5 18V46L32 59.5L8.5 46V18L32 4.5Z');
-    }
+    const cluster = rail.firstElementChild as HTMLElement;
+    expect(cluster.getAttribute('data-testid')).toBe('rail-canvas-cluster');
+    expect(cluster.style.width).toBe('40.5px');
+    expect(parseFloat(cluster.style.height)).toBeCloseTo(57.55, 1);
+    expect(cluster.style.marginTop).toBe('');
+    expect(cluster.style.marginBottom).toBe('');
+    expect(rail.style.paddingTop).toBe('16px');
+    const svg = cluster.querySelector('svg')!;
+    expect(svg.getAttribute('viewBox')).toBe('4.627 0.05 21.746 30.9');
+    expect(svg.getAttribute('width')).toBe('40.5');
+    expect(Number(cluster.style.width.replace('px', ''))).toBeCloseTo(parseFloat(rail.style.width) * 0.75, 2);
+    expect(svg.querySelector('path')?.getAttribute('d')?.startsWith('M15.5 0.6L20.6615 3.58')).toBe(true);
+    expect(svg.querySelector('g')?.getAttribute('stroke-width')).toBe('0.8');
+    expect(cluster.querySelector('[data-canvas="codeforest"] path')?.getAttribute('stroke-width')).toBe('0.8');
+    expect(host.innerHTML).not.toContain('drop-shadow');
+    expect(Array.from(cluster.querySelectorAll('[data-canvas]')).map(cell => cell.getAttribute('data-canvas')))
+      .toEqual(['combined-graph', 'agent-canvas', 'presentation', 'codeforest']);
+    expect(Array.from(cluster.querySelectorAll('button')).map(button => button.getAttribute('aria-label')))
+      .toEqual(['Graphs', 'Agents', 'Project Home', 'CodeForest']);
+    const agentGroup = cluster.nextElementSibling as HTMLElement;
+    expect(agentGroup?.getAttribute('data-testid')).toBe('rail-agent-group');
+    expect(agentGroup.firstElementChild?.getAttribute('aria-label')).toBe('WorldView');
+    expect(rail.style.width).toBe('54px');
+    expect(Number(cluster.style.width.replace('px', ''))).toBeLessThan(parseFloat(rail.style.width));
     expect(rail.classList.contains('gap-3')).toBe(true);
     expect(rail.style.scrollbarWidth).toBe('none');
     expect(rail.lastElementChild?.getAttribute('data-testid')).toBe('rail-three-lines-button');
-    expect(rail.lastElementChild?.previousElementSibling?.tagName).toBe('BUTTON');
+    expect((rail.lastElementChild as HTMLElement).style.marginTop).toBe('auto');
+    expect(rail.lastElementChild?.previousElementSibling?.getAttribute('data-testid')).toBe('rail-agent-group');
   });
 
+  it('keeps MoonEarthCycler first in the agent section and all existing icons in order after the cluster', () => {
+    const host = render(<AgentBuilderRail {...baseProps}
+      visibleRailItems={{ showKnowledge: true, showWorldview: true, showTrading: true, showQuant: true, showAnalyst: true, showHedger: true, showDesigner: true }}
+      onShowHomeWorkspace={() => undefined} onShowCodeForestWorkspace={() => undefined}
+      onShowAnalystWorkspace={() => undefined} onShowHedgerWorkspace={() => undefined}
+      onShowDesignerWorkspace={() => undefined} onShowQuantWorkspace={() => undefined} />);
+    const rail = host.querySelector('aside')!;
+    const order = Array.from(rail.children).map(child => child.getAttribute('data-testid') === 'rail-canvas-cluster'
+      ? 'cluster' : child.getAttribute('data-testid') === 'rail-agent-group'
+        ? Array.from(child.children).map(button => button.getAttribute('aria-label')).join(',')
+        : child.getAttribute('aria-label'));
+    expect(order).toEqual(['cluster', 'WorldView,Analyst,Hedger Screener,Designer,Trading,Quant', 'Menu']);
+    expect((rail.lastElementChild as HTMLElement).style.marginTop).toBe('auto');
+    for (const testId of ['rail-analyst-button', 'rail-hedger-button', 'rail-designer-button', 'rail-trading-button', 'rail-quant-button']) {
+      expect(rail.querySelector(`[data-testid="${testId}"]`)?.className).toContain('p-2');
+    }
+  });
+
+  it('uses one fixed 44px slot and 50px centre pitch for every agent icon, with extra air under the cluster', () => {
+    const host = render(<AgentBuilderRail {...baseProps}
+      visibleRailItems={{ showKnowledge: true, showWorldview: true, showTrading: true, showQuant: true, showAnalyst: true, showHedger: true, showDesigner: true }}
+      onShowHomeWorkspace={() => undefined} onShowCodeForestWorkspace={() => undefined}
+      onShowAnalystWorkspace={() => undefined} onShowHedgerWorkspace={() => undefined}
+      onShowDesignerWorkspace={() => undefined} onShowQuantWorkspace={() => undefined} />);
+    const rail = host.querySelector('aside')!;
+    const group = rail.querySelector('[data-testid="rail-agent-group"]') as HTMLElement;
+    expect(group.style.gap).toBe('6px');
+    expect(group.style.marginTop).toBe('6px');
+    expect(group.style.alignItems).toBe('center');
+    const slots = Array.from(group.children) as HTMLElement[];
+    expect(slots.map(button => button.getAttribute('aria-label')))
+      .toEqual(['WorldView', 'Analyst', 'Hedger Screener', 'Designer', 'Trading', 'Quant']);
+    for (const slot of slots) {
+      expect(slot.style.height).toBe('44px');
+      expect(slot.style.display).toBe('flex');
+      expect(slot.style.alignItems).toBe('center');
+      expect(slot.style.justifyContent).toBe('center');
+    }
+  });
   it('uses gray, orange selection/focus, blue running and restores state on rail glyphs', () => {
     const rail = (workspaceView: string, running = false, identities: any = {}) => (
       <AgentBuilderRail
@@ -454,7 +513,7 @@ describe('AgentBuilderRail product destinations', () => {
     expect(designer.querySelector('[data-professional-icon="presenter"]')).not.toBeNull();
     expect(designer.dataset.iconState).toBe('inactive');
     const graphs = host.querySelector('[data-testid="rail-graphs-button"]') as HTMLButtonElement;
-    expect(graphs.querySelector('svg')?.getAttribute('width')).toBe('28');
+    expect(host.querySelector('[data-testid="rail-canvas-cluster"] svg')?.getAttribute('width')).toBe('40.5');
     expect(graphs.querySelector('[data-professional-icon="knowledge"]')).toBeNull();
     expect(graphs.dataset.iconState).toBe('inactive');
     act(() => designer.dispatchEvent(new MouseEvent('click', { bubbles: true })));
