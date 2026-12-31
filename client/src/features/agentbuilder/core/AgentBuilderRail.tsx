@@ -7,6 +7,7 @@ import { CanvasHexButton, CanvasHexCluster } from '../../../components/CanvasHex
 import { WorldcyclerOrb } from './BuilderRailWorldView';
 import type { ProfessionalIcon } from '../rail/railVisibility';
 import { useId, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from 'react';
+import { CODE_GRAPH_LAYER_COLOR } from '../../../components/knowledge/knowledgeGraphProjection';
 
 import {
   CALM_STATE_COLORS,
@@ -40,6 +41,7 @@ type AgentBuilderRailProps = {
   moonOrb: ReactNode;
   identities?: Readonly<Record<string, { icon?: ProfessionalIcon; color?: string; running?: boolean }>>;
   agentsRunning?: boolean;
+  codeForestRunning?: boolean;
   onShowWorldviewWorkspace: () => void;
   onShowCanvasWorkspace: () => void;
   onShowCodeForestWorkspace?: () => void;
@@ -225,6 +227,7 @@ export default function AgentBuilderRail({
   moonOrb,
   identities = {},
   agentsRunning = false,
+  codeForestRunning = false,
   onShowWorldviewWorkspace,
   onShowCanvasWorkspace,
   onShowCodeForestWorkspace,
@@ -269,7 +272,8 @@ export default function AgentBuilderRail({
   const knowledgeState = stateFor('knowledge', runningFor('knowledge'));
   const agentsState = stateFor('canvas', agentsRunning);
   const homeState = stateFor('home', runningFor('home'));
-  const codeForestState = stateFor('codeforest', runningFor('codeforest'));
+  const codeForestState = stateFor('codeforest', codeForestRunning || runningFor('codeforest'));
+  const codeForestColor = codeForestState === 'running' ? CODE_GRAPH_LAYER_COLOR : RAIL_STATE_COLORS[codeForestState];
   const menuState = navigationOpen ? 'selected' : stateFor('menu');
   return (
     <aside
@@ -284,6 +288,7 @@ export default function AgentBuilderRail({
       <CanvasHexCluster
         states={{ graphs: knowledgeState, agents: agentsState, home: homeState, codeforest: codeForestState }}
         palette={RAIL_STATE_COLORS}
+        cellColors={{ codeforest: codeForestColor }}
         width={CANVAS_HEX_CLUSTER_WIDTH}
       >
         {visibleRailItems.showKnowledge ? (
@@ -291,7 +296,7 @@ export default function AgentBuilderRail({
             cell="graphs"
             state={knowledgeState}
             color={RAIL_STATE_COLORS[knowledgeState]}
-            title="Graphs"
+            title="Knowledge"
             aria-label="Graphs"
             data-testid="rail-graphs-button"
             onClick={onShowKnowledgeWorkspace}
@@ -321,7 +326,7 @@ export default function AgentBuilderRail({
             cell="home"
             state={homeState}
             color={RAIL_STATE_COLORS[homeState]}
-            title="Project Home"
+            title="Presentation"
             aria-label="Project Home"
             aria-pressed={workspaceView === 'home'}
             onClick={onShowHomeWorkspace}
@@ -332,8 +337,8 @@ export default function AgentBuilderRail({
           <CanvasHexButton
             cell="codeforest"
             state={codeForestState}
-            color={RAIL_STATE_COLORS[codeForestState]}
-            title="CodeForest"
+            color={codeForestColor}
+            title="Code"
             aria-label="CodeForest"
             aria-pressed={workspaceView === 'codeforest'}
             data-testid="rail-codeforest-button"

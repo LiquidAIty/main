@@ -1756,6 +1756,8 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
             }]] : [];
       }))}
       agentsRunning={canvasActivity.cards.length > 0}
+      codeForestRunning={builderActivity.available && builderActivity.commands.some(command =>
+        command.state === 'running' && command.name.startsWith('codeforest_'))}
       moonOrb={<WorldcyclerOrb />}
       onShowWorldviewWorkspace={showWorldviewWorkspace}
       onShowCanvasWorkspace={showCanvasWorkspace}

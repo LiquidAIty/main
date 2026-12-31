@@ -74,10 +74,23 @@ describe('AgentBuilderRail Add Agent control', () => {
     expect(button.getAttribute('aria-pressed')).toBe('true');
     const cell=host.querySelector('[data-canvas="codeforest"]')!;
     expect(cell.getAttribute('data-icon-state')).toBe('selected');
+    expect(button.style.color).toBe('rgb(221, 167, 125)');
     expect(cell.querySelector('path')?.getAttribute('d'))
       .toBe('M14.7 22.14L13.85 26.74 M17.15 22.14L16.3 26.74 M13.25 23.54L17.75 23.54 M13.25 25.34L17.75 25.34');
     act(()=>button.click());
     expect(open).toHaveBeenCalledOnce();
+  });
+  it.each([
+    [false, 'inactive', 'rgb(208, 208, 208)'],
+    [true, 'running', 'rgb(96, 217, 149)'],
+  ])('gives the CodeForest hex its own color when running is %s', (codeForestRunning,state,color) => {
+    const host=render(<AgentBuilderRail {...baseProps} visibleRailItems={baseVisibility}
+      workspaceView="canvas" codeForestRunning={codeForestRunning} onShowCodeForestWorkspace={()=>{}}/>);
+    const hex=host.querySelector<SVGGElement>('[data-canvas="codeforest"]')!;
+    const button=host.querySelector<HTMLButtonElement>('[aria-label="CodeForest"]')!;
+    expect(hex.getAttribute('data-icon-state')).toBe(state);
+    expect(hex.style.color).toBe(color);
+    expect(button.style.color).toBe(color);
   });
   it('opens Presentation Home from the right hex and keeps its equals mark', () => {
     const onShowHomeWorkspace = vi.fn();

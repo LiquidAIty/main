@@ -6,6 +6,7 @@
 # Relationship: This file verifies internal CodeForest calls keep their saved Card profile and tool-name authority.
 
 import asyncio
+from os.path import abspath
 
 from mcp.types import CallToolResult, Tool
 
@@ -22,7 +23,7 @@ def test_card_profile_grants_match_all_installed_codeforest_tools():
     }
     builder_all = main_read_only | {
         "focus_files", "read_source", "search_cbm", "run_tests",
-        "publish_review_findings",
+        "publish_review_findings", "refresh_project",
     }
 
     assert mcp_codeforest.CARD_MAIN_READ_TOOLS == frozenset(main_read_only)
@@ -37,6 +38,8 @@ def _tool(name: str, *, read_only: bool) -> Tool:
     if source_name == "run_tests":
         properties["paths"] = {"type": "array", "items": {"type": "string"}}
         required = ["paths"]
+    if source_name == "refresh_project":
+        properties["mode"] = {"type": "string", "enum": ["full", "moderate", "fast"]}
     return Tool(
         name=name,
         title=source_name.replace("_", " ").title(),
@@ -59,6 +62,7 @@ def _install_catalog(monkeypatch) -> None:
         _tool("codeforest_list_entities", read_only=True),
         _tool("codeforest_read_source", read_only=False),
         _tool("codeforest_run_tests", read_only=False),
+        _tool("codeforest_refresh_project", read_only=False),
     )
     details = {
         tool.name: {
@@ -152,6 +156,30 @@ def test_internal_card_cannot_call_ungranted_or_unscoped_codeforest_tools(monkey
 
     assert result.is_error is True
     assert result.structured_content == {"error": "absolute_selected_folder_required"}
+
+
+def test_refresh_project_requires_a_builder_grant_and_forwards_the_selected_repo(monkeypatch):
+    _install_catalog(monkeypatch)
+    name = "codeforest_refresh_project"
+    principal = {"kind": "card-runtime", "profile": "builder"}
+    context = _context("builder", [])
+    monkeypatch.setattr(mcp_auth, "internal_mcp_principal", lambda: principal)
+    monkeypatch.setattr(mcp_auth, "authenticated_project_context", lambda: context)
+    assert not mcp_codeforest.card_tool_is_allowed(name)
+    context.update(_context("builder", [name]))
+    assert mcp_codeforest.card_tool_is_allowed(name)
+    assert not mcp_codeforest.card_tool_available_for_profile("main", name)
+    calls = []
+
+    def local_call(method, params=None, *, timeout=8):
+        calls.append((method, params, timeout))
+        return {"content": [{"type": "text", "text": "completed"}], "isError": False}
+
+    monkeypatch.setattr(mcp_codeforest, "_local_mcp_request", local_call)
+    args = {"repo": abspath("C:/Projects/LiquidAIty/main"), "mode": "fast"}
+    result = asyncio.run(mcp_request_dispatch.dispatch_tool(name, args))
+    assert not result.is_error
+    assert calls == [("tools/call", {"name": "refresh_project", "arguments": args}, 240)]
 
 
 def test_installed_codeforest_tool_catalog_preserves_private_runtime_profiles():

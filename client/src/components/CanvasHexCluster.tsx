@@ -66,9 +66,10 @@ export const CANVAS_HEX_CELLS: Record<CanvasHexCellKey, CanvasHexCell> = {
 
 export const CANVAS_HEX_ORDER: CanvasHexCellKey[] = ['graphs', 'agents', 'home', 'codeforest'];
 
-export function CanvasHexCluster({ states, palette, width = CANVAS_HEX_CLUSTER_WIDTH, style, children }: {
+export function CanvasHexCluster({ states, palette, cellColors, width = CANVAS_HEX_CLUSTER_WIDTH, style, children }: {
   states: Readonly<Record<CanvasHexCellKey, CanvasHexState>>;
   palette: CanvasHexPalette;
+  cellColors?: Partial<Record<CanvasHexCellKey, string>>;
   width?: number;
   style?: CSSProperties;
   children?: ReactNode;
@@ -86,7 +87,7 @@ export function CanvasHexCluster({ states, palette, width = CANVAS_HEX_CLUSTER_W
         {CANVAS_HEX_ORDER.map(key => {
           const cell = CANVAS_HEX_CELLS[key];
           const state = states[key];
-          const color = palette[state];
+          const color = cellColors?.[key] ?? palette[state];
           const active = state !== 'inactive';
           return (
             <g key={key} className="canvas-cell" data-canvas={cell.canvas} data-icon-state={state}

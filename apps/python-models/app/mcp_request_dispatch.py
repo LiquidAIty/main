@@ -306,7 +306,7 @@ async def dispatch_tool(
 
 
 def mcp_tool_timeout_seconds(name: str) -> float:
-    if name == "codeforest_run_tests" and mcp_codeforest.card_tool_is_allowed(name):
+    if name in {"codeforest_run_tests", "codeforest_refresh_project"} and mcp_codeforest.card_tool_is_allowed(name):
         return 270.0
     if name in {"documents.ingest", "documents.import_pdf"}:
         # Bounded sequential embedding batches can exceed ordinary read latency.

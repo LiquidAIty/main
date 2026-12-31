@@ -39,7 +39,7 @@ CARD_MAIN_READ_TOOLS = frozenset({
 })
 CARD_BUILDER_TOOLS = CARD_MAIN_READ_TOOLS | frozenset({
     "focus_files", "read_source", "search_cbm", "run_tests",
-    "publish_review_findings",
+    "publish_review_findings", "refresh_project",
 })
 _INTERNAL_TOOL_CATALOG: tuple[Tool, ...] | None = None
 _INTERNAL_TOOL_DETAILS: dict[str, dict[str, Any]] = {}
@@ -519,7 +519,7 @@ async def dispatch_card_tool(name: str, args: dict) -> CallToolResult:
     if not isinstance(repo, str) or not os.path.isabs(repo):
         return _result({"error": "absolute_selected_folder_required"}, True)
     source_name = str(details["sourceName"])
-    timeout = 180 if source_name == "run_tests" else 30
+    timeout = 240 if source_name == "refresh_project" else 180 if source_name == "run_tests" else 30
     try:
         payload = await asyncio.to_thread(
             _local_mcp_request,
@@ -529,7 +529,7 @@ async def dispatch_card_tool(name: str, args: dict) -> CallToolResult:
         )
         return CallToolResult.model_validate(payload)
     except Exception:
-        error = "codeforest_mcp_outcome_unknown" if source_name == "run_tests" else "codeforest_mcp_unavailable"
+        error = "codeforest_mcp_outcome_unknown" if source_name in {"run_tests", "refresh_project"} else "codeforest_mcp_unavailable"
         return _result({"error": error}, True)
 
 
