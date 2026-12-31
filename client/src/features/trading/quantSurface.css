@@ -45,6 +45,7 @@
   scrollbar-width:auto;scrollbar-color:#547681 #0b161f;
 }
 .quant-optimization .sheet-filters {padding:3px 6px;gap:3px 10px;flex:none;}
+.quant-optimization .sheet-filters.candle-filters {flex-wrap:nowrap;overflow-x:auto;}
 .quant-optimization .sheet-filters > select {min-width:0;max-width:min(24%,12rem);}
 .quant-optimization .sheet-filters .receipt-tabs {display:inline-flex;align-items:center;gap:3px;}
 .quant-optimization .receipt-tabs [role=tab] {padding:4px 7px;color:#9bb1c2;border-bottom:2px solid transparent;}
@@ -268,4 +269,3 @@
   .quant-optimization.lab-native .surface-time time {min-width:0;white-space:nowrap;}
   .quant-optimization.lab-native .surface-time button {padding-inline:3px;}
 }
-

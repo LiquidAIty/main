@@ -8,7 +8,7 @@ import { ContractGrid, StrategyLibrary } from './OptionLibrary';
 import './optionsStudio.css';
 import type { Comparison } from './OptionPayoff';
 import type { Idea } from './OptionsIdeas';
-import OptionPayoff, { OptionHeatmap, OptionRiskComparison, optionMoney as money, payoffAt,
+import OptionPayoff, { OptionHeatmap, OptionRiskComparison, optionMoney as money,
   type ModeledCell, type Scenarios } from './OptionPayoff';
 import { ForecastCandles } from './KronosForecastPanel';
 
@@ -237,8 +237,6 @@ export default function OptionsWorkbench({
     probePrice ?? chain?.underlyingPrice ?? priced.find(leg => leg)?.strike ?? curve[0].price)) : undefined;
   const selectedCell = modeledCell?.key === key ? modeledCell.cell : undefined;
   const risk = valuation?.combined ?? valuation?.idea;
-  const scenarioPnl = selectedCell?.pnl ?? (curve && selectedPrice != null ?
-    payoffAt(curve, selectedPrice, valuation?.combined ? 'combined' : 'idea') : null);
   useEffect(() => {
     if (!active || !symbol || current) return;
     const controller = new AbortController();
@@ -393,10 +391,8 @@ export default function OptionsWorkbench({
   const gcd=(a:number,b:number):number=>b?gcd(b,a%b):a;
   const lots=sizes.every(Number.isInteger)?sizes.reduce(gcd,0)||1:1;
   const remaining=selectedExpiry?Math.round((Date.parse(selectedExpiry)-Date.parse(localDate(new Date().toISOString())))/86400000):null;
-  const expiryLabel=valuation?.frontExpiry?'Front mark':'Expiration';
   const toggle=(next:typeof panel)=>open(panel===next?null:next);
   const comparisonName=activeName||'Custom';
-  const bounds=(v:number|null|undefined)=>v===null?(valuation?.frontExpiry?'Modeled': 'Unbounded'):money(v);
   const readout=matched.map(c=>c?.latestQuoteAt??'').filter(Boolean).sort()[0];
   const fpoints=(chain?.forecastIndicators??[]).filter(p=>p.timestamp.slice(0,10)<=selectedExpiry);
   const observed=chain?.underlyingIndicators;
@@ -720,12 +716,6 @@ export default function OptionsWorkbench({
         </>}
       </aside>}
     </div>
-    <footer className="studio-summary" aria-label="Pinned risk summary">
-      <span>Max loss <b>{bounds(risk?.maxLoss)}</b></span><span>Max gain <b>{bounds(risk?.maxProfit)}</b></span>
-      <span>Breakeven <b>{risk?.breakevens.map(money).join(' / ')||'—'}</b></span>
-      <span>{selectedCell?'Scenario':expiryLabel} P/L <b>{money(scenarioPnl)}</b></span>
-      <span title={timestamp(readout)}>{readout?'Quote '+localDate(readout)+' · ':''}Analysis only</span>
-    </footer>
   </section>;
 }
 

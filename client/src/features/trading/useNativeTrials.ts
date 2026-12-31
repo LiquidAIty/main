@@ -44,6 +44,8 @@ const parameterKeys=['entryLength','exitLength','allocation','stopMultiple'];
 export function nativeCatalog(studies:Study[]):Bundle[]{
   const native=studies.filter(s=>s.definition.periodMode==='bot_only'&&!s.definition.countWindow&&
     !s.definition.volatilityArms?.length&&['completed','running','paused','stopping'].includes(s.status));
+  const savedCount=studies.filter(s=>s.definition.periodMode==='saved_count'&&
+    ['completed','running','paused','stopping'].includes(s.status));
   const years=new Map<string,Study[]>();
   for(const s of native){
     const d=s.definition, e=d.evolution;
@@ -77,9 +79,12 @@ export function nativeCatalog(studies:Study[]):Bundle[]{
     combined.push({id:'compare-'+period,name:'Compare Swing and Day Trading · '+period,matrix:true,
       studies:[...group,...intraday],sessionData:true});
   }
-  return [...combined,
+  const savedBundles=[
     ...native.map(s=>({id:s.id,name:studyTitle(s.definition.name)+(s.definition.evolution?.validationStart?' · development':'')+
-      (s.status==='completed'?'':' · '+s.status),studies:[s],matrix:false}))];
+      (s.status==='completed'?'':' · '+s.status),studies:[s],matrix:false})),
+    ...savedCount.map(s=>({id:s.id,name:studyTitle(s.definition.name)+(s.status==='completed'?'':' · '+s.status),
+      studies:[s],matrix:false}))];
+  return [...combined,...savedBundles,{id:'all-saved',name:'All saved studies',studies:[...native,...savedCount],matrix:false}];
 }
 
 async function read<T>(scope:Scope,body:object,signal:AbortSignal):Promise<T>{
@@ -94,8 +99,9 @@ export function nativeRows(studies:(Study&{candidates:RecordRow[]})[],bundle:Bun
   const rows:Point[]=[];
   const seen=new Set<string>();
   for(const s of studies){
-    if(!ids.has(s.id)||s.definition.periodMode!=='bot_only')continue;
+    if(!ids.has(s.id)||!['bot_only','saved_count'].includes(s.definition.periodMode))continue;
     const ticker=s.definition.ticker;
+    const savedCount=s.definition.periodMode==='saved_count';
     for(const trial of s.candidates??[]){
       if(trial.status!=='completed'||!trial.metrics||trial.phase==='validation'||(trial.family&&
         trial.family!=='original'&&(bundle.matrix||trial.family!=='composed')))continue;
@@ -126,7 +132,10 @@ export function nativeRows(studies:(Study&{candidates:RecordRow[]})[],bundle:Bun
         (frame==='1Day'||frame==='1Week'?'Swing':null);
       const point:Point={id:trial.id,studyId:s.id,bot:bot+'/long',botLabel:studyTitle(bot.replaceAll('_',' ')),ticker,
         timeframe:frame??null,category:typeof category==='string'?category:null,
-        mode:trial.family==='composed'?'Configuration':'Original rules',original:trial.family==='original'};
+        mode:savedCount?studyTitle(s.definition.name):trial.family==='composed'?'Configuration':'Original rules',
+        original:savedCount?false:trial.family==='original',
+        ...(savedCount?{strategyFamily:'Count-enhanced bot'}:trial.family&&trial.family!=='original'
+          ?{strategyFamily:'Evolved original'}:{})};
       if(Array.isArray(purchases)&&Array.isArray(history)&&purchases.length===history.length){
         const total=purchases.length?purchases[purchases.length-1]:0;
         if(Number.isFinite(total))point.cumulative_capital=total;

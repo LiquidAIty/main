@@ -239,7 +239,7 @@ export function IndicatorSheet({sheet,marketMemory}:{sheet:Sheet;
           {label}{sort?.key===key?(sort.asc?' ▴':' ▾'):''}</button>)}
     </div>
     {marketMemory&&<div className="wb-result" role="group" aria-label="Market Memory">
-      <div className="wb-model-row wb-indicator-row">
+      <div className="wb-model-row wb-indicator-row wb-market-memory-row">
         <strong className="wb-model-name">Market Memory<small>
           {marketMemory.memory?.higher?.timeframe?`Higher ${marketMemory.memory.higher.timeframe} · Lower ${marketMemory.memory.lower?.timeframe??'—'}`:'No saved market memory for this view'}
         </small></strong>

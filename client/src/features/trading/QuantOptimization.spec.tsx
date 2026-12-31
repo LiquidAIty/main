@@ -900,7 +900,7 @@ it('preserves independent facets, sparse combinations, saved exceptions and inco
   expect([...live.result.current.selected]).toEqual(['s2','s3','g1','q1','inbound']);
 });
 
-it('renders the parametric spreadsheet unchanged in candles without checkboxes and opens the highlighted backtest',async()=>{
+it('renders the same result columns in candles with the minimal toolbar and opens the highlighted backtest',async()=>{
   window.history.replaceState({},'','/');
   localStorage.clear();
   const study={id:'study',status:'completed',definition:{name:'Native trial',ticker:'SPY',bot:'channel_20_10',
@@ -937,9 +937,11 @@ it('renders the parametric spreadsheet unchanged in candles without checkboxes a
   expect(header()).toEqual(parametricHeader);
   expect(rows()).toEqual(parametricRows);
   expect(host.querySelector('.receipt-tabs')).toBeNull();
-  expect(host.textContent).not.toContain('Deselect all');
+  expect(host.textContent).toContain('Deselect all');
+  expect(host.querySelector('input[aria-label="Search results"]')).toBeTruthy();
+  expect(Array.from(host.querySelectorAll('button')).some(button=>button.textContent==='Copy')).toBe(true);
   expect(host.querySelector('button[aria-label="Filter Net P&L ($)"]')).toBeTruthy();
-  expect(host.querySelectorAll('input[type=checkbox]')).toHaveLength(0);
+  expect(host.querySelectorAll('input[type=checkbox]').length).toBeGreaterThan(0);
   const firstRow=host.querySelector('tr[data-receipt]')!;
   fireEvent.click(firstRow.querySelector('td:first-child button')!);
   expect(onCandles).toHaveBeenCalledTimes(1);

@@ -4,9 +4,10 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { TradingPullTab, TradingSplitLayout } from './TradingPullTab';
 import type { EquityPoint } from './tradingState';
 import { applicationFetch } from '../../lib/applicationApi';
-import { QuantStudyControls, submitWithReceipt, type Definition } from './QuantStudyControls';
+import { QuantStudyControls } from './QuantStudyControls';
 import { CandidateTools, periodLabels, QuantResultsSheet, useCandidates, type Point } from './QuantResultsSheet';
 import { QuantSurface } from './QuantSurface';
 import { useStudyPalette } from './QuantPalette';
@@ -214,7 +215,6 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
   const [additionalColumns,setAdditionalColumns]=useState<string[]>([]);
   const [panelOpen,setPanelOpen]=useState(false);
   useEffect(()=>{if(researchDraft){setAnnual(false);setPanelOpen(true);}},[researchDraft]);
-  const pull=useRef<{y:number;height:number;moved:boolean;pointer:number}|null>(null);
   useEffect(()=>{
     if(!split.current||typeof ResizeObserver==='undefined')return;
     const resize=new ResizeObserver(entries=>{
@@ -231,9 +231,8 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
   const height=Math.round(room*(share??(surface?1:.58)));
   const sheetOnly=height===0,chartOnly=height===room;
   const plotHeight=Math.max(174,height-2);
-  function moveDivider(px:number,released=false){
-    if(!sheetOnly&&!chartOnly&&!pull.current)previousShare.current=share;
-    setShare(px<=0||released&&px<Math.min(72,room*.19)?0:px>=room||released&&room-px<Math.min(60,room*.19)?1:px/room);
+  function moveDivider(px:number){
+    setShare(Math.max(0,Math.min(1,px/room)));
     setHovered(undefined);
   }
   function restoreSplit(){
@@ -400,17 +399,17 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
     peak_efficiency:'Capital efficiency'}),[result?.metrics]);
   const generationsAvailable=Array.from(new Set(result?.rows.map(row=>row.generation).filter(finite)??[])).sort((a,b)=>a-b);
   const activeGeneration=generation!==''&&generationsAvailable.includes(Number(generation))?Number(generation):null;
-  const contextRows=useMemo<Point[]>(()=>nativeMode?result?.rows??[]:result?.rows.filter(row=>row.comparisonFilterPass!==false&&
+  const contextRows=useMemo<Point[]>(()=>(result?.rows??[]).filter(row=>(nativeMode||row.comparisonFilterPass!==false)&&
     (!markets.length||markets.includes(String(row.ticker)))&&(!bots.length||bots.includes(row.bot))&&
     (!category||row.category===category)&&(!timeframe||row.timeframe===timeframe)&&
     (activeGeneration==null||row.generation===activeGeneration)&&
     (strategyMode==='all'||(strategyMode==='count')===(row.strategyFamily==='Count-enhanced bot'))).map(row=>({...row,
-    ...Object.fromEntries(Object.entries(result.configurations[row.id]??result.configurations[row.mode]??{})
+    ...Object.fromEntries(Object.entries(result?.configurations[row.id]??result?.configurations[row.mode]??{})
       .filter(([,value])=>finite(value)).map(([key,value])=>['param:'+key,value])),
     peak_efficiency:finite(row.pnl)&&finite(row.peak_commitment)&&row.peak_commitment>0?row.pnl/row.peak_commitment:null,
-    original_pnl:result.eligibility?.[row.id]?.originalNetProfit??null,
-    count_improvement:result.eligibility?.[row.id]?.incrementalNetProfit??null,
-  }))??[],[nativeMode,result,activeGeneration,strategyMode,markets,bots,category,timeframe]);
+    original_pnl:result?.eligibility?.[row.id]?.originalNetProfit??null,
+    count_improvement:result?.eligibility?.[row.id]?.incrementalNetProfit??null,
+  })),[nativeMode,result,activeGeneration,strategyMode,markets,bots,category,timeframe]);
   const eligible=useMemo(()=>{
     if(!result?.feasibleIds) return contextRows;
     const ids=new Set(result.feasibleIds);
@@ -423,7 +422,7 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
   const asOf=useMemo(()=>throughDate(eligible,native.accounts,playback.through),[eligible,native.accounts,playback.through]);
   const studyScope=JSON.stringify([projectId,deckId,cardId,nativeMode?native.bundle?.id:studyId||annualProfile]);
   const studyPalette=useStudyPalette(surface?studyScope:undefined);
-  const candidates=useCandidates(studyScope,asOf,percentages,surface?native.timeline:undefined,playback,nativeMode?native.data:eligible,!!candleBacktestsSlot);
+  const candidates=useCandidates(studyScope,asOf,percentages,surface?native.timeline:undefined,playback,nativeMode?native.data:eligible);
   const previousSurface=useRef(surface);
   useEffect(()=>{
     if(surface!==previousSurface.current){
@@ -487,7 +486,7 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
   const highlighted=solution||(selectedGroup.length===1?selectedGroup[0]:'');
   const priority=(r:Point)=>r.id===solution?2:pinned.has(r.id)?1:0;
   const studyColumns=playback.through?['cumulative_capital','realized_pnl','gross_losses','peak_commitment','trades','gross_wins','fees','peak_efficiency']:
-surface?(candleBacktestsSlot?['pnl','drawdown','peak_commitment','peak_efficiency','trades']:[...Object.keys(native.metrics),...native.parameters].filter(k=>k!=='profit_factor'&&native.data.some(row=>finite(row[k])))):[];
+surface?[...Object.keys(native.metrics),...native.parameters].filter(k=>k!=='profit_factor'&&native.data.some(row=>finite(row[k]))):[];
   if(candidates.hasDates)studyColumns.unshift(...Object.keys(periodLabels));
   const tableColumns=surface?studyColumns:nativeMode?['pnl','peak_commitment','profit_factor','drawdown','gross_losses','trades','fees','loss_adjusted_efficiency']:measuredMetrics.filter(k=>defaultColumns.includes(k)||additionalColumns.includes(k))
     .sort((a,b)=>([...defaultColumns,...additionalColumns].indexOf(a)-[...defaultColumns,...additionalColumns].indexOf(b)));
@@ -595,7 +594,7 @@ surface?(candleBacktestsSlot?['pnl','drawdown','peak_commitment','peak_efficienc
         </>
         {!candleBacktestsSlot&&<select aria-label="Strategy category" value={category} onChange={e=>{changeNative();setCategory(e.target.value);}}>
           <option value="">All categories</option>{[...new Set(filterRows.map(r=>r.category).filter(Boolean))].sort().map(v=><option key={String(v)}>{String(v)}</option>)}</select>}
-        {periodStudies.length>1?<select aria-label="Timeframe" value={native.bundle?.id} onChange={e=>{
+        {!candleBacktestsSlot&&(periodStudies.length>1?<select aria-label="Timeframe" value={native.bundle?.id} onChange={e=>{
           const next=periodStudies.find(b=>b.id===e.target.value);
           if(!next)return;
           changeNative();setBots([]);setCategory('');setTimeframe('');
@@ -604,31 +603,18 @@ surface?(candleBacktestsSlot?['pnl','drawdown','peak_commitment','peak_efficienc
         }}>{periodStudies.map(b=><option key={b.id} value={b.id}>{b.id.startsWith('compare-')?'Compare studies':b.sessionData?'5 min · Day trading':'Daily · Swing'}</option>)}</select>:
         <select aria-label="Timeframe" value={timeframe} onChange={e=>{changeNative();setTimeframe(e.target.value);}}>
           <option value="">{frames.length===1?String(frames[0]):'All timeframes'}</option>
-          {frames.length>1&&frames.map(v=><option key={String(v)}>{String(v)}</option>)}</select>}
+          {frames.length>1&&frames.map(v=><option key={String(v)}>{String(v)}</option>)}</select>)}
   </>;
-  async function copyAndBacktest(){
-    const row=result?.rows.find(item=>item.id===solution);
-    const sourceId=row?.studyId;
-    if(typeof sourceId!=='string'){
-      setCopyState('');
-      setCandleReplayError('Select a saved backtest row first.');
-      return;
-    }
-    setCopyState('Copying…');setCandleReplayError('');
-    try{
-      const response=await applicationFetch('/api/trading/forecast/optimization',{method:'POST',credentials:'include',
-        headers:{'Content-Type':'application/json'},body:JSON.stringify({projectId,deckId,cardId,action:'catalog'})});
-      const payload=await response.json() as {error?:string;studies?:{id:string;definition:Definition}[]};
-      if(!response.ok)throw new Error(payload.error||'Could not read saved studies.');
-      const source=payload.studies?.find(item=>item.id===sourceId);
-      if(!source)throw new Error('This backtest has no saved study to copy.');
-      const definition:Definition={...source.definition,name:`${source.definition.name.slice(0,95)} copy`,parentStudyId:source.id};
-      await submitWithReceipt({projectId,deckId,cardId},crypto.randomUUID(),definition,new Set());
-      setCopyState('Copied to a new study and started the backtest.');
-      native.refresh();
-    }catch(error){
-      setCopyState(error instanceof Error?error.message:'Could not copy the study.');
-    }
+  const candleFilters=result&&<select aria-label="Ticker" value={markets[0]??''} onChange={e=>{changeNative();setBots([]);setMarkets(e.target.value?[e.target.value]:[]);}}>
+    <option value="">{selectedMarkets.length===1?selectedMarkets[0]+' only':'All selected tickers'}</option>
+    {result.markets.map(t=><option key={t} value={t}>{t}</option>)}
+  </select>;
+  function copyBacktest(){
+    const row=result?.rows.find(item=>item.id===solution)??result?.rows.find(item=>candidates.selected.has(item.id));
+    if(!row){setCopyState('Select a row first');return;}
+    const text=[row.ticker,row.bot,row.mode,row.pnl].filter(value=>value!=null).join('\t');
+    if(!navigator.clipboard?.writeText){setCopyState('Copy unavailable');return;}
+    void navigator.clipboard.writeText(text).then(()=>setCopyState('Copied')).catch(()=>setCopyState('Copy unavailable'));
   }
   return <section className={'quant-optimization'+(surface?' lab-native':'')} aria-label={surface?'Quant parametric studies':'Quant optimization laboratory'}>
     <div ref={scrollArea} className={'quant-backtests lab-scroll'+(sheetOnly&&result?' lab-sheet-only':chartOnly?' lab-chart-only':'')+(!controls&&result?' lab-compact':'')}
@@ -648,7 +634,7 @@ surface?(candleBacktestsSlot?['pnl','drawdown','peak_commitment','peak_efficienc
     </div>}
     {result&&<>
       {nativeMode&&!surface&&<div className="native-filters">
-        {studyControl}{tableFilters}
+        {studyControl}
         <button type="button" onClick={openOptimizer}>Optimizer studies</button>
         {native.pending&&native.data.length===0&&<small role="status">Loading saved results…</small>}
       </div>}
@@ -695,7 +681,7 @@ surface?(candleBacktestsSlot?['pnl','drawdown','peak_commitment','peak_efficienc
         </div>}
       </div>
       {bubble&&<div className="lab-legends">{[0,1,3,2].map(axisControl)}</div>}
-      <div className="lab-split" ref={split} style={{gridTemplateRows:height+'px 20px minmax(0,1fr)'}}>
+      <TradingSplitLayout className="lab-split" layoutRef={split} share={height/room}>
       {surface?<QuantSurface key={studyScope} paletteState={studyPalette} rows={candidates.included} playback={playback} fields={native.parameters} metrics={Object.keys(native.metrics).filter(k=>k!=='profit_factor')}
         settingsOpen={mappingOpen} openSettings={()=>{inspect(false);setMappingOpen(true);}} closeSettings={()=>setMappingOpen(false)}
         loaded={native.data.length} expected={native.expected} loadedRows={native.data} pending={native.pending}
@@ -808,59 +794,21 @@ surface?(candleBacktestsSlot?['pnl','drawdown','peak_commitment','peak_efficienc
         {rows.some(row=>row[axes[3]]===0)&&<span>Open · zero</span>}{rows.some(row=>!finite(row[axes[3]])||Number(row[axes[3]])<0)&&<span>Dashed · unavailable or negative</span>}</>}</div>
         </aside>}
         </figure>}
-      <div className="wb-divider lab-pull-handle" role="separator" tabIndex={0}
-        aria-label="Resize chart and results" aria-orientation="horizontal" aria-valuemin={0} aria-valuemax={room} aria-valuenow={height}
-        title="Drag to resize or dock either side. Click to restore the split."
-        onPointerDown={e=>{
-          if(e.button!==0||pull.current)return;
-          e.preventDefault();
-          if(!sheetOnly&&!chartOnly)previousShare.current=share;
-          pull.current={y:e.clientY,height,moved:false,pointer:e.pointerId};
-          e.currentTarget.setPointerCapture?.(e.pointerId);
-        }}
-        onPointerMove={e=>{
-          const start=pull.current;
-          if(!start||start.pointer!==e.pointerId)return;
-          const delta=e.clientY-start.y;
-          if(Math.abs(delta)>3)start.moved=true;
-          if(!start.moved)return;
-          // Move the handle independently, then refit the large chart once on release.
-          const y=Math.max(-start.height,Math.min(room-start.height,delta));
-          e.currentTarget.style.transform='translateY('+y+'px)';
-          e.currentTarget.dataset.dragging='true';
-        }}
-        onPointerUp={e=>{
-          const start=pull.current;
-          if(!start||start.pointer!==e.pointerId)return;
-          e.currentTarget.style.transform='';
-          delete e.currentTarget.dataset.dragging;
-          if(start.moved||Math.abs(e.clientY-start.y)>3)moveDivider(start.height+e.clientY-start.y,true);
-          else restoreSplit();
-          pull.current=null;
-        }}
-        onLostPointerCapture={e=>{
-          e.currentTarget.style.transform='';delete e.currentTarget.dataset.dragging;pull.current=null;
-        }}
-        onPointerCancel={e=>{
-          e.currentTarget.style.transform='';delete e.currentTarget.dataset.dragging;pull.current=null;
-        }}
-        onKeyDown={e=>{
-          if(e.key==='Enter'||e.key===' '||e.key==='Home'){e.preventDefault();restoreSplit();}
-          if(e.key==='ArrowUp'||e.key==='ArrowDown'){
-            e.preventDefault();moveDivider(e.ctrlKey?(e.key==='ArrowUp'?0:room):height+(e.key==='ArrowUp'?-16:16));
-          }
-        }}><span/></div>
+      <TradingPullTab label="Resize chart and results" size={height} room={room} onResize={moveDivider}
+        onStart={()=>{if(!sheetOnly&&!chartOnly)previousShare.current=share;}} onRestore={restoreSplit}/>
       <div ref={analysisSheetSlot} style={{display:'contents'}}/>
-      {createPortal(<div className={surface?'research-sheet':undefined} style={surface?undefined:{display:'contents'}}>
-        <div className="native-filters sheet-filters" role="group" aria-label="Filter and select backtests">
-          {candleBacktestsSlot&&<>{studyControl}
-            <button type="button" disabled={!solution||copyState==='Copying…'} onClick={()=>void copyAndBacktest()}>
-              {copyState==='Copying…'?'Copying…':'Copy & backtest'}</button>
-            {copyState&&copyState!=='Copying…'&&<small role="status">{copyState}</small>}</>}
-          <CandidateTools state={candidates}>{tableFilters}</CandidateTools>
-          {!native.bundle?.matrix&&<small>{result.period[0]} – {native.bundle?.studies[0].definition.evolution?.validationStart?
+      {createPortal(<div className="research-sheet">
+        <div className={'native-filters sheet-filters'+(candleBacktestsSlot?' candle-filters':'')} role="group" aria-label="Filter backtests">
+          {candleBacktestsSlot?<>{studyControl}{candleFilters}
+            <input type="search" className="receipt-search" aria-label="Search results" value={candidates.search}
+              placeholder="Ticker or bot" onChange={e=>candidates.setSearch(e.target.value)}/>
+            <button type="button" disabled={!solution&&!candidates.selected.size} onClick={copyBacktest}>Copy</button>
+            <button type="button" onClick={candidates.toggleAll}>{candidates.included.length?'Deselect all':'Select all'}</button>
+            {copyState&&<small role="status">{copyState}</small>}</>:
+            <CandidateTools state={candidates}>{tableFilters}</CandidateTools>}
+          {!candleBacktestsSlot&&!native.bundle?.matrix&&<small>{result.period[0]} – {native.bundle?.studies[0].definition.evolution?.validationStart?
             'before '+native.bundle.studies[0].definition.evolution.validationStart:result.period[1]}</small>}
-        {surface&&(native.bundle?.sessionData||native.bundle?.studies[0].definition.timeframe==='5Min')&&
+        {!candleBacktestsSlot&&surface&&(native.bundle?.sessionData||native.bundle?.studies[0].definition.timeframe==='5Min')&&
           <small title="Five-minute studies exclude incomplete sessions. Coverage varies by ticker.">Complete sessions only · coverage varies</small>}
         </div>
       {candleBacktestsSlot&&candleReplayError&&<p role="alert">{candleReplayError}</p>}
@@ -873,7 +821,7 @@ surface?(candleBacktestsSlot?['pnl','drawdown','peak_commitment','peak_efficienc
         }} onOpen={candleBacktestsSlot?id=>openCandleSheetRow(id,true):chooseRow}
           onHighlight={candleBacktestsSlot?id=>openCandleSheetRow(id,false):highlightRow}/>
       </div>,sheetHost)}
-      </div>
+      </TradingSplitLayout>
       {!surface&&view==='Parallel coordinates'&&<div className="lab-view-controls lab-parallel-controls">{axes.map((_,i)=><label key={i}>Axis {i+1} {axisControl(i)}</label>)}</div>}
       {!nativeMode&&<div className="lab-advanced" hidden={!panelOpen}><details ref={filterPanel} open><summary>Filters and constraints</summary>
         <details><summary>Spreadsheet columns</summary><div className="lab-metric-choices">

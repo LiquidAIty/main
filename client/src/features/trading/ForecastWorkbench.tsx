@@ -4,6 +4,7 @@
  */
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { applicationFetch } from '../../lib/applicationApi';
+import { TradingPullTab, TradingSplitLayout } from './TradingPullTab';
 import RightGlassDrawer from '../../components/graph/RightGlassDrawer';
 import { IndicatorInspector, IndicatorSheet, useIndicatorSheet } from './IndicatorSheet';
 import { ForecastCandles, forecastDefaults, observedPriceReadout, type Forecast, type ForecastBar } from './KronosForecastPanel';
@@ -130,8 +131,6 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   const [chartExpanded,setChartExpanded]=useState(false);
   const [inspectionTime,setInspectionTime]=useState<number|null>(null);
   const [chartShare,setChartShare]=useState(defaultChartShare);
-  const [draggedChartHeight,setDraggedChartHeight]=useState<number>();
-  const chartDrag=useRef<{pointerY:number;dividerTop:number;moved:boolean}|null>(null);
   const split=useRef<HTMLDivElement>(null), searchBox=useRef<HTMLInputElement>(null), modelList=useRef<HTMLDivElement>(null);
   const [setupsOpen,setSetupsOpen]=useState(false),[search,setSearch]=useState('');
   const [panel,setPanel]=useState<'models'|'bots'>('models');
@@ -149,7 +148,6 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   const [horizon,setHorizon]=useState(String(defaults[timeframe]||5));
   const [view,setView]=useState(0),[results,setResults]=useState<Record<string,State>>({});
   const [includeForecast,setIncludeForecast]=useState(true),[includeBacktest,setIncludeBacktest]=useState(!quantChartFirst);
-  const [countOpen,setCountOpen]=useState(false);
   const [chartTable,setChartTable]=useState<'models'|'backtests'|'bots'|'indicators'>(() => {
     const params = new URLSearchParams(window.location.search);
     return quantChartFirst && params.get('projectId') === projectId && params.get('backtest') ? 'backtests' : 'models';
@@ -461,7 +459,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
     clearRun();restoring.current=setup.timeframe!==timeframe;
     setSelected(setup.models);setVisible(setup.visible);setHorizon(String(setup.horizon));restoreMarket?.(setup.symbol,setup.timeframe);
     setColors(setupColors(setup.colors));setChartShare(Number.isFinite(setup.chartShare)?clampShare(setup.chartShare!):defaultChartShare);
-    setDraggedChartHeight(undefined);
+
     setDisplay(setup.display||{});
     setJevInputs(setup.jevInputs||defaultJevInputs);
     setPriceLevels(setup.priceLevels||'custom');
@@ -496,20 +494,15 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
       });
     }
   }
-  const resize=(clientY:number)=>{
-    const bounds=split.current?.getBoundingClientRect();
-    if(!bounds?.height)return;
-    if(quantChartFirst){
-      const room=bounds.height-(split.current?.querySelector('.wb-divider')?.clientHeight??0);
-      if(room>0)setChartShare(Math.max(0,Math.min(1,(clientY-bounds.top)/room)));
-      return;
-    }
-    const room=Math.max(140,window.innerHeight-bounds.top-32);
-    const height=Math.min(room,Math.max(140,clientY-bounds.top));
-    setDraggedChartHeight(height);
-    setChartShare(clampShare(height/bounds.height));
-  };
-  const toggleChartTable=()=>setChartShare(share=>share===1?defaultChartShare:1);
+  const [chartRoom,setChartRoom]=useState(100);
+  const previousChartShare=useRef(defaultChartShare);
+  useEffect(()=>{
+    const element=split.current;
+    if(!element||typeof ResizeObserver==='undefined')return;
+    const observer=new ResizeObserver(([entry])=>setChartRoom(Math.max(1,entry.contentRect.height-20)));
+    observer.observe(element);
+    return ()=>observer.disconnect();
+  },[!!assignedBot]);
   const evidenceSummary=runRetention ? <p role="status">{runRetention}</p>
     : runReceipt && runReceipt.status!=='completed' ? <p role="status">Saved run is {runReceipt.status}.</p> : null;
   const countGroup=replay?.countEvidence??tradeChart?.countEvidence??(compareBot?simulation?.countEvidence:undefined);
@@ -671,6 +664,13 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
       }}><option value="" disabled>FrogTrader channel</option>{bots.filter(item=>item.template?.[role]?.rules?.length)
         .map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select>
     </label>)}
+    {quantChartFirst&&bot&&<details><summary>Forecast settings</summary>
+      <BotForecastControls bots={bots} bot={bot} settings={botSettings} disabled={busy} timeframe={timeframe}
+        modelReplays={modelReplays} strategy={botStrategy} directions={directions}
+        onSetting={(key,value)=>{clearBacktest();setBotSettings(prev=>({...prev,[key]:value}));}}
+        onModelReplays={value=>{clearBacktest();setModelReplays(value);}}
+        onStrategy={value=>{clearBacktest();setBotStrategy(value);}}/>
+    </details>}
     <TradingBotPanel expandParameters={quantChartFirst||!!assignedBot} separateForecast={quantChartFirst||!!assignedBot} bots={bots} bot={bot} second={second} settings={botSettings}
       disabled={busy} timeframe={timeframe} modelReplays={modelReplays} display={botDisplay} run={simulations[view]}
       compare={compareBot} onCompare={setCompareBot} catalog={indicators} examples={examples} directions={directions} strategy={botStrategy}
@@ -765,50 +765,12 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
     {!quantChartFirst ? chartControls : !reviewing&&<div className="forecast-topbar">{marketControls||<strong>{symbol} · {timeframe}</strong>}
       {backtestEnabled&&<button type="button" onClick={openBotEditor}>Edit bot</button>}
     </div>}
-    <div className="wb-split" ref={split} style={{ '--wb-chart-weight': `${chartShare}fr`, '--wb-result-weight': `${1-chartShare}fr`,
-      ...(draggedChartHeight==null?{}:{'--wb-chart-height':`${draggedChartHeight}px`}) } as React.CSSProperties}>
+    <TradingSplitLayout className="wb-split" layoutRef={split} share={chartExpanded?1:chartShare}>
     {graph}
-    {!chartExpanded&&<div className="wb-divider" role="separator" aria-orientation="horizontal" aria-label="Resize chart and model palette"
-      aria-valuemin={quantChartFirst?0:30} aria-valuemax={quantChartFirst?100:90}
-      aria-valuenow={Math.round(chartShare*100)} tabIndex={0}
-      title={quantChartFirst?'Click to show or hide models and backtests. Drag to resize.':'Drag to resize'}
-      onPointerDown={event=>{
-        if(event.button!==0)return;
-        event.currentTarget.setPointerCapture(event.pointerId);
-        if(quantChartFirst){
-          chartDrag.current={pointerY:event.clientY,dividerTop:event.currentTarget.getBoundingClientRect().top,moved:false};
-          return;
-        }
-        resize(event.clientY);
-      }}
-      onPointerMove={event=>{
-        if(!event.currentTarget.hasPointerCapture(event.pointerId))return;
-        const drag=chartDrag.current;
-        if(!quantChartFirst){resize(event.clientY);return;}
-        if(!drag||(!drag.moved&&event.clientY===drag.pointerY))return;
-        drag.moved=true;
-        resize(drag.dividerTop+event.clientY-drag.pointerY);
-      }}
-      onPointerUp={()=>{
-        const drag=chartDrag.current;
-        chartDrag.current=null;
-        if(quantChartFirst&&drag&&!drag.moved)toggleChartTable();
-      }}
-      onLostPointerCapture={()=>{chartDrag.current=null;}}
-      onPointerCancel={()=>{chartDrag.current=null;}}
-      onKeyDown={event=>{
-        if(quantChartFirst&&(event.key==='Enter'||event.key===' ')){
-          event.preventDefault();toggleChartTable();return;
-        }
-        const delta=event.key==='ArrowDown'?0.04:event.key==='ArrowUp'?-0.04:0;
-        if(!delta)return;
-        event.preventDefault();
-        if(quantChartFirst){
-          setChartShare(previous=>Math.max(0,Math.min(1,previous+delta)));
-        }else{
-          setDraggedChartHeight(undefined);setChartShare(previous=>clampShare(previous+delta));
-        }
-      }}><span /></div>}
+    {!chartExpanded&&<TradingPullTab label="Resize chart and spreadsheet" size={Math.round(chartShare*chartRoom)} room={chartRoom}
+      onStart={()=>{if(chartShare>0&&chartShare<1)previousChartShare.current=chartShare;}}
+      onResize={size=>{setChartShare(size/chartRoom);}}
+      onRestore={()=>{setChartShare(previousChartShare.current);}}/>}
     <div className="wb-results" inert={quantChartFirst&&chartShare===1}>
       {quantChartFirst&&<div className="wb-panel-handle">
         <div className="wb-panel-tabs" role="tablist" aria-label="Load into chart">
@@ -829,7 +791,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
       {quantChartFirst&&candlesVisited.current&&(['bots','backtests'] as const).map(table=>(savedTables[table]||chartTable===table&&chartShare!==1)&&
         <div key={table} id={'saved-chart-'+table} className="wb-panel-content saved-chart-results" hidden={chartTable!==table}
         role="tabpanel" aria-labelledby={table==='bots'?'wb-bots-tab':'wb-backtests-tab'}>
-        {table==='backtests'&&backtestsSlot&&chartTable==='backtests'&&<div ref={backtestsSlot} className="quant-optimization lab-native"/>}
+        {table==='backtests'&&backtestsSlot&&chartTable==='backtests'&&<div ref={backtestsSlot} className="quant-optimization lab-native candle-backtests-sheet"/>}
         {table==='bots'||!backtestsSlot?<QuantBacktests projectId={projectId} deckId={deckId} cardId={cardId}
           research={table==='bots'?{bots,symbol,selected:bot,loading:catalogStatus==='loading',
             revision:botResultRevision,
@@ -877,20 +839,6 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
         ref={modelList} tabIndex={0} hidden={quantChartFirst?chartTable!=='models':chartExpanded||panel!=='models'}>
       {quantChartFirst&&<>
         {chartControls}
-        <details onToggle={e=>setCountOpen(e.currentTarget.open)}>
-          <summary>Count and forecast settings</summary>
-          {ensemble.length>0&&<div className="wb-view-row">
-            <button type="button" disabled={busy} onClick={()=>{setSelected(ensemble);if(reviewing)setReviewSelection({key:replayQuery,ids:ensemble});}}>Count defaults ({ensemble.length})</button>
-            <span>{checked.length} selected · {layers.length} visible</span>
-          </div>}
-          {bot&&<BotForecastControls bots={bots} bot={bot} settings={botSettings} disabled={busy} timeframe={timeframe}
-            modelReplays={modelReplays} strategy={botStrategy} directions={directions}
-            onSetting={(key,value)=>{clearBacktest();setBotSettings(prev=>({...prev,[key]:value}));}}
-            onModelReplays={value=>{clearBacktest();setModelReplays(value);}}
-            onStrategy={value=>{clearBacktest();setBotStrategy(value);}}/>}
-          {countOpen&&onReviewCandles&&<QuantBacktests projectId={projectId} deckId={deckId} cardId={cardId}
-            tableMode="count" activeSymbol={symbol} onReviewCandles={onReviewCandles}/>}
-        </details>
       </>}
       {!quantChartFirst&&<header><input aria-label="Find a model" ref={searchBox} placeholder="Find a model"
         value={search} onChange={event=>setSearch(event.target.value)}/>
@@ -987,7 +935,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
         hidden={chartExpanded||panel!=='bots'}>{editorContent}
       </div>}
     </div>
-    </div>
+    </TradingSplitLayout>
     {!quantChartFirst&&<RightGlassDrawer title="Saved setups" isOpen={setupsOpen} onClose={()=>setSetupsOpen(false)}
       storageKey="forecast.setups.inspector" compact defaultWidth={440} minWidth={260}>
       <div style={{fontSize:12}}>

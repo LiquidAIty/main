@@ -37,9 +37,10 @@
 .quant-optimization .lab-mapping-menu :is(button,select) { min-width:0; min-height:30px; text-align:left; padding:3px 7px; border-radius:4px; font-size:13px; color:#dbe8eb; }
 .quant-optimization .lab-mapping-menu button[aria-pressed=true] { background:#134349; color:#edf7f7; }
 .quant-optimization .lab-mapping-menu select { color:#96cecd; width:100%; }
-.quant-optimization .lab-split { display:grid; order:-3; flex:1 0 200px; min-width:0; min-height:0; overflow:hidden; grid-template-columns:minmax(0,1fr); }
+.quant-optimization .lab-split { display:grid; order:-3; flex:1 1 0; min-width:0; min-height:0; overflow:hidden; grid-template-columns:minmax(0,1fr); }
 .quant-optimization .lab-split > figure { grid-row:1; height:100%; min-height:0; overflow:hidden; }
-.quant-optimization .lab-split .lab-analysis-graph { overflow:auto; }
+.quant-optimization .lab-split .lab-analysis-graph { overflow:hidden; }
+.quant-optimization .lab-split .lab-axis-layout { border:0; border-radius:0; }
 .quant-optimization .lab-pull-handle { grid-row:2; margin:0; user-select:none; z-index:1; }
 .quant-optimization .lab-pull-handle span { width:54px; height:4px; border-radius:3px; background:#60838a; }
 .quant-optimization .lab-pull-handle:active span { background:#8cd8d4; }
@@ -78,7 +79,9 @@
 .quant-optimization .lab-solution .lab-stats dd { font-size:1rem; }
 .quant-optimization .lab-solution pre { white-space:pre-wrap; overflow-wrap:anywhere; }
 .quant-optimization .lab-analysis-tabs { order:-6; display:flex; flex-wrap:wrap; gap:.35rem; align-items:center; }
-.quant-optimization .lab-results { order:-1; overflow:auto; border:1px solid #294349; border-radius:.4rem; overflow-anchor:none; overscroll-behavior:contain; }
+.quant-optimization .lab-results { order:-1; overflow:auto; border:0; border-radius:0; overflow-anchor:none; overscroll-behavior:contain; }
+.quant-optimization .research-sheet .lab-results { order:0; flex:1; min-height:0; }
+.quant-optimization .research-sheet { flex:1; }
 .quant-optimization .lab-results table { table-layout:fixed; border-collapse:separate; border-spacing:0; }
 .quant-optimization .lab-results td,.quant-optimization .lab-results th { padding:5px 10px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .quant-optimization .lab-results [data-text=true] { text-align:left; }

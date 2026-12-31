@@ -16,7 +16,8 @@ import { readTickerResults, type SavedStudyChoice } from '../features/trading/Sa
 import PortfolioAllocationPanel from '../features/trading/PortfolioAllocationPanel';
 import PortfolioExposureMap from '../features/trading/PortfolioExposureMap';
 import { heatTone, positionPnlPct } from '../features/trading/portfolioHeat';
-import PortfolioRisk from '../features/trading/PortfolioRisk';
+import { TradingPullTab, TradingSplitLayout } from '../features/trading/TradingPullTab';
+import RightGlassDrawer from '../components/graph/RightGlassDrawer';
 import OptionsWorkbench, {PortfolioOptionDrafts} from '../features/trading/OptionsWorkbench';
 import TickerPortfolio from '../features/trading/TickerPortfolio';
 import OptionsIdeas, { type Idea } from '../features/trading/OptionsIdeas';
@@ -37,8 +38,8 @@ type NativeChartScope = {projectId:string; deckId:string; cardId:string};
 type MarketCandles = {key:string; symbol:string; timeframe:string; history:ForecastBar[]; feed?:string};
 const noCandles:ForecastBar[]=[];
 
-function NativeMarketChart({scope,symbol,timeframe,active,job}:{
-  scope?:NativeChartScope;symbol:string;timeframe:string;active:boolean;job?:TradeJob|null;
+function NativeMarketChart({scope,symbol,timeframe,active,job,marketRevision}:{
+  scope?:NativeChartScope;symbol:string;timeframe:string;active:boolean;job?:TradeJob|null;marketRevision?:number;
 }) {
   const requestKey=scope&&symbol&&timeframe?new URLSearchParams({...scope,symbol,timeframe}).toString():'';
   const [chart,setChart]=useState<MarketCandles>();
@@ -47,9 +48,11 @@ function NativeMarketChart({scope,symbol,timeframe,active,job}:{
   const [refreshKey,setRefreshKey]=useState('');
   const [refreshRevision,refresh]=useState(0);
   const settledRefresh=useRef(0);
+  const settledMarket=useRef<number|undefined>(undefined);
   const jobHistory=job?.market.timeframe===timeframe?job.market.bars:noCandles;
   useEffect(()=>{
-    const manual=refreshKey===requestKey&&refreshRevision>settledRefresh.current;
+    const explicit=marketRevision!=null&&marketRevision!==settledMarket.current;
+    const manual=explicit||refreshKey===requestKey&&refreshRevision>settledRefresh.current;
     if(!active||!requestKey||!manual&&(jobHistory.length>0||chart?.key===requestKey))return;
     const controller=new AbortController();
     setPending(true);setProblem('');
@@ -62,13 +65,13 @@ function NativeMarketChart({scope,symbol,timeframe,active,job}:{
           throw new Error(data.diagnostics||data.error||'Candles are unavailable for this market.');
         if(!controller.signal.aborted)setChart({key:requestKey,symbol,timeframe,history:data.history,feed:data.feed});
       }).catch(error=>{if(!controller.signal.aborted)setProblem(error instanceof Error?error.message:'Candles unavailable.');})
-      .finally(()=>{if(!controller.signal.aborted){if(manual)settledRefresh.current=refreshRevision;setPending(false);}});
+      .finally(()=>{if(!controller.signal.aborted){if(manual)settledRefresh.current=refreshRevision;if(explicit)settledMarket.current=marketRevision;setPending(false);}});
     return ()=>controller.abort();
-  },[active,requestKey,symbol,timeframe,jobHistory.length,chart?.key,refreshKey,refreshRevision]);
+  },[active,requestKey,symbol,timeframe,jobHistory.length,chart?.key,refreshKey,refreshRevision,marketRevision]);
   const displayed=chart?.key===requestKey?chart:jobHistory.length?{key:requestKey,symbol,timeframe,history:jobHistory,feed:job?.market.feed}:chart;
   return <div className="trading-native-chart" data-testid="trading-candles">
     <div className="trading-chart-status">
-      <strong>{displayed?.symbol??symbol} · {displayed?.timeframe??timeframe}</strong>
+      {displayed&&displayed.key!==requestKey&&<span>Showing {displayed.symbol} · {displayed.timeframe}</span>}
       {pending&&<span role="status">Reading {symbol} candles…</span>}
       {!pending&&problem&&<span role="status">{problem}</span>}
       {!scope&&<span>Connect a forecast-enabled Card to refresh market candles.</span>}
@@ -182,7 +185,6 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
   const [portfolioShare,setPortfolioShare]=useState<number|null>(null);
   const [portfolioRoom,setPortfolioRoom]=useState(0);
   const portfolioSplit=useRef<HTMLDivElement>(null);
-  const portfolioPull=useRef<{y:number;height:number;moved:boolean;pointer:number}|null>(null);
   const portfolioPreviousShare=useRef<number|undefined>(undefined);
   const [assignmentLoading,setAssignmentLoading] = useState(false);
   const [assignmentError,setAssignmentError] = useState('');
@@ -190,12 +192,12 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
   const assignmentRequest=useRef<AbortController|null>(null);
   const [selectedStudy,setSelectedStudy]=useState<SavedStudyChoice>();
   const [homeError,setHomeError]=useState('');
-  const [quantView, setQuantView] = useState<'candles' | 'parametric' | 'optimization' | 'options' | 'risk'>(() => {
+  const [quantView, setQuantView] = useState<'candles' | 'parametric' | 'optimization' | 'options'>(() => {
     const selected = new URLSearchParams(window.location.search).get('quantView');
     if(selected === 'optimization'||selected==='parametric'||selected==='options')return selected;
     try {
       const saved=localStorage.getItem(`liquid.lastQuantView:${projectId}`);
-      return saved==='parametric'||saved==='optimization'||saved==='options'||saved==='risk'?saved:'candles';
+      return saved==='parametric'||saved==='optimization'||saved==='options'?saved:'candles';
     } catch { return 'candles'; }
   });
   const quantOptions = quantView === 'options';
@@ -302,7 +304,7 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
     setStateError(false);
   }, [cardId]);
   useEffect(()=>{
-    if(view!=='portfolio'||showingChart)return;
+    if(view!=='ticker'&&(view!=='portfolio'||showingChart))return;
     const split=portfolioSplit.current;
     if(!split||typeof ResizeObserver==='undefined')return;
     const observer=new ResizeObserver(entries=>{
@@ -346,8 +348,8 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
   const chartSymbol = selectedJob?.symbol || market.symbol;
   const chartTimeframe = selectedJob?.market.timeframe || market.timeframe;
   const tickerChoices=[...new Set([...savedMarkets,...(state?.positions??[]).map(position=>position.symbol),...jobs.map(job=>job.symbol)])].sort();
-  const applyForecastMarket = (nextTimeframe = market.timeframe) => {
-    const nextSymbol = symbolDraft.trim().toUpperCase();
+  const applyForecastMarket = (nextTimeframe = market.timeframe,ticker=symbolDraft) => {
+    const nextSymbol = ticker.trim().toUpperCase();
     if (!nextSymbol) { setSymbolDraft(market.symbol); return; }
     marketEdited.current=true;
     if(nextSymbol!==market.symbol||nextTimeframe!==market.timeframe)setSavedReplay(undefined);
@@ -471,10 +473,8 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
   const portfolioHeight=Math.round(portfolioRoomHeight*(portfolioShare??.42));
   const portfolioSheetOnly=portfolioHeight===0;
   const portfolioChartOnly=portfolioHeight===portfolioRoomHeight;
-  function movePortfolioDivider(px:number,released=false){
-    if(!portfolioSheetOnly&&!portfolioChartOnly&&!portfolioPull.current)portfolioPreviousShare.current=portfolioShare??undefined;
-    setPortfolioShare(px<=0||released&&px<Math.min(72,portfolioRoomHeight*.19)?0:
-      px>=portfolioRoomHeight||released&&portfolioRoomHeight-px<Math.min(60,portfolioRoomHeight*.19)?1:px/portfolioRoomHeight);
+  function movePortfolioDivider(px:number){
+    setPortfolioShare(Math.max(0,Math.min(1,px/portfolioRoomHeight)));
   }
   function restorePortfolioSplit(){
     setPortfolioShare(portfolioSheetOnly||portfolioChartOnly?(portfolioPreviousShare.current??null):null);
@@ -524,7 +524,6 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
         <button type="button" role="tab" aria-selected={quantView === 'optimization'} onClick={() => {setVisitedResearch(true);setQuantView('optimization');}}>Optimization</button>
         {optionsSurface && <button type="button" role="tab" aria-selected={quantOptions}
           onClick={() => setQuantView('options')}>Options</button>}
-        <button type="button" role="tab" aria-selected={quantView === 'risk'} onClick={() => setQuantView('risk')}>Risk</button>
       </nav>
     </header>
     <div hidden={quantView !== 'candles'} className="trading-forecast-section">{forecastSurface}</div>
@@ -538,10 +537,6 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
           ?savedReplay.resultId.replace(/\/([^/]+)$/,'/long/$1'):savedReplay?.resultId)}
         key={JSON.stringify([projectId,deckId,forecastCard.id])} initialStudy={selectedStudy} projectId={projectId} deckId={deckId}
         cardId={forecastCard.id} renderEquity={points=><EquityChart points={points}/>}/>
-    </div>}
-    {quantView === 'risk' && projectId && forecastCard && portfolioOwner && <div className="overflow-auto">
-      <PortfolioRisk key={portfolioScope + ':' + forecastCard.id} projectId={projectId} deckId={deckId}
-        cardId={forecastCard.id} portfolioCardId={portfolioOwner} />
     </div>}
     {optionsSurface}
   </div>;
@@ -568,37 +563,49 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
     </div>}
     {view === 'ticker' ? <form className="trading-market-controls" onSubmit={event => { event.preventDefault(); applyForecastMarket(); }}>
       <label>Ticker<input aria-label="Trading ticker" list="trading-market-tickers" required maxLength={32} value={symbolDraft}
-        onChange={event => setSymbolDraft(event.target.value.toUpperCase())} />
+        onChange={event=>{const value=event.target.value.toUpperCase();setSymbolDraft(value);
+          if(tickerChoices.includes(value))applyForecastMarket(market.timeframe,value);}}
+        onBlur={()=>{if(symbolDraft.trim()&&symbolDraft.trim()!==market.symbol)applyForecastMarket();}} />
         <datalist id="trading-market-tickers">{tickerChoices.map(value=><option key={value} value={value}/>)}</datalist></label>
-      <button type="submit">Load ticker</button>
-      <label>Timeframe<select aria-label="Trading timeframe" value={market.timeframe} onChange={event => setMarket(value => ({ ...value, timeframe: event.target.value as ChartTimeframe }))}>
+      <label>Timeframe<select aria-label="Trading timeframe" value={market.timeframe} onChange={event=>applyForecastMarket(event.target.value as ChartTimeframe)}>
         {!market.timeframe && <option value="" disabled>Select timeframe</option>}{Object.keys(CHART_INTERVALS).map(value => <option key={value}>{value}</option>)}</select></label>
     </form> : null}
     <main hidden={view === 'options'} className={'trading-layout min-h-0 flex-1' + (showingChart ? ' trading-layout-chart' : '') + (view === 'forecast' ? ' trading-layout-forecast' : '')}>
       <section aria-label={showingChart ? 'Market chart' : view === 'portfolio' ? 'Portfolio' : view === 'forecast' ? 'Forecast' : 'Journal'} className={'trading-content relative min-h-0 flex-1 ' + (view === 'forecast' ? 'trading-forecast-content' : 'overflow-auto')}>
-        <div hidden={!showingChart} className={'trading-main-chart'+(view==='ticker'?' trading-main-chart-with-assignments':'')}>
+        {view==='ticker'?<TradingSplitLayout className="portfolio-split" layoutRef={portfolioSplit} share={portfolioShare??.42}>
+          <div className="portfolio-top" style={portfolioSheetOnly?{visibility:'hidden'}:undefined}>
           {view==='ticker'&&reviewingAssignment&&forecastSurface?forecastSurface:chartSymbol && chartTimeframe ? <NativeMarketChart symbol={chartSymbol} timeframe={chartTimeframe} active={showingChart} job={selectedJob}
+            marketRevision={marketRead?.projectId===projectId&&marketRead?.symbol===chartSymbol&&marketRead?.timeframe===chartTimeframe?marketRead?.revision:undefined}
             scope={projectId&&(forecastCard?.id||cardId)?{projectId,deckId,cardId:forecastCard?.id||cardId}:undefined}/> : <p>Choose a ticker and supported timeframe to open its chart.</p>}
-        </div>
-        {view==='ticker'&&chartSymbol&&assignmentSheet(chartSymbol)}
-        {view === 'forecast' && <div className="trading-forecast-section">
-          {!reviewingAssignment&&(managed?.length??0)>1&&<label>Paper position <select value={reviewExecutionId??''} onChange={e=>{
-            setExecutionId(e.target.value||undefined);setQualifiedForward(undefined);setReviewOpen(!!e.target.value);
-          }}><option value="">Choose a position</option>{managed?.filter(item=>item.executionId).map(item=>
-            <option key={item.executionId} value={item.executionId}>{item.symbols.join(', ')} · {item.executionId!.slice(0,8)}</option>)}</select></label>}
-          {!reviewingAssignment&&workspace==='trading'&&projectId&&reviewExecutionId&&<details open={reviewOpen}
-            onToggle={event=>setReviewOpen(event.currentTarget.open)}>
-            <summary>Review Trade</summary>
+          </div>
+          <TradingPullTab label="Resize market candles and bots" size={portfolioHeight} room={portfolioRoomHeight}
+            onStart={()=>{if(!portfolioSheetOnly&&!portfolioChartOnly)portfolioPreviousShare.current=portfolioShare??undefined;}}
+            onResize={movePortfolioDivider} onRestore={restorePortfolioSplit}/>
+          <div className="portfolio-sheet" style={portfolioChartOnly?{visibility:'hidden'}:undefined}>{chartSymbol&&assignmentSheet(chartSymbol)}</div>
+        </TradingSplitLayout>:showingChart&&chartSymbol&&chartTimeframe?<div className="trading-main-chart">
+          <NativeMarketChart symbol={chartSymbol} timeframe={chartTimeframe} active job={selectedJob}
+            scope={projectId&&(forecastCard?.id||cardId)?{projectId,deckId,cardId:forecastCard?.id||cardId}:undefined}/>
+        </div>:null}
+        {view === 'forecast' && <div className="trading-forecast-section trading-forecast-stack">
+          {!!reviewExecutionId&&<div className="trading-chart-status">
+            {(managed?.length??0)>1&&<label>Paper position <select value={reviewExecutionId} onChange={e=>{
+              setExecutionId(e.target.value);setQualifiedForward(undefined);
+            }}>{managed?.filter(item=>item.executionId).map(item=>
+              <option key={item.executionId} value={item.executionId}>{item.symbols.join(', ')}</option>)}</select></label>}
+            <button type="button" onClick={()=>setReviewOpen(true)}>Position details</button>
+          </div>}
+          {!reviewingAssignment&&workspace==='trading'&&projectId&&reviewExecutionId&&<RightGlassDrawer title="Position details" isOpen={reviewOpen}
+            onClose={()=>setReviewOpen(false)} storageKey="trading.position.inspector" compact>
             {reviewOpen&&<PaperExecutionOrder key={reviewExecutionId}
               scope={{projectId,deckId,cardId:portfolioOwner}} executionId={reviewExecutionId} liveForecastReview
-              onForecastSnapshot={chart=>{if(reviewOpen)setQualifiedForward(chart??undefined);}}
-              onDismiss={()=>{setReviewOpen(false);setQualifiedForward(undefined);}}/>}
-          </details>}
-          {forecastCard?forecastSurface:qualifiedForward&&reviewOpen?<ForecastCandles symbol={qualifiedForward.symbol}
+              onForecastSnapshot={chart=>{if(reviewOpen&&chart)setQualifiedForward(chart);}}
+              onDismiss={()=>setReviewOpen(false)}/>}
+          </RightGlassDrawer>}
+          {forecastCard?forecastSurface:qualifiedForward?<ForecastCandles symbol={qualifiedForward.symbol}
             timeframe={qualifiedForward.timeframe} history={qualifiedForward.history} origin={qualifiedForward.origin}
             targets={qualifiedForward.targets} overlays={qualifiedForward.overlays} originLabel="Pinned forward forecast"
             shownModels={new Set(qualifiedForward.overlays.map(row=>row.component))} runKey={qualifiedForward.cutoff}/>:<div className="quant-backtests">
-            <p>{reviewExecutionId?'Open Review Trade to inspect the forecasts pinned to this position.':managed?.length?'Choose a paper position to review its retained evidence.':'No managed paper execution is available for review.'}</p>
+            <p>{reviewExecutionId?'Open position details to inspect its saved forecast.':managed?.length?'Choose a paper position to review its retained evidence.':'No managed paper execution is available for review.'}</p>
             <button onClick={()=>setView('portfolio')}>View assigned bots</button>
           </div>}
         </div>}
@@ -607,9 +614,7 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
             <span>{stateError ? (state ? 'Broker refresh failed. Showing the prior snapshot.' : 'Broker snapshot unavailable.') : 'Reading broker snapshot…'}</span>
             {stateError && <button type="button" style={button} onClick={()=>{setStateError(false);setReadRevision(value=>value+1);}}>Retry broker read</button>}
           </div>}
-          <div className={'portfolio-split'+(portfolioSheetOnly?' portfolio-sheet-only':'')+(portfolioChartOnly?' portfolio-chart-only':'')}
-            ref={portfolioSplit}
-            style={portfolioRoom>0?{gridTemplateRows:portfolioHeight+'px 20px minmax(0,1fr)'}:undefined}>
+          <TradingSplitLayout className="portfolio-split" layoutRef={portfolioSplit} share={portfolioShare??.42}>
             <div className={'portfolio-top'+(reviewingAssignment?' portfolio-top-review':'')} style={portfolioSheetOnly?{visibility:'hidden'}:undefined}>
               {state && <div className="portfolio-overview">
                 <PortfolioExposureMap positions={state?.connection.status === 'available' ? state.positions : undefined}
@@ -622,48 +627,15 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
               </div>}
               {reviewingAssignment&&<div className="trading-assignment-chart">{forecastSurface}</div>}
             </div>
-            <div className="lab-pull-handle" role="separator" aria-orientation="horizontal" aria-label="Resize exposure map and bots"
-              aria-valuemin={0} aria-valuemax={portfolioRoomHeight} aria-valuenow={portfolioHeight}
-              title="Drag to resize or dock either side. Click to restore the split." tabIndex={0}
-              onPointerDown={event=>{
-                if(event.button!==0||portfolioPull.current)return;
-                event.preventDefault();
-                if(!portfolioSheetOnly&&!portfolioChartOnly)portfolioPreviousShare.current=portfolioShare??undefined;
-                portfolioPull.current={y:event.clientY,height:portfolioHeight,moved:false,pointer:event.pointerId};
-                event.currentTarget.dataset.dragging='true';
-                event.currentTarget.setPointerCapture?.(event.pointerId);
-              }} onPointerMove={event=>{
-                const start=portfolioPull.current;
-                if(!start||start.pointer!==event.pointerId)return;
-                const delta=event.clientY-start.y;
-                if(Math.abs(delta)>3)start.moved=true;
-                if(!start.moved)return;
-                setPortfolioShare(Math.max(0,Math.min(portfolioRoomHeight,start.height+delta))/portfolioRoomHeight);
-              }} onPointerUp={event=>{
-                const start=portfolioPull.current;
-                if(!start||start.pointer!==event.pointerId)return;
-                event.currentTarget.style.transform='';
-                delete event.currentTarget.dataset.dragging;
-                if(start.moved||Math.abs(event.clientY-start.y)>3)movePortfolioDivider(start.height+event.clientY-start.y,true);
-                else restorePortfolioSplit();
-                portfolioPull.current=null;
-              }} onLostPointerCapture={event=>{
-                event.currentTarget.style.transform='';delete event.currentTarget.dataset.dragging;portfolioPull.current=null;
-              }} onPointerCancel={event=>{
-                event.currentTarget.style.transform='';delete event.currentTarget.dataset.dragging;portfolioPull.current=null;
-              }} onKeyDown={event=>{
-                if(event.key==='Enter'||event.key===' '||event.key==='Home'){event.preventDefault();restorePortfolioSplit();}
-                if(event.key==='ArrowUp'||event.key==='ArrowDown'){
-                  event.preventDefault();
-                  movePortfolioDivider(event.ctrlKey?(event.key==='ArrowUp'?0:portfolioRoomHeight):portfolioHeight+(event.key==='ArrowUp'?-16:16));
-                }
-              }}><span/></div>
+            <TradingPullTab label="Resize exposure map and bots" size={portfolioHeight} room={portfolioRoomHeight}
+              onStart={()=>{if(!portfolioSheetOnly&&!portfolioChartOnly)portfolioPreviousShare.current=portfolioShare??undefined;}}
+              onResize={movePortfolioDivider} onRestore={restorePortfolioSplit}/>
             <div className="portfolio-sheet" style={portfolioChartOnly?{visibility:'hidden'}:undefined}>
               {portfolioBotTicker&&<div className="trading-chart-status"><strong>{portfolioBotTicker} assignments</strong>
                 <button type="button" onClick={()=>{setPortfolioBotTicker(undefined);setShowAssignedCandles(false);}}>Show all assignments</button></div>}
               {assignmentSheet(portfolioBotTicker)}
             </div>
-          </div>
+          </TradingSplitLayout>
         </div> : view === 'journal' ? card?.runtime.kind === 'hermes' ? <>
         <MarkdownJournal
           key={`${projectId}:${deckId}:${card.id}:${card.runtime.profile}`}

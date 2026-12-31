@@ -1,6 +1,6 @@
 /**
  * Entity: Trading
- * Relationship: Shares study-scoped ticker, bot and receipt choices across expandable groups, the performance matrix and the Parametric landscape.
+ * Relationship: Shares study-scoped ticker, bot and receipt choices across expandable groups and the Parametric landscape.
  */
 import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject} from 'react';
 import type {Playback,Timeline} from './useNativeTrials';
@@ -17,7 +17,7 @@ const text=(r:Point,k:string)=>k==='bot'?String(r.botLabel??r.bot.replace('/long
 
 type Ranges=Record<string,{min:string;max:string}>;
 type GroupKey='ticker'|'bot';
-type SelectionTab=GroupKey|'backtests'|'matrix';
+type SelectionTab=GroupKey|'backtests';
 // A wildcard also covers results arriving after the user made a selection.
 type Choice={all:boolean;ids:Set<string>};
 type Selection=Record<GroupKey|'backtests',Choice>;
@@ -148,7 +148,7 @@ export function useCandidates(scope:string,rows:Point[],percentages:Set<string>,
     change(current=>({...(current??everything()),[by]:choice(values)}));
   }
   function selectMatching(){
-    if(tab==='backtests'||tab==='matrix')change(()=>shortlist(new Set(matching.filter(r=>!selection||eligible(selection,r)).map(r=>r.id)),population));
+    if(tab==='backtests')change(()=>shortlist(new Set(matching.filter(r=>!selection||eligible(selection,r)).map(r=>r.id)),population));
     else isolate(tab,matching.map(r=>String(r[tab])));
   }
   function save(){
@@ -216,9 +216,9 @@ export function CandidateTools({state,children}:{state:Candidates;children:React
   const selected=state.included.length;
   return <>
     {!state.single&&<div className="receipt-tabs" role="tablist" aria-label="Select backtests by">
-      {(['ticker','bot','backtests','matrix'] as const).map(key=>
+      {(['ticker','bot','backtests'] as const).map(key=>
         <button key={key} type="button" role="tab" aria-selected={tab===key}
-          onClick={()=>state.switchTab(key)}>{key==='ticker'?'Tickers':key==='bot'?'Bots':key==='matrix'?'Matrix':'Backtests'}</button>)}
+          onClick={()=>state.switchTab(key)}>{key==='ticker'?'Tickers':key==='bot'?'Bots':'Backtests'}</button>)}
     </div>}
     <input type="search" className="receipt-search" aria-label="Search results" value={state.search}
       placeholder={tab==='ticker'?'Find ticker':tab==='bot'?'Find bot':'Ticker or bot'}
@@ -241,80 +241,6 @@ type SheetValues={
   metrics:string[];metricName:(key:string)=>string;displayValue:(key:string,value:unknown)=>string;
   paletteSettings?:ReturnType<typeof useStudyPalette>['settings'];
 };
-function MatrixSheet({state,metrics,metricName,displayValue,paletteSettings,filterButton}:SheetValues&{
-  state:Candidates;filterButton:(metric:string)=>ReactNode;
-}){
-  const [chosen,choose]=useState('');
-  const metric=metrics.includes(chosen)?chosen:metrics.includes('period_net')?'period_net':metrics.includes('pnl')?'pnl':metrics[0];
-  const [sort,sortBy]=useState<{ticker:string;ascending:boolean}>();
-  const {visible,selected,selection}=state;
-  const byName=(a:Group,b:Group)=>a.name.localeCompare(b.name,undefined,{numeric:true});
-  const tickers=receiptGroups(visible,'ticker',state).sort(byName);
-  const bots=receiptGroups(visible,'bot',state).sort(byName);
-  const cells=new Map<string,Map<string,Point[]>>();
-  for(const row of visible){
-    const column=String(row.ticker);
-    let group=cells.get(row.bot);
-    if(!group){group=new Map();cells.set(row.bot,group);}
-    const cell=group.get(column);
-    if(cell)cell.push(row);else group.set(column,[row]);
-  }
-  if(sort&&tickers.some(t=>t.value===sort.ticker)){
-    const amount=(bot:string)=>{
-      const cell=cells.get(bot)?.get(sort.ticker);
-      return cell?.length===1?cell[0][metric]:undefined;
-    };
-    bots.sort((a,b)=>{
-      const x=amount(a.value),y=amount(b.value);
-      return Number.isFinite(x)&&Number.isFinite(y)?(Number(x)-Number(y))*(sort.ascending?1:-1):
-        Number(Number.isFinite(y))-Number(Number.isFinite(x));
-    });
-  }
-  const ink=useMemo(()=>{
-    const values=state.ranked.map(r=>r[metric]).filter((v):v is number=>typeof v==='number'&&Number.isFinite(v));
-    if(!values.length)return;
-    const signed=profitKeys.has(metric)||metric==='period_net'||values.some(v=>v<0);
-    const low=Math.min(...values,signed?0:Infinity),high=Math.max(...values,signed?0:-Infinity);
-    const fraction=(v:number)=>high===low?.5:(v-low)/(high-low);
-    const colors=palette({low,high,fraction,valueAt:t=>low+t*(high-low)},paletteSettings,signed);
-    return (v:number)=>colors.css(fraction(v));
-  },[state.ranked,metric,paletteSettings]);
-  return <table className="options-table receipt-matrix" aria-label="Performance matrix"
-      style={{width:224+tickers.length*116}}>
-    <colgroup><col style={{width:224}}/>{tickers.map(t=><col key={t.value} style={{width:116}}/>)}</colgroup>
-    <thead><tr><th scope="col">
-      <select aria-label="Matrix metric" value={metric} onChange={e=>choose(e.target.value)}>
-        {metrics.map(key=><option value={key} key={key}>{metricName(key)}</option>)}
-      </select>
-      {metric&&filterButton(metric)}
-    </th>
-    {tickers.map(t=><th key={t.value} scope="col" aria-sort={sort?.ticker===t.value?(sort.ascending?'ascending':'descending'):'none'}>
-      <label><GroupBox state={state} by="ticker" group={t}/>{t.name}</label>
-      <button type="button" aria-label={'Sort by '+t.name} title={'Sort by '+t.name+' · '+metricName(metric)}
-        onClick={()=>sortBy({ticker:t.value,ascending:sort?.ticker===t.value&&!sort.ascending})}>{sort?.ticker!==t.value?'↕':sort.ascending?'↑':'↓'}</button>
-    </th>)}</tr></thead>
-    <tbody>{bots.map(bot=><tr key={bot.value}>
-      <th scope="row"><label title={bot.name}><GroupBox state={state} by="bot" group={bot}/>{bot.name}</label></th>
-      {tickers.map(t=>{
-        const cell=cells.get(bot.value)?.get(t.value);
-        return <td key={t.value}>{cell?cell.map((r,i)=>{
-          const v=r[metric],measured=typeof v==='number'&&Number.isFinite(v);
-          const amount=measured?displayValue(metric,v):'—';
-          const enabled=!selection||eligible(selection,r);
-          const caption=t.name+' · '+bot.name+' · '+text(r,'mode')+' · '+metricName(metric)+' '+amount;
-          return <button type="button" key={r.id} data-receipt={r.id} aria-pressed={selected.has(r.id)}
-            disabled={!enabled} title={caption+' · '+r.id+(enabled?'':' · Enable this ticker and bot first')}
-            aria-label={'Select '+t.name+' '+bot.name+' '+r.id}
-            style={{backgroundColor:measured?ink?.(v):undefined}}
-            onClick={()=>state.update([r.id],!selected.has(r.id))}>
-            {cell.length>1&&<small>#{i+1} </small>}{amount}
-          </button>;
-        }):<span aria-label="No matching backtest">—</span>}</td>;
-      })}
-    </tr>)}</tbody>
-  </table>;
-}
-
 type OpenFilter={key:string;anchor:HTMLButtonElement};
 function ColumnRange({state,filter,label,close}:{
   state:Candidates;filter:OpenFilter;label:string;close:()=>void;
@@ -359,19 +285,24 @@ function ColumnRange({state,filter,label,close}:{
   </div>;
 }
 
-export function QuantResultsSheet({sheet,rows,metrics,metricName,displayValue,paletteSettings,priority,selectionFirst,onSort,onOpen,onSelect,onHighlight,candidates}:SheetValues&{
+export function QuantResultsSheet({sheet,rows,metrics,metricName,displayValue,paletteSettings,priority,selectionFirst,onSort,onOpen,onSelect,onHighlight,candidates,assignmentColumns,assignmentSelection,renderCell,hideSelection=false}:SheetValues&{
   sheet:RefObject<HTMLDivElement|null>;rows:Point[];
   candidates?:Candidates;
   priority:(row:Point)=>number;selectionFirst:boolean;onSort:(key:string,ascending:boolean)=>void;onOpen:(id:string)=>void;
   onSelect?:(id:string)=>void;onHighlight:(id:string)=>void;
+  assignmentColumns?:string[];
+  assignmentSelection?:{selected:readonly string[];update:(ids:string[],checked:boolean)=>void};
+  renderCell?:(row:Point,column:string)=>ReactNode;
+  hideSelection?:boolean;
 }){
   const [sort,setSort]=useState({key:'pnl',ascending:false});
   const [filter,openFilter]=useState<OpenFilter|null>(null);
   const closeFilter=useCallback(()=>openFilter(null),[]);
   useEffect(()=>closeFilter(),[candidates?.tab,closeFilter]);
-  const visibleCount=candidates?rows.filter(row=>candidates.selected.has(row.id)).length:0;
+  const selected=(id:string)=>assignmentSelection?.selected.includes(id)??candidates?.selected.has(id)??false;
+  const visibleCount=rows.filter(row=>selected(row.id)).length;
   const [expanded,setExpanded]=useState(new Set<string>());
-  const by=candidates?.tab==='ticker'||candidates?.tab==='bot'?candidates.tab:null;
+  const by=hideSelection?null:candidates?.tab==='ticker'||candidates?.tab==='bot'?candidates.tab:null;
   function filterButton(key:string){
     const label=metricName(key),bounds=candidates?.limits[key];
           return <button type="button" className="metric-filter" aria-label={'Filter '+label}
@@ -390,13 +321,14 @@ export function QuantResultsSheet({sheet,rows,metrics,metricName,displayValue,pa
     if(candidates?.hasDates)setSort({key:'period_net',ascending:false});
   },[candidates?.hasDates]);
   const priorityColumns=candidates?.hasDates?['period_net','profit_percentile',...bars]:bars;
-  const columns=['ticker','bot',...priorityColumns.filter(k=>metrics.includes(k)),'mode',...metrics.filter(k=>!priorityColumns.includes(k))];
-  const maximum=Object.fromEntries(bars.map(key=>[key,rows.reduce((v,r)=>Math.max(v,Number.isFinite(r[key])?Math.abs(Number(r[key])):0),0)]));
+  const columns=assignmentColumns??['ticker','bot',...priorityColumns.filter(k=>metrics.includes(k)),'mode',...metrics.filter(k=>!priorityColumns.includes(k))];
+  const maximum=Object.fromEntries((assignmentColumns?['pnl','position','allocation']:bars).map(key=>[key,rows.reduce((v,r)=>Math.max(v,Number.isFinite(r[key])?Math.abs(Number(r[key])):0),0)]));
+  const isText=(key:string)=>!!labels[key]||!!assignmentColumns&&['account','direction','execution','control'].includes(key);
   const ordered=[...rows].sort((a,b)=>{
     if(selectionFirst&&priority(a)!==priority(b))return priority(b)-priority(a);
     const {key,ascending}=sort;
     const direction=ascending?1:-1;
-    if(labels[key])return direction*text(a,key).localeCompare(text(b,key),undefined,{numeric:true})||a.id.localeCompare(b.id);
+    if(isText(key))return direction*text(a,key).localeCompare(text(b,key),undefined,{numeric:true})||a.id.localeCompare(b.id);
     const l=a[key],r=b[key];
     if(Number.isFinite(l)&&Number.isFinite(r))return direction*(Number(l)-Number(r))||a.id.localeCompare(b.id);
     return Number(Number.isFinite(r))-Number(Number.isFinite(l))||a.id.localeCompare(b.id);
@@ -420,20 +352,21 @@ export function QuantResultsSheet({sheet,rows,metrics,metricName,displayValue,pa
   },[sheet,candidates?.tab,candidates?.search,candidates?.limits,candidates?.only]);
   useEffect(()=>{if(sheet.current)sheet.current.scrollLeft=0;},[sheet,candidates?.tab]);
   return <><div ref={sheet} onScroll={e=>setWindowTop(Math.max(0,Math.floor(e.currentTarget.scrollTop/34)-12))} tabIndex={0} role="region" aria-label="Scrollable results" className="options-table-wrap lab-results">
-    {candidates?.tab==='matrix'?<MatrixSheet state={candidates} metrics={metrics} metricName={metricName}
-      displayValue={displayValue} paletteSettings={paletteSettings} filterButton={filterButton}/>:
     <table aria-rowcount={entries.length+1} className="options-table" aria-label={by?(by==='ticker'?'Ticker selection':'Bot selection'):'Configurations'}
       style={{width:'100%',minWidth:columns.reduce((sum,k)=>sum+size(k),0)}}>
       <colgroup>{columns.map(k=><col key={k} style={{width:size(k)}}/>)}</colgroup>
       <thead><tr>{columns.map(key=>{
         const label=labels[key]??metricName(key);
         const numeric=!!candidates&&!labels[key];
-        return <th key={key} scope="col" style={key==='bot'?{left:size('ticker')}:undefined} data-text={!!labels[key]} aria-sort={sort.key===key?(sort.ascending?'ascending':'descending'):'none'}>
-          {key==='ticker'&&candidates&&!candidates.single&&(by?<GroupMaster by={by} state={candidates} groups={groups}/>:<SelectionBox label="Select visible rows" disabled={!rows.length}
+        return <th key={key} scope="col" style={key==='bot'?{left:size('ticker')}:undefined} data-text={isText(key)} aria-sort={sort.key===key?(sort.ascending?'ascending':'descending'):'none'}>
+          {key==='ticker'&&candidates&&!candidates.single&&!hideSelection&&(by?<GroupMaster by={by} state={candidates} groups={groups}/>:<SelectionBox label="Select visible rows" disabled={!rows.length}
             checked={visibleCount===rows.length&&rows.length>0} mixed={visibleCount>0&&visibleCount<rows.length}
             change={on=>candidates.update(rows.map(r=>r.id),on)}/>)}
+          {key==='ticker'&&assignmentSelection&&<SelectionBox label="Select visible assignments" disabled={!rows.length}
+            checked={visibleCount===rows.length&&rows.length>0} mixed={visibleCount>0&&visibleCount<rows.length}
+            change={on=>assignmentSelection.update(rows.map(r=>r.id),on)}/>}
           <button type="button" className={numeric?'metric-sort':undefined} title={label} onClick={()=>{
-            const ascending=sort.key===key?!sort.ascending:!!labels[key];
+            const ascending=sort.key===key?!sort.ascending:isText(key);
             onSort(key,ascending);
             setSort({key,ascending});
             if(sheet.current)sheet.current.scrollTop=0;
@@ -472,21 +405,24 @@ export function QuantResultsSheet({sheet,rows,metrics,metricName,displayValue,pa
         onClick={e=>{const s=window.getSelection();if(!s||s.isCollapsed||!e.currentTarget.contains(s.anchorNode))(onSelect??onOpen)(r.id);}}
         onDoubleClick={onSelect?e=>{const s=window.getSelection();if(!s||s.isCollapsed||!e.currentTarget.contains(s.anchorNode))onOpen(r.id);}:undefined}>
         {columns.map(k=>{
-          const value=labels[k]?text(r,k):displayValue(k,r[k]);
+          const value=isText(k)?text(r,k):displayValue(k,r[k]);
+          const cell=renderCell?.(r,k);
           const amount=Number(r[k]);
-          return <td key={k} title={value} style={k==='bot'?{left:size('ticker')}:undefined} data-text={!!labels[k]}>
+          return <td key={k} title={value} style={k==='bot'?{left:size('ticker')}:undefined} data-text={isText(k)}>
             {maximum[k]>0&&Number.isFinite(amount)&&amount!==0&&<i aria-hidden="true" className="lab-value-bar"
               data-tone={k!=='pnl'?'risk':amount<0?'loss':'profit'} style={{width:100*Math.abs(amount)/maximum[k]+'%'}}/>}
-            {k==='ticker'?<>{candidates&&!candidates.single&&<input type="checkbox" aria-label={'Select '+value+' '+text(r,'bot')+' '+r.id}
+            {k==='ticker'?<>{candidates&&!candidates.single&&!hideSelection&&<input type="checkbox" aria-label={'Select '+value+' '+text(r,'bot')+' '+r.id}
               disabled={!!candidates.selection&&!eligible(candidates.selection,r)} checked={candidates.selected.has(r.id)} onClick={event=>event.stopPropagation()}
               onChange={event=>candidates.update([r.id],event.target.checked)}/>}<button type="button" title={'Highlight '+text(r,'bot')+' on chart'}
               aria-label={'Highlight '+value+' '+text(r,'bot')} aria-pressed={priority(r)>0}
-              onClick={event=>{event.stopPropagation();onHighlight(r.id);}}>{value}</button></>
-              :k==='bot'?<button type="button">{value}</button>:<span>{value}</span>}
+              onClick={event=>{event.stopPropagation();onHighlight(r.id);}}>{cell??value}</button>
+              {assignmentSelection&&<SelectionBox label={'Select '+value+' '+text(r,'bot')} checked={selected(r.id)}
+                change={checked=>assignmentSelection.update([r.id],checked)}/>}</>
+              :k==='bot'?<button type="button">{cell??value}</button>:<span>{cell??value}</span>}
           </td>;
         })}
       </tr>;})}{spacer(entries.length-first-count)}</tbody>
-    </table>}
+    </table>
   </div>
   {candidates&&filter&&metrics.includes(filter.key)&&<ColumnRange key={filter.key} state={candidates}
     filter={filter} label={metricName(filter.key)} close={closeFilter}/>}

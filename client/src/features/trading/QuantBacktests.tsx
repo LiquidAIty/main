@@ -2,7 +2,7 @@
  * Entity: Trading
  * Relationship: Shares the sortable Bots spreadsheet between Trader assignments and Quant research and supplies saved backtests and CountTrader replays.
  */
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { applicationFetch } from '../../lib/applicationApi';
 import type { TradingState } from './tradingState';
 import type { ForecastBar } from './KronosForecastPanel';
@@ -123,6 +123,7 @@ export function QuantBacktests({projectId,deckId,cardId,renderEquity,onReviewCan
   const [selection,setSelection]=useState<string[]>([]);
   const [account,setAccount]=useState('');
   const [sleeve,setSleeve]=useState('');
+  const assignmentResultsSheet=useRef<HTMLDivElement>(null);
   const [widths,setWidths]=useState<Partial<Record<Column,number>>>({});
   const drag=useRef<{key:Column;start:number;x:number}|null>(null);
   const assigned=!!assignments;
@@ -270,26 +271,16 @@ export function QuantBacktests({projectId,deckId,cardId,renderEquity,onReviewCan
       const startIds=selectedBots.filter(row=>!row.running).map(row=>row.id);
       const stopIds=selectedBots.filter(row=>row.running).map(row=>row.id);
       const runningCount=assignments.rows.filter(row=>['Running','Watching entry'].includes(executionLabel(row,assignments.masterRunning))).length;
-      const botColumns:[Column,string][]=[['instrument','Ticker'],['bot','Bot'],['account','Account'],['direction','Direction'],
-        ['openQuantity','Position'],['allocation','Allocation'],['pnl','P&L'],['running','Execution']];
-      const botWidths:Partial<Record<Column,number>>={instrument:92,bot:200,account:120,direction:86,openQuantity:88,allocation:116,pnl:116,running:132};
-      const width=(key:Column)=>widths[key]??botWidths[key]??110;
-      const textColumns=new Set<Column>(['instrument','bot','account','direction','running']);
-      const pnlSize=Math.max(...bots.map(row=>Math.abs(assignments.pnl(row)??0)),0);
-      const allocationSize=Math.max(...bots.map(row=>Math.abs(row.allocationUsd??0)),0);
-      const quantitySize=Math.max(...bots.map(row=>Math.abs(row.openQuantity??0)),0);
-      const bar=(amount:number|null|undefined,maximum:number,signed=false)=>
-        amount!=null&&Number.isFinite(amount)&&amount!==0&&maximum>0?
-          <i aria-hidden="true" className="lab-value-bar" data-tone={signed?(amount<0?'loss':'profit'):'risk'}
-            style={{width:100*Math.abs(amount)/maximum+'%'}}/>:null;
-      const movement=(value:number|null)=>value==null||value===0?'':value>0?'▲ ':'▼ ';
-      const resize=(event:ReactPointerEvent<HTMLSpanElement>,key:Column,label:string)=>{
-        event.preventDefault();
-        drag.current={key,start:event.currentTarget.parentElement!.offsetWidth,x:event.clientX};
-        event.currentTarget.setPointerCapture(event.pointerId);
-      };
+      const rowsById=new Map(bots.map(row=>[row.id,row]));
+      const points:Point[]=bots.map(row=>({id:row.id,ticker:row.instrument,bot:botName(row.bot),mode:'',
+        account:accountLabel(row),direction:row.direction??'—',position:row.openQuantity,allocation:row.allocationUsd??null,
+        pnl:assignments.pnl(row),execution:executionLabel(row,assignments.masterRunning),control:''}));
+      const open=(id:string)=>{const row=rowsById.get(id);if(row)assignments.open(row);};
+      const columns=['ticker','bot','account','direction','position','allocation','pnl','execution','control'];
+      const labels:Record<string,string>={account:'Account',direction:'Direction',position:'Position',allocation:'Allocation',
+        pnl:'P&L',execution:'Execution',control:'Control'};
       return <div className="quant-optimization lab-native wb-candles-sheet trader-bots-view">
-        <div className="forecast-topbar trader-bots-toolbar" role="group" aria-label="Bot automation controls">
+        <div className="native-filters sheet-filters" role="group" aria-label="Bot automation controls">
           <span className="bot-state" data-active={!!runningCount}>{runningCount} running</span>
           <button type="button" disabled={assignments.busy||!assignments.available}
             onClick={()=>assignments.master(!assignments.masterRunning)}>{assignments.masterRunning?'Stop automation':'Start automation'}</button>
@@ -304,66 +295,29 @@ export function QuantBacktests({projectId,deckId,cardId,renderEquity,onReviewCan
           <button type="button" disabled={assignments.busy||!stopIds.length} onClick={()=>assignments.change(false,stopIds)}>Stop selected</button>
           <button type="button" disabled={assignments.busy} onClick={assignments.refresh}>Refresh</button>
         </div>
-        <div className="options-table-wrap lab-results trader-bots-results" role="region" aria-label="Assigned bots spreadsheet" tabIndex={0}>
-          {assignments.loading&&<p role="status">Reading bot assignments…</p>}
-          {!assignments.loading&&!bots.length&&<p>No bots assigned to open positions or waiting for entry.</p>}
-          {!!bots.length&&<table className="options-table" aria-label="Assigned bots"
-            style={{width:'100%',minWidth:34+botColumns.reduce((sum,[key])=>sum+width(key),0)+56}}>
-            <colgroup><col style={{width:34}}/>
-              {botColumns.map(([key])=><col key={key} data-column={key} style={{width:width(key)}}/>)}
-              <col style={{width:56}}/>
-            </colgroup>
-            <thead><tr>
-              <th scope="col" className="bot-selection-column"><input type="checkbox"
-                aria-label="Select all bot assignments" checked={selectedBots.length>0&&selectedBots.length===bots.length}
-                ref={input=>{if(input)input.indeterminate=selectedBots.length>0&&selectedBots.length<bots.length;}}
-                onChange={event=>setSelection(event.target.checked?bots.map(row=>row.id):[])}/></th>
-              {botColumns.map(([key,label])=><th scope="col" key={key} data-column={key}
-                data-text={textColumns.has(key)||undefined}
-                aria-sort={sort?.column===key?(sort.asc?'ascending':'descending'):'none'}>
-                <button type="button" onClick={()=>setSort({column:key,asc:sort?.column===key?!sort.asc:key!=='pnl'})}>{label}</button>
-                <span className="lab-column-edge" role="separator" tabIndex={0} aria-label={`Resize ${label}`}
-                  aria-orientation="vertical" onPointerDown={event=>resize(event,key,label)}
-                  onPointerMove={event=>{const origin=drag.current;if(origin?.key===key){
-                    const next=Math.max(72,Math.min(520,origin.start+event.clientX-origin.x));
-                    setWidths(previous=>({...previous,[key]:next}));}}}
-                  onLostPointerCapture={()=>{drag.current=null;}} onKeyDown={event=>{
-                    if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')return;event.preventDefault();
-                    const next=Math.max(72,Math.min(520,event.currentTarget.parentElement!.offsetWidth+(event.key==='ArrowRight'?10:-10)));
-                    setWidths(previous=>({...previous,[key]:next}));}}/>
-              </th>)}
-              <th scope="col" data-column="control">Control</th>
-            </tr></thead>
-            <tbody>{bots.map(row=>{
-              const pnl=assignments.pnl(row);
-              const name=botName(row.bot);
-              const label=`${row.instrument} · ${name}`;
-              const activeState=['Running','Watching entry'].includes(executionLabel(row,assignments.masterRunning));
-              return <tr key={row.id} aria-selected={assignments.activeId===row.id||undefined} onClick={()=>assignments.open(row)}>
-                <td onClick={event=>event.stopPropagation()}><input type="checkbox" aria-label={`Select ${label}`}
-                  checked={selection.includes(row.id)} onChange={event=>setSelection(event.target.checked?
-                    [...selection,row.id]:selection.filter(id=>id!==row.id))}/></td>
-                <td data-text="true"><i className="bot-ticker-mark" aria-hidden="true"
-                  style={{background:(assignments.colorFor??(()=>heatTone(null).background))(row.instrument)}}/>{row.instrument||'—'}</td>
-                <td data-text="true"><button type="button" aria-label={`Open candles for ${label}`}
-                  onClick={event=>{event.stopPropagation();assignments.open(row);}}>{name}</button></td>
-                <td data-text="true">{accountLabel(row)}</td>
-                <td data-text="true">{row.direction??'—'}</td>
-                <td title={row.status.replaceAll('_',' ')}>{bar(row.openQuantity||null,quantitySize)}
-                  <span>{row.openQuantity?count.format(row.openQuantity):'—'}</span></td>
-                <td>{bar(row.allocationUsd??null,allocationSize)}<span>{show(row.allocationUsd,usd)}</span></td>
-                <td>{bar(pnl,pnlSize,true)}<span>{movement(pnl)}{show(pnl,usd)}</span></td>
-                <td data-text="true" title={row.error??row.lastDecision??undefined}><span className="bot-state" data-active={activeState}>
-                  {executionLabel(row,assignments.masterRunning)}</span></td>
-                <td onClick={event=>event.stopPropagation()}>
-                  <button type="button" className="bot-row-control" disabled={assignments.busy||row.accountMode==='live'}
-                    aria-label={`${row.running?'Stop':'Start'} ${label}`} title={row.running?'Stop assignment':'Start assignment'}
-                    onClick={()=>assignments.change(!row.running,[row.id])}><span aria-hidden="true">{row.running?'□':'▷'}</span></button>
-                </td>
-              </tr>;
-            })}</tbody>
-          </table>}
-        </div>
+        {assignments.loading&&<p role="status">Reading bot assignments…</p>}
+        {!assignments.loading&&!bots.length&&<p>No bots assigned to open positions or waiting for entry.</p>}
+        {!!bots.length&&<QuantResultsSheet sheet={assignmentResultsSheet} rows={points} metrics={columns}
+          assignmentColumns={columns} assignmentSelection={{selected:selection,update:(ids,checked)=>{
+            setSelection(previous=>checked?[...new Set([...previous,...ids])]:previous.filter(id=>!ids.includes(id)));
+          }}}
+          metricName={key=>labels[key]??key}
+          displayValue={(key,value)=>typeof value==='number'?show(value,key==='position'?count:usd):String(value??'—')}
+          priority={row=>row.id===assignments.activeId?1:0} selectionFirst={false}
+          onSort={()=>{}} onOpen={open} onHighlight={open}
+          renderCell={(point,key)=>{
+            const row=rowsById.get(point.id);
+            if(!row)return;
+            if(key==='ticker')return <><i className="bot-ticker-mark" aria-hidden="true"
+                style={{background:(assignments.colorFor??(()=>heatTone(null).background))(row.instrument)}}/>{row.instrument}</>;
+            if(key==='execution')return <span className="bot-state" title={row.error??row.lastDecision??undefined}
+              data-active={['Running','Watching entry'].includes(String(point.execution))}>{point.execution}</span>;
+            if(key==='control')return <button type="button" className="bot-row-control" disabled={assignments.busy||row.accountMode==='live'}
+              aria-label={(row.running?'Stop ':'Start ')+row.instrument+' '+row.bot}
+              onClick={event=>{event.stopPropagation();assignments.change(!row.running,[row.id]);}}>
+              <span aria-hidden="true">{row.running?'□':'▷'}</span></button>;
+            return undefined;
+          }}/>}
       </div>;
     }
     const columns:[Column,string][]=[['instrument','Ticker'],['bot','Bot']];
