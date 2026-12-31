@@ -163,7 +163,14 @@ type TradingUIProps = {
 
 export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', card, forecastCard, workspace = 'trading',
   portfolioCardId, onSaveConfiguration }: TradingUIProps) {
-  const [view, setView] = useState<'ticker' | 'portfolio' | 'journal' | 'forecast' | 'options' | 'bots'>('portfolio');
+  const viewKey=`liquid.lastView:${projectId}:${workspace}:${portfolioCardId??card?.id??''}`;
+  const [view, setView] = useState<'ticker' | 'portfolio' | 'journal' | 'forecast' | 'options' | 'bots'>(() => {
+    try {
+      const saved=localStorage.getItem(viewKey);
+      return ['ticker','portfolio','journal','forecast','options','bots'].includes(saved??'')?
+        saved as 'ticker'|'portfolio'|'journal'|'forecast'|'options'|'bots':'portfolio';
+    } catch { return 'portfolio'; }
+  });
   const [automation, setAutomation] = useState<{running:boolean;available:boolean;assignments:AssignedBot[]}|null>(null);
   const [automationBusy, setAutomationBusy] = useState(false);
   const [automationError, setAutomationError] = useState('');
@@ -178,7 +185,11 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
   const [homeError,setHomeError]=useState('');
   const [quantView, setQuantView] = useState<'candles' | 'parametric' | 'optimization' | 'options' | 'risk'>(() => {
     const selected = new URLSearchParams(window.location.search).get('quantView');
-    return selected === 'optimization'||selected==='parametric'||selected==='options' ? selected : 'candles';
+    if(selected === 'optimization'||selected==='parametric'||selected==='options')return selected;
+    try {
+      const saved=localStorage.getItem(`liquid.lastQuantView:${projectId}`);
+      return saved==='parametric'||saved==='optimization'||saved==='options'||saved==='risk'?saved:'candles';
+    } catch { return 'candles'; }
   });
   const quantOptions = quantView === 'options';
   const [researchDraft,setResearchDraft]=useState<{ticker:string;bot:string;settings:Record<string,number>}>();
@@ -200,6 +211,8 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
   const [savedReplay,setSavedReplay] = useState<SavedReplaySelection>();
   const [reviewOpen,setReviewOpen] = useState(false);
   const cardId = card?.id ?? portfolioCardId ?? '';
+  useEffect(()=>{try{localStorage.setItem(viewKey,view);}catch{}},[viewKey,view]);
+  useEffect(()=>{try{localStorage.setItem(`liquid.lastQuantView:${projectId}`,quantView);}catch{}},[projectId,quantView]);
   useEffect(() => {
     if (workspace !== 'trading' || view !== 'bots' || !projectId || !cardId) return;
     const controller = new AbortController();
@@ -238,13 +251,26 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
     ?.trading?.optionsSizingPercent;
   const settings = readTradingConfiguration(card?.runtimeOptions?.configuration).trading;
   const timeframe = settings.defaultTimeframe;
+  const lastMarketKey=`liquid.lastMarket:${projectId}:${workspace}:${portfolioCardId??card?.id??''}`;
   const initialChartTimeframe = workspace==='quant'&&new URLSearchParams(window.location.search).get('optionsDemo')==='reversion'?'1Day':
     timeframe === '1Min' || timeframe === '5Min' || timeframe === '15Min' ? '' : timeframe;
-  const initialSymbol = (symbol || new URLSearchParams(window.location.search).get('symbol') || '').trim().toUpperCase();
-  const [market, setMarket] = useState<{ symbol: string; timeframe: ChartTimeframe | '5Min' | '' }>({ symbol: initialSymbol, timeframe: initialChartTimeframe });
+  const explicitSymbol = (symbol || new URLSearchParams(window.location.search).get('symbol') || '').trim().toUpperCase();
+  const lastMarket = (()=>{
+    if(explicitSymbol||window.location.search.includes('optionsDemo='))return null;
+    try {
+      const saved=JSON.parse(localStorage.getItem(lastMarketKey)||'null') as {symbol?:unknown;timeframe?:unknown}|null;
+      return saved&&typeof saved.symbol==='string'&&saved.symbol&&
+        (saved.timeframe==='5Min'||(typeof saved.timeframe==='string'&&Object.hasOwn(CHART_INTERVALS,saved.timeframe)))?
+        {symbol:saved.symbol,timeframe:saved.timeframe as ChartTimeframe|'5Min'}:null;
+    } catch { return null; }
+  })();
+  const initialSymbol = explicitSymbol||lastMarket?.symbol||'';
+  const initialMarketTimeframe = lastMarket?.timeframe??initialChartTimeframe;
+  const [market, setMarket] = useState<{ symbol: string; timeframe: ChartTimeframe | '5Min' | '' }>({ symbol: initialSymbol, timeframe: initialMarketTimeframe });
   const [symbolDraft, setSymbolDraft] = useState(initialSymbol);
   const [marketRead,setMarketRead]=useState<{projectId:string|null|undefined;symbol:string;timeframe:string;revision:number}>();
-  useEffect(() => { setMarket({ symbol: initialSymbol, timeframe: initialChartTimeframe }); setSymbolDraft(initialSymbol); }, [initialSymbol, initialChartTimeframe, projectId, deckId, cardId]);
+  useEffect(() => { setMarket({ symbol: initialSymbol, timeframe: initialMarketTimeframe }); setSymbolDraft(initialSymbol); }, [initialSymbol, initialMarketTimeframe, projectId, deckId, cardId]);
+  useEffect(() => { if(market.symbol&&market.timeframe)try{localStorage.setItem(lastMarketKey,JSON.stringify(market));}catch{}; },[lastMarketKey,market]);
   const showingChart = view === 'ticker' || (view === 'portfolio' && chartOpen);
   const isOptionsOpen = workspace === 'designer' || (workspace === 'quant' ? quantOptions : view === 'options');
   const query = useMemo(() => {
@@ -350,6 +376,12 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
     setMarket({symbol:selection.symbol,timeframe:selection.timeframe??'1Day'});
     if(workspace==='quant')setQuantView('candles');
   }
+  const shareQuantSelection=useCallback((selection:SavedReplaySelection)=>{
+    setSavedReplay(previous=>previous?.resultId===selection.resultId?previous:selection);
+    marketEdited.current=true;
+    setSymbolDraft(selection.symbol);
+    setMarket({symbol:selection.symbol,timeframe:selection.timeframe??'1Day'});
+  },[]);
   const candleCard=forecastCard;
   const forecastSurface = projectId && candleCard ? <KronosForecastPanel key={`${projectId}:${deckId}:${candleCard.id}`}
     projectId={projectId} deckId={deckId} cardId={candleCard.id} setupCardId={cardId}
@@ -438,7 +470,8 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
     {homeError&&quantView==='candles'&&!market.symbol&&<p role="status">{homeError}</p>}
     {visitedResearch&&projectId&&forecastCard&&<div className="trading-forecast-section" hidden={quantView!=='optimization'&&quantView!=='parametric'}>
       <QuantOptimization parametric={quantView==='parametric'} active={quantView==='optimization'||quantView==='parametric'} researchDraft={researchDraft}
-        onOpenCandles={openQuantCandles}
+        onOpenCandles={openQuantCandles} onSolutionChange={shareQuantSelection}
+        selectedReplayId={savedReplay?.resultId}
         key={JSON.stringify([projectId,deckId,forecastCard.id])} initialStudy={selectedStudy} projectId={projectId} deckId={deckId}
         cardId={forecastCard.id} renderEquity={points=><EquityChart points={points}/>}/>
     </div>}

@@ -160,7 +160,7 @@ export function visibleHistoryStart(history: ForecastBar[], timeframe: string, c
 }
 export function ForecastCandles({ forecast, history: inputHistory = NO_ACTUALS, actual = NO_ACTUALS, context = null, profileMessage = '', loadingHistory = false, priceLevels = 'custom', showGamma=false,
   symbol, timeframe, observedPrice, overlays, targets, origin, originLabel, runKey, colors, shownModels, display, onInspectTime, countCandles, onSelectForecastTime, simulation, botDisplay,
-  referenceLevels, supercandle, plainPriceChart = false, plots, chartType='standard', displayCandles, macdSignals, assignment,
+  referenceLevels, supercandle, plainPriceChart = false, plots, chartType='standard', displayCandles, macdSignals, assignment, showMarketMemory,
   visibleHistory = DEFAULT_VISIBLE_HISTORY[timeframe] || 30 }: {
   plots?:ChartColumn[]; chartType?:ChartType; displayCandles?:ForecastBar[];
   macdSignals?:{points:PriceIndicatorPoint[];color?:string};
@@ -174,10 +174,12 @@ export function ForecastCandles({ forecast, history: inputHistory = NO_ACTUALS, 
   simulation?: Simulation; botDisplay?: BotDisplay; assignment?:AssignedBotReview;
   referenceLevels?: {price:number;title:string;color:string}[];
   plainPriceChart?: boolean;
+  showMarketMemory?: boolean;
   supercandle?: SupercandleEvidence | null;
 }) {
-  const layers = { ...CHART_LAYERS, gamma:showGamma, profile: true, liquidity: true,
-    zones: priceLevels!=='evidence', priceEvidence: !plainPriceChart && priceLevels!=='custom' };
+  const layers = { ...CHART_LAYERS, gamma:showGamma, profile: !plainPriceChart,
+    liquidity: showMarketMemory ?? plainPriceChart,
+    zones: !plainPriceChart && priceLevels!=='evidence', priceEvidence: !plainPriceChart && priceLevels!=='custom' };
   const showKronos = forecast?.chart?.status === 'available';
   const selectedKronos = plainPriceChart ? overlays?.find(row => row.component.startsWith('kronos-') &&
     row.native?.candles?.chart?.status === 'available' && display?.[row.component]?.candles!==false &&
@@ -553,7 +555,7 @@ export function ForecastCandles({ forecast, history: inputHistory = NO_ACTUALS, 
     }) : observedTrend.markers;
     state.indicators.setTrendSignals([...observedMarkers, ...projectedTrend.markers.map(marker => ({ ...marker, projected: true }))]);
     state.indicators.setData(context); state.indicators.setOptions(layers);
-  }, [context, history, identity, showKronos, priceLevels, showGamma, plainPriceChart, selectedKronos, forecast, plottedHistory, macdSignals]);
+  }, [context, history, identity, showKronos, priceLevels, showGamma, plainPriceChart, selectedKronos, forecast, plottedHistory, macdSignals, showMarketMemory]);
   useEffect(()=>{
     const indicator=chart.current?.indicators;
     if(!indicator)return;

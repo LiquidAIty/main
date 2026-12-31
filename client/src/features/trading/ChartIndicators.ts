@@ -361,7 +361,6 @@ export class ChartIndicators implements ISeriesPrimitive {
         windows.set(side,{left,right,guideEnd});
       }
       ctx.fillStyle='#438ba8';
-      const centers:Partial<Record<'upper'|'lower',number>>={};
       for (const zone of zones) {
         if (zone.regionType==='breakout') continue;
         const window=windows.get(zone.side);
@@ -371,9 +370,6 @@ export class ChartIndicators implements ISeriesPrimitive {
         const core=zones.find(r=>r.side===zone.side&&r.regionType==='liquidity');
         if(!core||!finite(core.densityRelative))continue;
         const opacity=(.14+.06*core.densityRelative)*(zone.regionType==='harvest'?.5:1);
-        if(zone.regionType==='liquidity'&&window.guideEnd>window.left&&top<mediaSize.height&&bottom>0){
-          centers[zone.side]=(Math.max(0,top)+Math.min(mediaSize.height,bottom))/2;
-        }
         ctx.globalAlpha=opacity;
         if(window.right>window.left)ctx.fillRect(window.left,top,window.right-window.left,bottom-top);
         if(window.guideEnd>window.right){
@@ -418,7 +414,7 @@ export class ChartIndicators implements ISeriesPrimitive {
       for (const zone of zones) {
         const upper=zone.side==='upper';
         if (zone.regionType==='liquidity') {
-          reference(upper?zone.low:zone.high,'','Liquidity');
+          reference(upper?zone.low:zone.high,'','Market Memory');
           reference(upper?zone.high:zone.low,'',upper?'Breakout above':'Breakout below');
         }
         if (zone.regionType==='harvest') reference(zone.harvestEntryBoundary,'','Buffer · Harvest entry');
@@ -448,7 +444,6 @@ export class ChartIndicators implements ISeriesPrimitive {
           }
         }
       }
-      for(const y of Object.values(centers))place('Liquidity',y,'Measured volume concentration');
       ctx.lineWidth=1;
       for (const [price,{label,names}] of refs) {
         const y=series.priceToCoordinate(price);
@@ -459,7 +454,7 @@ export class ChartIndicators implements ISeriesPrimitive {
       this.positionLabels?.(labels);
       // Only the two measured transitions are solid. The outer edge is dotted.
       for(const {y,names} of this.guides){
-        const inner=names.includes('Liquidity')||names.includes('Buffer · Harvest entry');
+        const inner=names.includes('Market Memory')||names.includes('Buffer · Harvest entry');
         const outer=names.includes('Breakout above')||names.includes('Breakout below');
         ctx.setLineDash(inner?[]:outer?[1,3]:[3,4]);
         ctx.globalAlpha=inner?.55:outer?.52:.31;

@@ -16,7 +16,7 @@ from typing import Literal
 from uuid import UUID
 
 from app.python_models.postgres import connect_postgres
-from app.python_models.quant_backtests import ANNUAL_STUDY, _attached_study, _read_report
+from app.python_models.quant_backtests import ANNUAL_STUDY, _attached_study, _read_report, _indexed_annual_simulation
 from app.python_models.trading_contract import TradingBoundaryError
 from app.python_models.trading_forecast_store import _require_forecast_card
 
@@ -233,13 +233,16 @@ def ticker_results(project, deck, card, ticker='', mode='', result_id='', *, inc
             scope = _read_report(root,'scope.json') if root.parent==attached.parent else None
             if not scope:
                 return {'replay':None}
-            ticker = ticker.strip().upper() or scope['symbols'][0]
+            requested=ticker.strip().upper()
+            best=_indexed_annual_simulation(root,ticker=requested or None)
+            ticker=requested or (best['ticker'] if best else scope['symbols'][0])
             days = scope['scoredSessions']
             market = _read_report(root,f'market/{ticker}-daily.json') if ticker in scope['symbols'] else None
-            if not market or 'base' not in scope['modeLabels'].get('buy_and_hold',{}):
+            if not market or not best:
                 return {'ticker':ticker,'replay':None}
             history = [bar for bar in market['rows'] if bar['session']<days[-1]][-60:]
-            return {'ticker':ticker,'markets':scope['symbols'],'replay':dict(resultId=f'{ticker}/buy_and_hold/base',symbol=ticker,
+            bot=best['bot'].removesuffix('/long')
+            return {'ticker':ticker,'markets':scope['symbols'],'replay':dict(resultId=f"{ticker}/{bot}/{best['mode']}",symbol=ticker,bot=bot,
                         date=days[-1],sessions=days,previewHistory=history)}
         if study_ids:
             cur.execute("""SELECT r.lifecycle_run_id AS id, coalesce(r.data_provenance->>'control',r.status) AS status,

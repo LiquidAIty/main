@@ -2,11 +2,12 @@
  * Entity: Trading
  * Relationship: Shares the sortable Bots spreadsheet between Trader assignments and Quant research and supplies saved backtests and CountTrader replays.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { applicationFetch } from '../../lib/applicationApi';
 import type { TradingState } from './tradingState';
 import type { ForecastBar } from './KronosForecastPanel';
 import type { Bot } from './TradingBotPanel';
+import { CandidateTools, QuantResultsSheet, useCandidates, type Point } from './QuantResultsSheet';
 
 type Equity = TradingState['portfolio']['equityCurve'];
 type Fill = {id:number;session:string;side:string;quantity:number;price:number;tradeCost?:number|null;
@@ -54,11 +55,48 @@ const accountLabel=(row:AssignedBot)=>`${row.accountMode==='live'?'Live':'Paper'
 const executionLabel=(row:AssignedBot,master:boolean)=>!row.running?'Stopped':
   !master?'Paused':row.status==='risk_blocked'?'Blocked':row.status==='waiting_for_entry'||row.status==='qualified'?'Watching entry':'Running';
 
-export function QuantBacktests({projectId,deckId,cardId,renderEquity,onReviewCandles,tableMode,selectedReplayId,activeSymbol,assignments,research}: {
+type SheetResult = {id:string;instrument:string;bot:string;mode:string;status:string;runId?:string;
+  replayDate?:string|null;sessions?:string[];pnl?:number|null;drawdown?:number|null;returnRate?:number|null;
+  costs?:number|null;trades?:number|null;objectives?:Row['objectives']};
+
+function BacktestSpreadsheet({scope,results,selectedReplayId,onOpen}:{
+  scope:string;results:SheetResult[];selectedReplayId?:string;onOpen:(id:string)=>void;
+}) {
+  const sheet=useRef<HTMLDivElement|null>(null);
+  const points=useMemo<Point[]>(()=>{
+    const ordered=results.map(row=>row.pnl).filter((value):value is number=>typeof value==='number'&&Number.isFinite(value)).sort((a,b)=>a-b);
+    const percentile=(pnl:number)=>ordered.length<=1?100:Math.round(100*ordered.indexOf(pnl)/(ordered.length-1));
+    return results.map(row=>{
+      const peak=row.objectives?.peakCommitted;
+      const efficiency=peak&&peak>0&&Number.isFinite(row.pnl)?Number(row.pnl)/peak:null;
+      return {id:row.id,ticker:row.instrument,bot:row.bot,mode:row.mode,
+        pnl:row.pnl??null,profit_percentile:Number.isFinite(row.pnl)?percentile(Number(row.pnl)):null,
+        drawdown:row.drawdown??null,peak_commitment:peak??null,peak_efficiency:efficiency,
+        trades:row.trades??null,costs:row.costs??null,return_rate:row.returnRate??null};
+    });
+  },[results]);
+  const candidates=useCandidates(scope,points,new Set(['drawdown','peak_efficiency','return_rate']));
+  const metrics=['pnl','profit_percentile','drawdown','peak_commitment','peak_efficiency','trades','costs','return_rate'];
+  return <div className="quant-optimization lab-native wb-candles-sheet">
+    <CandidateTools state={candidates}><></></CandidateTools>
+    <QuantResultsSheet sheet={sheet} rows={candidates.visible} candidates={candidates} metrics={metrics}
+      metricName={key=>({pnl:'Net P&L ($)',profit_percentile:'Profit percentile',drawdown:'Max drawdown',
+        peak_commitment:'Peak capital committed ($)',peak_efficiency:'Capital efficiency',trades:'Closed trades',
+        costs:'Costs ($)',return_rate:'Return rate'} as Record<string,string>)[key]??key}
+      displayValue={(key,value)=>value==null||value===''||!Number.isFinite(Number(value))?'—':['pnl','costs','peak_commitment'].includes(key)?
+        usd.format(Number(value)):['drawdown','peak_efficiency','return_rate'].includes(key)?pct.format(Number(value)):
+        key==='profit_percentile'?Number(value).toFixed(0):count.format(Number(value))}
+      priority={row=>row.id===selectedReplayId?1:0} selectionFirst={false}
+      onSort={()=>{}} onOpen={onOpen} onHighlight={onOpen}/>;
+  </div>;
+}
+
+export function QuantBacktests({projectId,deckId,cardId,renderEquity,onReviewCandles,tableMode,selectedReplayId,selectedReplayRunId,activeSymbol,assignments,research}: {
   projectId:string;deckId:string;cardId:string;renderEquity?:(points:Equity)=>ReactNode;
   onReviewCandles?:(selection:SavedReplaySelection)=>void;
   tableMode?:'backtests'|'bots'|'count';activeSymbol?:string;
   selectedReplayId?:string;
+  selectedReplayRunId?:string;
   assignments?:AssignmentControls;
   research?:{bots:Bot[];symbol:string;selected:string;loading:boolean;error?:string;revision?:string;open:(bot:Bot)=>void};
 }) {
@@ -185,6 +223,27 @@ export function QuantBacktests({projectId,deckId,cardId,renderEquity,onReviewCan
     </div>;
   }
   if(tableMode){
+    if(!assignments&&tableMode==='backtests'){
+      const results:SheetResult[]=[...rows];
+      const open=(id:string)=>{
+        const row=results.find(item=>item.id===id);
+        if(!row)return;
+        const rowSessions=row.sessions??sessions;
+        const date=row.replayDate??rowSessions?.at(-1);
+        if(row.status==='completed'&&rowSessions?.length&&date&&onReviewCandles)
+          onReviewCandles({resultId:row.id,runId:row.runId??run?.id,symbol:row.instrument,sessions:rowSessions,
+            date,bot:row.bot,inspect:true,parameters:(row as Row).parameters});
+      };
+      return <div className="wb-quant-sheet">
+        {error&&<p role="alert">{error}</p>}
+        {data?.runs.length?<div className="forecast-topbar quant-backtests-toolbar">
+          <label>Saved backtest <select value={runId||run?.id||''} onChange={event=>setRunId(event.target.value)}>
+            {data.runs.map(item=><option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
+        </div>:null}
+        <BacktestSpreadsheet scope={`${projectId}:${deckId}:${cardId}:${tableMode}`} results={results}
+          selectedReplayId={selectedReplayId} onOpen={open}/>
+      </div>;
+    }
     const tested=research?rows.filter(row=>row.instrument===research.symbol&&row.runId&&row.replayDate):[];
     const matched=new Set(tested.map(row=>row.bot));
     const results: (Row|AssignedBot)[]=assignments?assignments.rows.filter(row=>(!account||accountLabel(row)===account)&&
@@ -280,8 +339,9 @@ export function QuantBacktests({projectId,deckId,cardId,renderEquity,onReviewCan
                 bot:row.bot,inspect:true,parameters:research.parameters}):undefined;
           const name=registryNames.get(row.bot)??botName(row.bot);
           const label=`${row.instrument} · ${name}${research?' · '+research.mode:''}`;
-          const checked=assignments?.activeId===row.id||selectedReplayId===row.id||registrySelection===(research?.bot??row.id);
-          return <tr key={row.id} data-selected={checked||undefined} onClick={open}>
+          const exactReplay=selectedReplayId===row.id&&(!research?.runId||research.runId===selectedReplayRunId);
+          const checked=assignments?.activeId===row.id||exactReplay||(!selectedReplayId&&registrySelection===(research?.bot??row.id));
+          return <tr key={research?.runId?`${research.runId}:${row.id}`:row.id} data-selected={checked||undefined} onClick={open}>
             {assignment&&<td onClick={event=>event.stopPropagation()}><input type="checkbox" aria-label={`Select ${label}`}
               checked={selection.includes(row.id)} onChange={event=>setSelection(event.target.checked?
                 [...selection,row.id]:selection.filter(id=>id!==row.id))}/></td>}

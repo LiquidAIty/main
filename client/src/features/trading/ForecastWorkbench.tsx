@@ -35,7 +35,8 @@ export type QualifiedForwardChart = { symbol: string; timeframe: string; history
 type SavedCandle = { symbol:string; timeframe:string; feed?:string; date:string; cutoff:string; title:string; resultId:string; bot?:string; modelRoster?:string[]|null;
   origin:ForecastBar; history:ForecastBar[]; actual:ForecastBar[]; overlays:ComponentResult[]; context:ChartContext;
   coverage:{component:string;status:string;reason?:string}[]; countEvidence:CountGroup|null;
-  simulation:BotReplay|null; capital:number|null; parameters?:Record<string,unknown>|null; supercandle?: SupercandleEvidence | null };
+  simulation:BotReplay|null; capital:number|null; parameters?:Record<string,unknown>|null; supercandle?: SupercandleEvidence | null;
+  performance?:{pnl:number;drawdown:number;fees:number;trades:number}|null;period?:[string,string] };
 type JevInputs = {benchmark:string; lower:string; upper:string};
 type Setup = {symbol:string; timeframe:string; horizon:number; models:string[]; visible:string[]; bot?:string; second?:string;
   colors?:Record<string,string>; chartShare?:number; display?:ForecastDisplay; botSettings?:Record<string,string>;
@@ -146,7 +147,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   const [saved,setSaved]=useState(()=>readSetups(key)),[name,setName]=useState('');
   const [horizon,setHorizon]=useState(String(defaults[timeframe]||5));
   const [view,setView]=useState(0),[results,setResults]=useState<Record<string,State>>({});
-  const [includeForecast,setIncludeForecast]=useState(true),[includeBacktest,setIncludeBacktest]=useState(false);
+  const [includeForecast,setIncludeForecast]=useState(true),[includeBacktest,setIncludeBacktest]=useState(!quantChartFirst);
   const [countOpen,setCountOpen]=useState(false);
   const [chartTable,setChartTable]=useState<'models'|'backtests'|'bots'|'indicators'>(() => {
     const params = new URLSearchParams(window.location.search);
@@ -184,6 +185,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   const previousReplay=lastReplay?.scope===scope?lastReplay:undefined;
   const replay=reviewing?(replayRead?.key===replayQuery?replayRead.data??previousReplay?.data:previousReplay?.data):undefined;
   const [reviewSelection,setReviewSelection]=useState<{key:string;ids:string[]}>();
+  const [showMarketMemory,setShowMarketMemory]=useState(true);
   const checked=reviewing?(reviewSelection?.key===replayQuery?reviewSelection.ids:replay?.modelRoster??[]):selected;
   const replayProblem=replayRead?.key===replayQuery?replayRead?.error:undefined;
   const replaySimulation=useMemo<Simulation|undefined>(()=>replay?.simulation&&replay.capital!=null?{
@@ -524,6 +526,8 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
         {backtestEnabled&&<>
         <label><input type="checkbox" checked={includeForecast} disabled={busy}
           onChange={event=>setIncludeForecast(event.target.checked)}/>Forecast</label>
+        <label><input type="checkbox" checked={includeBacktest} disabled={busy}
+          onChange={event=>setIncludeBacktest(event.target.checked)}/>Backtest</label>
         </>}
         <button className="forecast-run" disabled={busy||marketPending||!validH||(!runForecast&&!runBacktest)||!defaults[timeframe]}
           title={botIssue||undefined}
@@ -594,6 +598,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
       origin={assignedBot?undefined:reviewing?replay?.origin:tradeChart?.origin??(current?.origin||simulation?.origin||(view===0?observed.at(-1):undefined))}
       context={assignedBot?undefined:reviewing?replay?.context:displayedContext}
       supercandle={quantChartFirst?(reviewing?replay?.supercandle:tradeChart?.supercandle):undefined}
+      showMarketMemory={quantChartFirst?showMarketMemory:undefined}
       originLabel={reviewing?'Saved forecast cutoff':tradeChart?'Forward forecast':view===0?'Now':'Replay cutoff'}
       assignment={assignedBot} simulation={assignedBot?undefined:reviewing?replaySimulation:tradeChart?undefined:botChart}
       botDisplay={assignedBot||reviewing?{...botDisplay,signals:true}:botDisplay}
@@ -619,6 +624,15 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   };
   const copyBaseBot=activeBot?.baseBot??(activeBot&&!activeBot.template&&activeBot.parameterContract?.fields?.length&&
     activeBot.parameterContract.fields.every(field=>field.targets?.[0]?.[0]==='settings')?activeBot.id:undefined);
+  const copyPanel=(quantChartFirst&&!assignedBot&&<SavedStrategyPanel scope={{projectId,deckId,cardId}} strategy={botStrategy}
+      sourceName={activeBot?.name} canSave={!!activeBot&&(!!copyBaseBot||(!!activeBot.composable&&!!activeBot.template))}
+      baseBot={copyBaseBot}
+      settings={copyBaseBot?Object.fromEntries(activeBot!.parameterContract!.fields.map(field=>
+        [field.key,Number(botSettings[field.key]??field.default)])):undefined}
+      onOpenBot={(id,definition)=>{editBot(id,definition?.settings);setEditingBot(true);}}
+      onSaved={()=>setCatalogRefresh(value=>value+1)} onOpen={(rules,id)=>{
+        editBot(bots.some(item=>item.id===id)?id:'custom_indicator');setBotStrategy(botTemplate(rules));
+      }}/>);
   const editorContent=<>
     {assignedBot&&<p>Research draft · {assignedBot.instrument} · {assignedBot.bot.replaceAll('_',' ')}</p>}
     {backtestEnabled&&<div className="forecast-topbar quant-backtests-toolbar">
@@ -665,22 +679,26 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
       onModelReplays={show=>{clearBacktest();setModelReplays(show);}}
       onLayer={(layer,show)=>setBotDisplay(previous=>({...previous,[layer]:show}))}
       onIndicator={(label,visible)=>setBotDisplay(previous=>({...previous,indicators:{...previous.indicators,[label]:visible}}))}/>
-    {quantChartFirst&&!assignedBot&&<SavedStrategyPanel scope={{projectId,deckId,cardId}} strategy={botStrategy}
-      sourceName={activeBot?.name} canSave={!!activeBot&&(!!copyBaseBot||(!!activeBot.composable&&!!activeBot.template))}
-      baseBot={copyBaseBot}
-      settings={copyBaseBot?Object.fromEntries(activeBot!.parameterContract!.fields.map(field=>
-        [field.key,Number(botSettings[field.key]??field.default)])):undefined}
-      onOpenBot={(id,definition)=>{editBot(id,definition?.settings);setEditingBot(true);}}
-      onSaved={()=>setCatalogRefresh(value=>value+1)} onOpen={(rules,id)=>{
-        editBot(bots.some(item=>item.id===id)?id:'custom_indicator');setBotStrategy(botTemplate(rules));
-      }}/>}
+
+  </>;
+  const savedBotProperties=<>
+    {parameterDetails}
+    {(['entry','exit'] as const).map(group=><div key={group}>
+      <strong>{group==='entry'?'Entry rules':'Exit rules'}</strong>
+      {!!botStrategy[group].rules?.length&&<ul>{botStrategy[group].rules?.map((rule,index)=><li key={index}>
+        {rule.indicator.replaceAll('_',' ')} · {rule.comparison?.replaceAll('_',' ')}
+        {rule.length!=null&&' · Period '+rule.length}{rule.level!=null&&' · Level '+rule.level}
+      </li>)}</ul>}
+    </div>)}
+    {error&&<p role="alert">{error}</p>}
+    {copyPanel}
   </>;
   const assignedInspection=!!assignedBot&&dismissedAssignment!==assignedBot.id;
   const botDrawer=<RightGlassDrawer title={assignedBot?(editingBot?'Bot research draft':assignedBot.bot.replaceAll('_',' ')):editingBot&&activeBot?activeBot.name:'Bot parameters'}
     isOpen={editingBot||assignedInspection} onOpen={()=>assignedBot?setDismissedAssignment(undefined):openBotEditor()}
     onClose={()=>{setEditingBot(false);setDismissedAssignment(assignedBot?.id);}} storageKey="trading.bot-parameters.drawer"
     defaultWidth={410} minWidth={300} maxWidth={580} top={84} compact collapsedLabel={null} openAriaLabel="Bot parameters">
-    <div className="wb-editor-drawer">{editingBot?editorContent:assignedBot&&<>
+    <div className="wb-editor-drawer">{editingBot?(reviewing?savedBotProperties:<>{editorContent}{copyPanel}</>):assignedBot&&<>
       <dl className="lab-stats">
         <div><dt>Ticker</dt><dd>{assignedBot.instrument} · {assignedBot.timeframe}</dd></div>
         <div><dt>Position</dt><dd>{assignedBot.openQuantity || 'Waiting for entry'}</dd></div>
@@ -710,7 +728,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
     <IndicatorInspector sheet={sheet}/>
     {botDrawer}
     <div className="forecast-topbar" role="group" aria-label="Assigned bot candle view">
-      <button type="button" onClick={onBackToBots}>Back to Bots</button>
+      <button type="button" onClick={onBackToBots}>Show market candles</button>
       <strong>{chartSymbol} · {chartTimeframe} · {assignedBot.bot.replaceAll('_',' ')}</strong>
       {backtestEnabled&&<button type="button" disabled={catalogStatus!=='ready'} onClick={openBotEditor}>Edit research draft</button>}
       {assignedBot.history.length>0&&<span>Saved candles through {assignedBot.history.at(-1)?.timestamp.slice(0,10)}</span>}
@@ -731,13 +749,16 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   return <div className={'kronos-panel'+(quantChartFirst?' wb-quant-full':'')+(chartExpanded?' wb-chart-expanded':'')}>
     {quantInspector}
     {reviewing&&<div className="forecast-topbar" role="group" aria-label="Saved candle review">
+      {replay?.performance&&<span>{new Intl.NumberFormat(undefined,{style:'currency',currency:'USD'}).format(replay.performance.pnl)} net P&amp;L
+        {replay.period&&` · ${replay.period.join(' – ')}`}</span>}
+      {typeof replay?.supercandle?.count==='number'&&<span>Count {replay.supercandle.count>0?'+':''}{replay.supercandle.count.toFixed(2)}</span>}
       <strong>{chartSymbol} · {chartTimeframe}{replay?.bot?' · '+replay.bot.replaceAll('_',' '):''}</strong>
       <button type="button" aria-label="Previous session" disabled={replayPosition<=0} onClick={()=>stepReplay(-1)}>←</button>
       <span role={replayProblem?'alert':'status'}>{replayProblem|| (replayPending?'Reading saved candle…':replay?.date?'Saved session '+replay.date:'Reading saved candle…')}</span>
       <button type="button" aria-label="Next session" disabled={replayPosition<0||replayPosition>=savedReplay.sessions.length-1}
         onClick={()=>stepReplay(1)}>→</button>
       <button type="button" onClick={onShowForecasts}>Exit review</button>
-      {quantChartFirst&&backtestEnabled&&<button type="button" disabled={replayPending} onClick={openBotEditor}>Edit bot</button>}
+      {quantChartFirst&&backtestEnabled&&<button type="button" disabled={replayPending} onClick={openBotEditor}>Bot properties</button>}
       {parameterDetails}
     </div>}
     {!quantChartFirst ? chartControls : !reviewing&&<div className="forecast-topbar">{marketControls||<strong>{symbol} · {timeframe}</strong>}
@@ -790,10 +811,10 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
     <div className="wb-results" inert={quantChartFirst&&chartShare===1}>
       {quantChartFirst&&<div className="wb-panel-handle">
         <div className="wb-panel-tabs" role="tablist" aria-label="Load into chart">
-          <button id="wb-model-tab" type="button" role="tab" aria-selected={chartTable==='models'}
-            aria-controls="forecast-model-results" onClick={()=>setChartTable('models')}>Forecast Models</button>
           <button id="wb-bots-tab" type="button" role="tab" aria-selected={chartTable==='bots'}
             aria-controls="saved-chart-bots" onClick={()=>{setChartTable('bots');setSavedTables(previous=>({...previous,bots:true}));}}>Bots</button>
+          <button id="wb-model-tab" type="button" role="tab" aria-selected={chartTable==='models'}
+            aria-controls="forecast-model-results" onClick={()=>setChartTable('models')}>Forecast Models</button>
           <button id="wb-indicators-tab" type="button" role="tab" aria-selected={chartTable==='indicators'}
             aria-controls="chart-readings" onClick={()=>setChartTable('indicators')}>Indicators</button>
           <button id="wb-backtests-tab" type="button" role="tab" aria-selected={chartTable==='backtests'}
@@ -801,7 +822,9 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
         </div>
       </div>}
       {quantChartFirst&&chartTable==='indicators'&&<div id="chart-readings" className="wb-panel-content"
-        role="tabpanel" aria-labelledby="wb-indicators-tab"><IndicatorSheet sheet={sheet}/></div>}
+        role="tabpanel" aria-labelledby="wb-indicators-tab"><IndicatorSheet sheet={sheet}
+          marketMemory={{enabled:showMarketMemory,setEnabled:setShowMarketMemory,
+            memory:(reviewing?replay?.context:displayedContext)?.liquidity?.marketMemory}}/></div>}
       {quantChartFirst&&candlesVisited.current&&(['bots','backtests'] as const).map(table=>(savedTables[table]||chartTable===table&&chartShare!==1)&&
         <div key={table} id={'saved-chart-'+table} className="wb-panel-content saved-chart-results" hidden={chartTable!==table}
         role="tabpanel" aria-labelledby={table==='bots'?'wb-bots-tab':'wb-backtests-tab'}>
@@ -812,10 +835,10 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
               editBot(item.id);setEditingBot(true);
               if(reviewing)onShowForecasts?.();
             }}:undefined}
-          tableMode={table} selectedReplayId={savedReplay?.resultId} onReviewCandles={onReviewCandles?selection=>{
+          tableMode={table} selectedReplayId={savedReplay?.resultId} selectedReplayRunId={savedReplay?.runId??'annual-study'} onReviewCandles={onReviewCandles?selection=>{
             setFocused(null);setModelSort(undefined);setReviewSelection(undefined);
             setSavedTables(previous=>({...previous,[table]:true}));
-            if(backtestEnabled)setEditingBot(false);
+            if(backtestEnabled){openedReceipt.current='';setEditingBot(false);}
             onReviewCandles(selection);
             setChartShare(share=>share<.25?defaultChartShare:share);
           }:undefined}/>

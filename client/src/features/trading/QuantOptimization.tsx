@@ -135,8 +135,10 @@ function exportSolution(data:unknown) {
   window.setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
-export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEquity,parametric,active=true,researchDraft,onOpenCandles}:{projectId:string;deckId:string;cardId:string;initialStudy?:SavedStudyChoice;renderEquity?:(points:EquityPoint[])=>ReactNode;parametric?:boolean;
+export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEquity,parametric,active=true,researchDraft,onOpenCandles,onSolutionChange,selectedReplayId}:{projectId:string;deckId:string;cardId:string;initialStudy?:SavedStudyChoice;renderEquity?:(points:EquityPoint[])=>ReactNode;parametric?:boolean;
   onOpenCandles?:(selection:SavedReplaySelection)=>void;
+  onSolutionChange?:(selection:SavedReplaySelection)=>void;
+  selectedReplayId?:string;
   active?:boolean;researchDraft?:{ticker:string;bot:string;settings:Record<string,number>}}) {
   const storage=JSON.stringify(['quant-designs',projectId,deckId,cardId]);
   const [mappingOpen,setMappingOpen]=useState(false);
@@ -297,6 +299,20 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
   const detailStudy=String(nativeOrigin?.studyId??studyId);
   const detailTicker=String(nativeOrigin?.ticker??design.ticker);
   const detailKey=JSON.stringify([requestScope,nativeMode,detailStudy,detailTicker,solution]);
+  const selectedDetail=result?.detail?.simulation;
+  useEffect(()=>{
+    if(!onSolutionChange||!solution||!selectedDetail||selectedDetail.id!==solution||
+      selectedDetail.timeframe==='5Min'||typeof selectedDetail.ticker!=='string')return;
+    onSolutionChange({resultId:selectedDetail.studyId?selectedDetail.id:selectedDetail.id.replace('/long/','/'),
+      runId:String(selectedDetail.studyId??'annual-study'),symbol:String(selectedDetail.ticker),
+      bot:String(selectedDetail.bot??'').split('/')[0],inspect:true,date:'latest',sessions:[]});
+  },[solution,selectedDetail?.id,selectedDetail?.studyId,selectedDetail?.ticker,selectedDetail?.bot,
+    selectedDetail?.timeframe,onSolutionChange]);
+  useEffect(()=>{
+    if(!active||!selectedReplayId||selectedReplayId===solution)return;
+    if(!result?.rows?.some(row=>row.id===selectedReplayId))return;
+    select(selectedReplayId);inspect(true);
+  },[active,selectedReplayId,result?.rows,solution]);
   function changeNative(){
     select('');inspect(false);setNativeDetail(null);setOverlap([]);setSelectedGroup([]);setError('');
   }
@@ -782,14 +798,14 @@ surface?[...Object.keys(native.metrics),...native.parameters].filter(k=>k!=='pro
           }
         }}><span/></div>
       <div className={surface?'research-sheet':undefined} style={surface?undefined:{display:'contents'}}>
-        {surface&&<div className="native-filters sheet-filters" role="group" aria-label="Filter and select backtests">
+        {nativeMode&&<div className="native-filters sheet-filters" role="group" aria-label="Filter and select backtests">
           <CandidateTools state={candidates}>{tableFilters}</CandidateTools>
           {!native.bundle?.matrix&&<small>{result.period[0]} – {native.bundle?.studies[0].definition.evolution?.validationStart?
             'before '+native.bundle.studies[0].definition.evolution.validationStart:result.period[1]}</small>}
         {surface&&(native.bundle?.sessionData||native.bundle?.studies[0].definition.timeframe==='5Min')&&
           <small title="Five-minute studies exclude incomplete sessions. Coverage varies by ticker.">Complete sessions only · coverage varies</small>}
         </div>}
-      <QuantResultsSheet key={surface?'sheet-'+native.bundle?.id:'optimizer'} paletteSettings={studyPalette.settings} sheet={sheet} rows={rows} candidates={surface?candidates:undefined} metrics={tableColumns} metricName={k=>periodLabels[k]??(surface?native.metrics[k]:undefined)??metricName(k)} displayValue={displayValue}
+      <QuantResultsSheet key={nativeMode?'sheet-'+native.bundle?.id:'optimizer'} paletteSettings={studyPalette.settings} sheet={sheet} rows={nativeMode?candidates.visible:rows} candidates={nativeMode?candidates:undefined} metrics={tableColumns} metricName={k=>periodLabels[k]??(nativeMode?native.metrics[k]:undefined)??metricName(k)} displayValue={displayValue}
         priority={priority} selectionFirst={selectionFirst} onSort={(key,ascending)=>{
           setSelectionFirst(false);
           if(!['ticker','bot','mode'].includes(key))setRank({key,ascending});

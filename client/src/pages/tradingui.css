@@ -85,6 +85,7 @@
 .trading-market-controls input { width: 88px; }
 .trading-market-controls button, .trading-market-controls input, .trading-market-controls select, .trading-chart-status button { background: #101b27; color: #e5e7eb; border: 1px solid #344658; border-radius: 5px; padding: 5px 8px; }
 .trading-main-chart { height: 100%; min-height: 320px; }
+.trading-main-chart-with-assignments { height: 64%; }
 .trading-native-chart { display: flex; flex-direction: column; height: 100%; width: 100%; min-height: 0; }
 .trading-native-chart .forecast-price-view { flex: 1; height: auto; min-height: 0; }
 .trading-chart-status { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 8px; color: #a7b5c4; font-size: 11px; }
@@ -514,3 +515,24 @@
 .backtest-row-context { display: block; max-width: 15rem; white-space: normal; font-weight: normal; }
 .wb-results button,.wb-results select {padding:3px 6px;}
 @container (max-width: 520px) { .forecast-evidence-row { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); } }
+
+/* Candles results use the full panel like the Optimization and Parametric sheets. */
+.wb-quant-full .wb-results { padding: 0; }
+.wb-quant-full .saved-chart-results { padding: 0; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.wb-quant-full .saved-chart-results > .options-table-wrap { flex: 1; width: 100%; height: 100%; max-height: none;
+  min-height: 0; border: 0; border-radius: 0; background: transparent; }
+.wb-quant-full .saved-chart-results .options-table { width: 100%; table-layout: fixed; border-collapse: separate;
+  border-spacing: 0; font-size: 12px; }
+.wb-quant-full .saved-chart-results .options-table :is(th,td) { padding: 5px 10px; overflow: hidden;
+  text-overflow: ellipsis; }
+.wb-quant-full .saved-chart-results .options-table thead th { position: sticky; top: 0; z-index: 2; background: #0a191d;
+  text-align: left; }
+.wb-quant-full .saved-chart-results .options-table th button { background: transparent; border: 0; padding: 0;
+  font: inherit; color: inherit; text-align: left; width: auto; }
+.wb-quant-full .saved-chart-results .options-table tbody td button { background: transparent; border: 0; padding: 0;
+  font: inherit; color: inherit; text-align: left; width: auto; }
+.wb-quant-full .saved-chart-results .options-table tbody tr:hover { background: #162634; }
+.wb-quant-full .saved-chart-results .options-table tbody tr[data-selected] { background: #15383b; }
+.wb-quant-full .saved-chart-results .options-table .lab-column-edge { position: absolute; right: 0; top: 0; width: 8px;
+  height: 100%; cursor: col-resize; touch-action: none; }
+.wb-quant-full .saved-chart-results .options-table th { position: sticky; }

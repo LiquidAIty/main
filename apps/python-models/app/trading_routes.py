@@ -346,24 +346,36 @@ def forecast_models(projectId: str, deckId: str, cardId: str, audit: bool = Fals
     from importlib.metadata import files
     shipped=sorted(item.stem for item in files('lumibot') or [] if item.parent.as_posix()=='lumibot/example_strategies'
                    and item.suffix=='.py' and not item.name.startswith('_'))
-    from app.python_models.quant_backtests import _attached_study, ANNUAL_STUDY
+    from app.python_models.quant_backtests import _attached_study, _read_report, ANNUAL_STUDY
     from app.python_models.quant_study_archive import DATA, completed_archive, studied_profile
     attached,_=_attached_study(projectId)
     annual_root=(attached.parent/ANNUAL_STUDY).resolve() if attached else None
     bundle=completed_archive() if annual_root==DATA else None
     profile=studied_profile(bundle) if bundle else None
     ensemble=[*profile['directional'],*profile['volatility']] if profile else []
+    bots=[dict(id=k,composable=k in INDICATOR_BOTS and k!='frogtrader',
+               parameterContract=parameter_contract(k),
+               secondTicker=k in TWO_SYMBOL_BOTS or k=='momentum_rotation',**v)
+          for k,v in _BOTS.items() if not archived_daily_strategy(k)]+[
+          dict(id=row['bot_id'], name=row['name'], composable=not bool(settings_variant(row['rules'])),
+               **({'baseBot': row['rules']['baseBot'], 'settings': row['rules']['settings']}
+                  if settings_variant(row['rules']) else {'template': row['rules']}),
+               rules='Saved template copy' if settings_variant(row['rules']) else 'Saved strategy rules',
+               symbols='One US stock or ETF', parameterContract=saved_contract(row))
+          for row in saved_strategy_rows(projectId,deckId)]
+    if annual_root and (annual_root/'scope.json').is_file():
+        archived_scope=_read_report(annual_root,'scope.json') or {}
+        definitions=_read_report(annual_root,archived_scope.get('strategyDefinitions') or 'strategy-candidates.json') or {}
+        present={item['id'] for item in bots}
+        bots.extend(dict(
+            id=row['id'], name=row['title'], composable=True, template=row['rules'],
+            parameterContract=parameter_contract(row['id'],row['rules']),
+            rules=row.get('settingsNote') or 'Archived daily indicator strategy.',
+            symbols='One US stock or ETF', implementation='Archived Quant study strategy',
+        ) for row in definitions.get('compatible',())
+            if row.get('id') not in present and row.get('rules'))
     return {'market':'US equities Â· IEX','models':catalog(),'studyEnsemble':ensemble,
-            'bots':[dict(id=k,composable=k in INDICATOR_BOTS and k!='frogtrader',
-                         parameterContract=parameter_contract(k),
-                         secondTicker=k in TWO_SYMBOL_BOTS or k=='momentum_rotation',**v)
-                    for k,v in _BOTS.items() if not archived_daily_strategy(k)]+[
-                    dict(id=row['bot_id'], name=row['name'], composable=not bool(settings_variant(row['rules'])),
-                         **({'baseBot': row['rules']['baseBot'], 'settings': row['rules']['settings']}
-                            if settings_variant(row['rules']) else {'template': row['rules']}),
-                         rules='Saved template copy' if settings_variant(row['rules']) else 'Saved strategy rules',
-                         symbols='One US stock or ETF', parameterContract=saved_contract(row))
-                    for row in saved_strategy_rows(projectId,deckId)],
+            'bots':bots,
             'indicators':list(discover_indicators().values()),'shippedBotExamples':shipped}
 
 
@@ -890,4 +902,3 @@ def trading_state(
         )
     except TradingBoundaryError as err:
         raise HTTPException(status_code=409, detail=str(err)) from err
-

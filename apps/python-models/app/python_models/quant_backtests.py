@@ -3,8 +3,11 @@
 
 import gzip
 import json
+import sqlite3
+from contextlib import closing
 from datetime import timedelta
 from functools import lru_cache
+from itertools import islice
 from math import fsum, isclose, isfinite
 from os import environ
 from pathlib import Path
@@ -649,7 +652,8 @@ def _replay_roster(arm, orb, harvest, count, risk, overlays):
     ids={item['component']:item.get('forecastId') for item in overlays}
     roster=[]
     if config.get('pyramid') or config.get('entry') or config.get('exit') in ('directional','additive'):
-        for vote in (count or {}).get('votes',[]):
+        readings=count or {}
+        for vote in [*readings.get('votes',[]),*(vote for candle in readings.get('candles',[]) for vote in candle.get('votes',[]))]:
             model=vote.get('component')
             if vote.get('forecastId') and ids.get(model)==vote['forecastId']:
                 roster.append(model)
@@ -658,6 +662,182 @@ def _replay_roster(arm, orb, harvest, count, risk, overlays):
             if record.get('forecastId') and ids.get(model)==record['forecastId']:
                 roster.append(model)
     return list(dict.fromkeys(roster)) or None
+
+
+def _indexed_annual_simulation(root, *, result_id=None, ticker=None):
+    database=(root/'annual-research.sqlite').resolve()
+    if database.parent!=root or not database.is_file():return None
+    with closing(sqlite3.connect(database.as_uri()+'?mode=ro',uri=True)) as db:
+        db.row_factory=sqlite3.Row
+        if result_id:
+            symbol,bot,mode=result_id.split('/')
+            row=db.execute('SELECT * FROM simulation WHERE id=?',(f'{symbol}/{bot}/long/{mode}',)).fetchone()
+        else:
+            row=db.execute("""SELECT * FROM simulation WHERE mode!='base' AND trades>0
+                          AND (? IS NULL OR ticker=?) ORDER BY pnl DESC,id LIMIT 1""",(ticker,ticker)).fetchone()
+        return dict(row) if row else None
+
+
+def _annual_database(root):
+    database = (root / 'annual-research.sqlite').resolve()
+    if database.parent != root or not database.is_file():
+        return None
+    return sqlite3.connect(database.as_uri() + '?mode=ro', uri=True)
+
+
+def _indexed_forecast_line(root, row):
+    path = (root / str(row['ledger']).replace('\\', '/')).resolve()
+    if not path.is_relative_to(root) or not path.is_file() or not row['line']:
+        return None
+    with path.open(encoding='utf-8') as stream:
+        line = next(islice(stream, max(0, int(row['line']) - 1), int(row['line'])), None)
+    return json.loads(line) if line else None
+
+
+def _indexed_overlays(db, root, scope, symbol, cutoff, outcome):
+    cutoff = cutoff.isoformat() if hasattr(cutoff, 'isoformat') else str(cutoff)
+    wanted = [*scope['models'], *scope['volatilityModels']]
+    rows = {row['model']: dict(row) for row in (
+        db.execute("""SELECT id,model,ledger,line,status,reason FROM forecast
+                      WHERE ticker=? AND cutoff=? ORDER BY model""", (symbol, cutoff)).fetchall()
+    )}
+    overlays, coverage = [], []
+    for model in wanted:
+        row = rows.get(model)
+        if not row:
+            coverage.append(dict(component=model, status='pending'))
+            continue
+        status = row['status'] or 'pending'
+        if status != 'complete':
+            coverage.append(dict(component=model, status=status, reason=row.get('reason')))
+            continue
+        found = _indexed_forecast_line(root, row)
+        if not found or (found.get('component'), found.get('cutoff'), found.get('symbol')) != (model, cutoff, symbol):
+            coverage.append(dict(component=model, status='pending'))
+            continue
+        coverage.append(dict(component=model, status=found.get('status'), reason=found.get('reason')))
+        if found.get('status') != 'complete':
+            continue
+        overlays.append({key: found[key] for key in (
+            'component', 'family', 'use', 'task', 'phase', 'status', 'cutoff', 'timeframe',
+            'horizon', 'origin', 'targets', 'native', 'normalized', 'seconds', 'forecastId', 'metrics'
+        ) if key in found})
+        overlays[-1].update(history=[], actual=[outcome])
+    return overlays, coverage
+
+
+def _indexed_count_evidence(db, symbol, cutoff, outcome, scope, kronos):
+    cutoff = cutoff.isoformat() if hasattr(cutoff, 'isoformat') else str(cutoff)
+    reading = db.execute("""SELECT cutoff,value,participating,source FROM count_reading
+                            WHERE ticker=? AND cutoff=?""", (symbol, cutoff)).fetchone()
+    if not reading:
+        return None
+    accuracy = {row['model']: row['correct'] for row in db.execute(
+        """SELECT model,correct FROM accuracy
+           WHERE ticker=? AND cutoff=? AND lead=1""", (symbol, cutoff)).fetchall()}
+    forecast_ids = {row['model']: row['id'] for row in db.execute(
+        """SELECT model,id FROM forecast WHERE ticker=? AND cutoff=?""", (symbol, cutoff)).fetchall()}
+    contributions = db.execute(
+        """SELECT model,vote,fit,value FROM contribution
+           WHERE ticker=? AND cutoff=? AND lead=1 ORDER BY model""", (symbol, cutoff)).fetchall()
+    votes = []
+    for row in contributions:
+        vote = int(row['vote'] or 0)
+        resolved = accuracy.get(row['model'])
+        votes.append(dict(
+            component=row['model'], configurationId=row['model'],
+            forecastId=forecast_ids.get(row['model']), vote=vote,
+            fitFactor=row['fit'], contribution=row['value'],
+            prediction=vote, correct=None if resolved is None else bool(resolved),
+            actual=None if resolved is None else vote if resolved else -vote,
+        ))
+    count = reading['value']
+    target = outcome['timestamp']
+    candle = dict(target=target, availableAfter=outcome['availableAfter'], count=count,
+                  directionalCount=count, investmentCount=count, votes=votes)
+    return dict(
+        timeframe=scope['timeframe'], horizon=1, cutoff=reading['cutoff'], target=target,
+        availableAfter=outcome['availableAfter'], count=count, directionalCount=count,
+        investmentCount=count, participating=reading['participating'],
+        supporting=sum(1 for vote in votes if vote['vote'] > 0),
+        opposing=sum(1 for vote in votes if vote['vote'] < 0),
+        neutral=sum(1 for vote in votes if vote['vote'] == 0),
+        recordedKronosPolicy=kronos, votes=votes, candles=[candle],
+    )
+
+
+def _indexed_count_configuration(root, scope, mode):
+    manifest = _read_report(root, 'optimization-manifest.json') or {}
+    config = next((item for stage in manifest.get('stages', {}).values()
+                   for item in stage.get('configurations', ()) if item.get('mode') == mode), None)
+    if config is None:
+        return None
+    pyramid = config.get('pyramid')
+    exit_mode = config.get('exit')
+    volatility = config.get('volatilityPyramid')
+    entry = config.get('entry')
+    thresholds = {**scope['thresholds'],
+                  'pyramid': {**scope['thresholds']['pyramid'], 'mode': pyramid if pyramid in ('raw', 'adaptive') else 'raw'}}
+    return dict(
+        entry=False,
+        exit=exit_mode if exit_mode not in ('strategy', 'original', 'off', None) else None,
+        pyramid=pyramid if pyramid in ('raw', 'adaptive') else None,
+        volatilityPyramid=False if volatility in ('off', 'original', None)
+        else True if volatility in ('normalized', 'normalized_multiplier') else volatility,
+        volatilityEntry=entry if entry not in ('original', 'off', None) else None,
+        exitTrainingReference=config.get('exitTrainingReference') or 'base',
+        thresholds=thresholds, kronos=config.get('kronos'),
+    )
+
+
+def _indexed_arm(root, scope, db, indexed, symbol, bars):
+    bot = indexed['bot'].removesuffix('/long')
+    baseline = _read_report(root, f'{symbol}-baseline.json') or {}
+    settings = (((baseline.get('bots', {}).get(f'{bot}/long', {}) or {}).get('base') or {}).get('settings'))
+    if not settings:
+        candidate_file = scope.get('strategyDefinitions')
+        definitions = _read_report(root, candidate_file) if isinstance(candidate_file, str) else {}
+        definition = next((row for row in (definitions or {}).get('compatible', ())
+                           if row.get('id') == bot), None)
+        if not definition or not definition.get('rules'):
+            return None
+        from app.python_models.indicator_bot_rules import StrategyRules
+        from app.python_models.workbench_bots import BotSettings
+        settings = BotSettings().model_dump(mode='json')
+        rules = StrategyRules.model_validate(definition['rules']).model_dump(mode='json')
+        for group in ('entry', 'exit', 'short'):
+            for rule in rules[group].get('rules', ()):
+                if rule.get('signalLength') == 0:
+                    rule.pop('signalLength')
+                if rule.get('lookback') == 0:
+                    rule.pop('lookback')
+        settings['strategy'] = rules
+    config = None if indexed['mode'] == 'base' else _indexed_count_configuration(root, scope, indexed['mode'])
+    if indexed['mode'] != 'base' and config is None:
+        return None
+    times = {row['session']: row.get('timestamp') for row in bars}
+    rows = db.execute("""SELECT id,order_id,session,side,quantity,price,fee FROM fill
+                         WHERE simulation=? ORDER BY session,id""", (indexed['id'],)).fetchall()
+    fills = []
+    for row in rows:
+        suffix = str(row['id']).rsplit('/', 1)[-1]
+        fills.append(dict(
+            id=int(suffix) if suffix.isdigit() else len(fills) + 1, orderId=row['order_id'],
+            timestamp=times.get(row['session']), session=row['session'], symbol=symbol,
+            side=row['side'], quantity=row['quantity'],
+            price=row['price'], fee=row['fee'], tradeCost=row['fee'], status='fill', orderType='market',
+        ))
+    decisions = [dict(row) for row in db.execute(
+        """SELECT session,cutoff,action,order_id AS orderId,add_path,order_status,exit_reason
+           FROM decision WHERE simulation=? ORDER BY session""", (indexed['id'],)).fetchall()]
+    for row in decisions:
+        row['barTimestamp'] = times.get(row['session'])
+        row['stop'] = None
+        row['indicators'] = {}
+    return dict(
+        endingEquity=indexed['end'], startingEquity=indexed['start'], allFills=fills,
+        sessionDecisions=decisions, settings=settings, countConfiguration=config, bot=indexed['bot'],
+    )
 
 
 def _annual_candle(root, scope, result_id, day):
@@ -670,6 +850,9 @@ def _annual_candle(root, scope, result_id, day):
         raise TradingBoundaryError('Select a saved annual simulation.')
     symbol, bot, mode = parts
     days = scope['scoredSessions']
+    indexed=_indexed_annual_simulation(root,result_id=result_id)
+    indexed=indexed if (indexed and indexed.get('ticker')==symbol and indexed.get('bot')==f'{bot}/long'
+                        and indexed.get('mode')==mode) else None
     orb=None
     if symbol in scope['symbols'] and mode.startswith('orb-') and bot==_orb_bot(mode[4:]):
         folder=root/'counttrader'/symbol/mode[4:]
@@ -682,7 +865,7 @@ def _annual_candle(root, scope, result_id, day):
     extension = (_extended_native_arm(root, symbol, bot, scope['startingCapital'])
                  if symbol in scope['symbols'] and mode=='base' and bot not in scope['botRoster'] else None)
     if (symbol not in scope['symbols'] or day not in days or
-            (mode not in scope['modeLabels'].get(bot,{}) and saved_harvest is None and orb is None and extension is None)):
+            (mode not in scope['modeLabels'].get(bot,{}) and not indexed and saved_harvest is None and orb is None and extension is None)):
         raise TradingBoundaryError('Select a saved simulation and session in the annual study.')
     market = _read_report(root, f'market/{symbol}-daily.json')
     if not market:
@@ -693,47 +876,70 @@ def _annual_candle(root, scope, result_id, day):
         raise TradingBoundaryError('The historical decision and outcome candles are unavailable.')
     origin, outcome = bars[index - 1:index + 1]
     cutoff = timestamp(origin['availableAfter'])
-    overlays, coverage = [], []
-    for model in (() if mode=='base' else orb['roster'] if orb else scope['models'] + scope['volatilityModels']):
-        path = (root / 'forecasts' / f'{symbol}-{model}.jsonl').resolve()
-        found = None
-        if path.is_relative_to(root) and path.is_file():
-            with path.open(encoding='utf-8') as ledger:
-                for line in ledger:
-                    if not line.endswith('\n') or cutoff.date().isoformat() not in line:
-                        continue
-                    row = json.loads(line)
-                    if timestamp(row['cutoff']) == cutoff and row['component'] == model and row['symbol'] == symbol:
-                        found = row
-                        break
-        if not found:
-            coverage.append(dict(component=model,status='pending'))
-            continue
-        coverage.append(dict(component=model,status=found['status'],reason=found.get('reason')))
-        if found['status'] == 'complete':
-            overlays.append({key:found[key] for key in ('component','family','use','task','phase','status','cutoff',
-                             'timeframe','horizon','origin','targets','native','normalized','seconds','forecastId','metrics') if key in found})
-            overlays[-1].update(history=[],actual=[outcome])
+    indexed_arm = None
+    if indexed:
+        with closing(_annual_database(root)) as db:
+            db.row_factory = sqlite3.Row
+            overlays, coverage = _indexed_overlays(db, root, scope, symbol, cutoff, outcome)
+            indexed_arm = _indexed_arm(root, scope, db, indexed, symbol, bars)
+            if indexed_arm is None:
+                raise TradingBoundaryError('The saved Count configuration is unavailable for this simulation.')
+            count = None if mode == 'base' else _indexed_count_evidence(
+                db, symbol, cutoff, outcome, scope,
+                (indexed_arm.get('countConfiguration') or {}).get('kronos'))
+        if count:
+            count = dict(count, recordedKronosPolicy=indexed_arm['countConfiguration'].get('kronos'))
+        report = {}
+    else:
+        overlays, coverage = [], []
+        for model in (() if mode=='base' else orb['roster'] if orb else scope['models'] + scope['volatilityModels']):
+            path = (root / 'forecasts' / f'{symbol}-{model}.jsonl').resolve()
+            found = None
+            if path.is_relative_to(root) and path.is_file():
+                with path.open(encoding='utf-8') as ledger:
+                    for line in ledger:
+                        if not line.endswith('\n') or cutoff.date().isoformat() not in line:
+                            continue
+                        row = json.loads(line)
+                        if timestamp(row['cutoff']) == cutoff and row['component'] == model and row['symbol'] == symbol:
+                            found = row
+                            break
+            if not found:
+                coverage.append(dict(component=model,status='pending'))
+                continue
+            coverage.append(dict(component=model,status=found['status'],reason=found.get('reason')))
+            if found['status'] == 'complete':
+                overlays.append({key:found[key] for key in ('component','family','use','task','phase','status','cutoff',
+                                 'timeframe','horizon','origin','targets','native','normalized','seconds','forecastId','metrics') if key in found})
+                overlays[-1].update(history=[],actual=[outcome])
 
-    report = {} if orb or mode=='base' else _read_report(root, f'{symbol}-{len(days)}-session-results.json') or {}
-    name = f'{bot}/long'
-    arm = extension or report.get('bots', {}).get(name, {}).get(mode)
-    if arm is None and mode == 'base':
-        arm = ((_read_report(root, f'{symbol}-baseline.json') or {}).get('bots', {}).get(name, {}).get(mode))
-    count = next((value for key,value in report.get('counts', {}).items() if timestamp(key) == cutoff), None)
-    if orb:
-        count=orb['counts'].get(day)
-    elif count:
-        count = dict(count,recordedKronosPolicy=report.get('kronosConfiguration'))
-        for candle in count.get('candles', ()):
-            for vote in candle.get('votes', ()):
-                audits = report.get('models', {}).get(vote['component'], ())
-                match = next((row for row in audits if row.get('forecastId') == vote.get('forecastId')), None)
-                measurement = next((item['measurement'] for item in match.get('outcomes', ())
-                                    if item['measurement'].get('lead') == 1), None) if match else None
-                if measurement:
-                    vote.update(prediction=measurement['prediction'], actual=measurement['actual'],
-                                correct=measurement['prediction'] == measurement['actual'])
+        evidence_name=None
+        report = {} if orb or mode=='base' else _read_report(root, evidence_name or f'{symbol}-{len(days)}-session-results.json') or {}
+        name = f'{bot}/long'
+        arm = indexed_arm or extension or report.get('bots', {}).get(name, {}).get(mode)
+        if arm is None and mode == 'base':
+            arm = ((_read_report(root, f'{symbol}-baseline.json') or {}).get('bots', {}).get(name, {}).get(mode))
+        count = next((value for key,value in report.get('counts', {}).items() if timestamp(key) == cutoff), None)
+        if orb:
+            count=orb['counts'].get(day)
+        elif count:
+            count = dict(count,recordedKronosPolicy=report.get('kronosConfiguration'))
+            for candle in count.get('candles', ()):
+                for vote in candle.get('votes', ()):
+                    audits = report.get('models', {}).get(vote['component'], ())
+                    match = next((row for row in audits if row.get('forecastId') == vote.get('forecastId')), None)
+                    measurement = next((item['measurement'] for item in match.get('outcomes', ())
+                                        if item['measurement'].get('lead') == 1), None) if match else None
+                    if measurement:
+                        vote.update(prediction=measurement['prediction'], actual=measurement['actual'],
+                                    correct=measurement['prediction'] == measurement['actual'])
+    if indexed:
+        arm = indexed_arm
+    else:
+        arm = extension or report.get('bots', {}).get(f'{bot}/long', {}).get(mode)
+        if arm is None and mode == 'base':
+            arm = ((_read_report(root, f'{symbol}-baseline.json') or {}).get('bots', {})
+                   .get(f'{bot}/long', {}).get(mode))
     volatility = {} if mode=='base' else (_read_report(root, f'{symbol}-volatility-count-active-ledger.json') or {}).get('rows', {})
     risk = next((value for key,value in volatility.items() if timestamp(key) == cutoff), None)
     target = timestamp(outcome['timestamp'])
@@ -757,7 +963,7 @@ def _annual_candle(root, scope, result_id, day):
     context = read_chart_context(bars[:index], symbol, scope['timeframe'], scope['feed'],
                                  lambda *_: {}, current_window=5, profile_window=48, read_profile=False)
     if scope['timeframe'] == '1Day':
-        liquidity = _saved_liquidity(root, symbol, scope['feed'], bars[:index], cutoff)
+        liquidity = _saved_liquidity(root, symbol, scope['feed'], bars[:index], cutoff, include_profile=False)
         context['profile'] = liquidity.pop('profile', context['profile'])
         context['liquidity'] = liquidity
     context['supertrend'] = supertrend(history)
@@ -784,9 +990,13 @@ def _annual_candle(root, scope, result_id, day):
         starting_capital=summary['startingCapital']
     return dict(symbol=symbol, timeframe=scope['timeframe'], feed=scope['feed'], date=day, cutoff=cutoff.isoformat(), origin=origin,
                 actual=[outcome], history=history, context=context, overlays=overlays, coverage=coverage,
-                modelRoster=_replay_roster(arm,orb,saved_harvest,count,risk,aligned),
+                modelRoster=list(dict.fromkeys([*(_replay_roster(arm,orb,saved_harvest,count,risk,aligned) or []),
+                    *(mark['component'] for mark in (supercandle or {}).get('marks',[]) if mark.get('component'))]))
+                    if supercandle else _replay_roster(arm,orb,saved_harvest,count,risk,aligned),
                 resultId=result_id, bot=bot, title=_orb_name(bot) if orb else
-                FROG_HARVEST_LABELS[mode] if saved_harvest else 'Original bot' if extension else scope['modeLabels'][bot][mode],
+                FROG_HARVEST_LABELS[mode] if saved_harvest else 'Original bot' if extension else scope['modeLabels'].get(bot,{}).get(mode,mode.replace('_',' ')),
+                performance={k:indexed[k] for k in ('pnl','drawdown','fees','trades')} if indexed else None,
+                countConfiguration=(arm or {}).get('countConfiguration'),period=[days[0],days[-1]],
                 simulation=simulation,capital=starting_capital,parameters=parameters,countEvidence=count,supercandle=supercandle,
                 volatilityCount=risk.get('volatilityCount') if risk else None,
                 volatilityModels=risk.get('models', {}) if risk else {},
@@ -1035,6 +1245,12 @@ def _market_bot_results(cursor,project,deck,card,symbol):
         annual=(root.parent/ANNUAL_STUDY).resolve()
         reference=_read_report(annual,'scope.json') if annual.parent==root.parent else None
         if reference and symbol in reference['symbols']:
+            best=_indexed_annual_simulation(annual,ticker=symbol)
+            if best:
+                bot=best['bot'].removesuffix('/long')
+                rows.append(dict(id=f"{symbol}/{bot}/{best['mode']}",runId='annual-study',instrument=symbol,bot=bot,
+                    mode='Annual Count',status='completed',pnl=best['pnl'],drawdown=best['drawdown'],
+                    sessions=reference['scoredSessions'],replayDate=reference['scoredSessions'][-1]))
             tested={row['bot'] for row in rows}
             original=_annual_study_view(annual,{**reference,'symbols':[symbol]},bots_only=True)
             rows.extend({**row,'runId':'annual-study','sessions':[row.get('replayDate') or original['end']]}
@@ -1047,6 +1263,13 @@ def quant_backtests(project,deck,card,run_id=None, *, start=None, end=None, resu
         authority = _require_forecast_card(cursor,project,deck,card)
         if authority['runtime_profile']!='quant-analyst':
             raise TradingBoundaryError('Quant Backtests needs the saved Quant Card.')
+        if replay_date and len(result_ids)==1 and run_id in (None,'','annual-study'):
+            attached,_=_attached_study(project)
+            annual_root=(attached.parent/ANNUAL_STUDY).resolve() if attached else None
+            annual_scope=(_read_report(annual_root,'scope.json') if annual_root and annual_root.parent==attached.parent else None)
+            if annual_scope and _indexed_annual_simulation(annual_root,result_id=result_ids[0]):
+                day=annual_scope['scoredSessions'][-1] if replay_date=='latest' else replay_date
+                return {'replay':_annual_candle(annual_root,annual_scope,result_ids[0],day)}
         if bots_only and market_symbol and not run_id and not replay_date:
             return _market_bot_results(cursor,project,deck,card,market_symbol.strip().upper())
         if run_id and replay_date and len(result_ids)==1:

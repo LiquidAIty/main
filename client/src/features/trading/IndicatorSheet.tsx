@@ -211,7 +211,9 @@ export function useIndicatorSheet(scope:string, bars:ForecastBar[], enabled:bool
 }
 type Sheet = ReturnType<typeof useIndicatorSheet>;
 
-export function IndicatorSheet({sheet}:{sheet:Sheet}) {
+export function IndicatorSheet({sheet,marketMemory}:{sheet:Sheet;
+  marketMemory?:{enabled:boolean;setEnabled:(value:boolean)=>void;
+    memory?:NonNullable<ChartContext['liquidity']>['marketMemory']}}) {
   const {history,columns,error}=sheet;
   const [filter,setFilter]=useState('');
   const [expanded,setExpanded]=useState('');
@@ -236,6 +238,17 @@ export function IndicatorSheet({sheet}:{sheet:Sheet}) {
           onClick={()=>setSort({key,asc:sort?.key===key?!sort.asc:key!=='display'})}>
           {label}{sort?.key===key?(sort.asc?' ▴':' ▾'):''}</button>)}
     </div>
+    {marketMemory&&<div className="wb-result" role="group" aria-label="Market Memory">
+      <div className="wb-model-row wb-indicator-row">
+        <strong className="wb-model-name">Market Memory<small>
+          {marketMemory.memory?.higher?.timeframe?`Higher ${marketMemory.memory.higher.timeframe} · Lower ${marketMemory.memory.lower?.timeframe??'—'}`:'No saved market memory for this view'}
+        </small></strong>
+        <div className="wb-destination" role="group" aria-label="Market Memory display">
+          <button type="button" aria-pressed={marketMemory.enabled}
+            onClick={()=>marketMemory.setEnabled(!marketMemory.enabled)}>{marketMemory.enabled?'On':'Off'}</button>
+        </div>
+      </div>
+    </div>}
     {error ? <p role="alert">{error} <button type="button" onClick={sheet.retry}>Retry</button></p>
       : !history.length ? <p role="status">Waiting for market candles…</p>
       : !columns.length ? <p role="status">Reading indicators…</p> : null}
