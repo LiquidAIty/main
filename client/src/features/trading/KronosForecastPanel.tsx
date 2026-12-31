@@ -249,7 +249,8 @@ export function ForecastCandles({ forecast, history: inputHistory = NO_ACTUALS, 
     const priceLabels=plainPriceChart ? {priceFormat:{type:'custom' as const,minMove:.01,
       formatter:(price:number)=>price.toFixed(2),tickmarksFormatter:(prices:number[])=>indicators.priceTicks(prices)}} : {};
     const api = createChart(container.current, {
-      autoSize: true, layout: { background: { type: ColorType.Solid, color: '#101010' }, textColor: '#a8b8bd', fontSize: 11, attributionLogo: false },
+      autoSize: true, layout: { background: { type: ColorType.Solid, color: '#101010' }, textColor: '#a8b8bd', fontSize: 11, attributionLogo: false,
+        panes: { separatorColor: 'transparent', separatorHoverColor: 'transparent' } },
       grid: { vertLines: { color: '#262626' }, horzLines: { color: '#262626' } }, crosshair: { mode: CrosshairMode.Normal },
       rightPriceScale: { mode: PriceScaleMode.Normal, borderColor: '#3b5157', minimumWidth: 68,
         entireTextOnly: data.layers.liquidity, scaleMargins: { top: margin, bottom: margin } },
@@ -395,7 +396,7 @@ export function ForecastCandles({ forecast, history: inputHistory = NO_ACTUALS, 
         current.onSelectForecastTime?.(timestamp);
       }
     });
-    api.timeScale().subscribeSizeChange(() => { if (!instance.fitted && !live.current.loadingHistory) fit(); });
+    api.timeScale().subscribeSizeChange(() => { if (!instance.userViewport && !live.current.loadingHistory) fit(); });
     return () => { if (pendingFit) cancelAnimationFrame(pendingFit); chart.current = null; api.remove(); };
   }, [identity]);
   useEffect(() => {

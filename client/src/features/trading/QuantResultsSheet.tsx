@@ -8,7 +8,9 @@ import {palette,profitKeys,type useStudyPalette} from './QuantPalette';
 
 export type Point = { id:string; bot:string; mode:string } & Record<string,string|number|boolean|null>;
 const labels:Record<string,string>={ticker:'Ticker',bot:'Strategy',mode:'Configuration'};
-const widths:Record<string,number>={ticker:78,bot:192,mode:160,pnl:122,drawdown:144,dollar_drawdown:142,peak_commitment:198,trades:100};
+const widths:Record<string,number>={ticker:76,bot:148,mode:112,pnl:98,drawdown:86,dollar_drawdown:92,
+  peak_commitment:118,trades:74,period_net:112,profit_percentile:88,peak_efficiency:100};
+const defaultWidth=100;
 const bars=['pnl','drawdown','dollar_drawdown'];
 const text=(r:Point,k:string)=>k==='bot'?String(r.botLabel??r.bot.replace('/long','').replaceAll('_',' ')):
   k==='mode'?(r.strategyFamily&&r.strategyFamily!==r.policyLabel?r.strategyFamily+' · ':'')+String(r.policyLabel??r.mode.replaceAll('_',' ')):String(r.ticker??'');
@@ -213,11 +215,11 @@ export function CandidateTools({state,children}:{state:Candidates;children:React
   const active=Object.keys(state.limits).length;
   const selected=state.included.length;
   return <>
-    <div className="receipt-tabs" role="tablist" aria-label="Select backtests by">
+    {!state.single&&<div className="receipt-tabs" role="tablist" aria-label="Select backtests by">
       {(['ticker','bot','backtests','matrix'] as const).map(key=>
         <button key={key} type="button" role="tab" aria-selected={tab===key}
           onClick={()=>state.switchTab(key)}>{key==='ticker'?'Tickers':key==='bot'?'Bots':key==='matrix'?'Matrix':'Backtests'}</button>)}
-    </div>
+    </div>}
     <input type="search" className="receipt-search" aria-label="Search results" value={state.search}
       placeholder={tab==='ticker'?'Find ticker':tab==='bot'?'Find bot':'Ticker or bot'}
       onChange={e=>state.setSearch(e.target.value)}/>
@@ -357,10 +359,11 @@ function ColumnRange({state,filter,label,close}:{
   </div>;
 }
 
-export function QuantResultsSheet({sheet,rows,metrics,metricName,displayValue,paletteSettings,priority,selectionFirst,onSort,onOpen,onHighlight,candidates}:SheetValues&{
+export function QuantResultsSheet({sheet,rows,metrics,metricName,displayValue,paletteSettings,priority,selectionFirst,onSort,onOpen,onSelect,onHighlight,candidates}:SheetValues&{
   sheet:RefObject<HTMLDivElement|null>;rows:Point[];
   candidates?:Candidates;
-  priority:(row:Point)=>number;selectionFirst:boolean;onSort:(key:string,ascending:boolean)=>void;onOpen:(id:string)=>void;onHighlight:(id:string)=>void;
+  priority:(row:Point)=>number;selectionFirst:boolean;onSort:(key:string,ascending:boolean)=>void;onOpen:(id:string)=>void;
+  onSelect?:(id:string)=>void;onHighlight:(id:string)=>void;
 }){
   const [sort,setSort]=useState({key:'pnl',ascending:false});
   const [filter,openFilter]=useState<OpenFilter|null>(null);
@@ -382,7 +385,7 @@ export function QuantResultsSheet({sheet,rows,metrics,metricName,displayValue,pa
   }
   const [sizes,resize]=useState<Record<string,number>>({});
   const drag=useRef<{key:string;x:number;start:number}|null>(null);
-  const size=(key:string)=>sizes[key]??(key==='ticker'&&candidates?102:widths[key]??148);
+  const size=(key:string)=>sizes[key]??(key==='ticker'&&candidates?82:widths[key]??defaultWidth);
   useEffect(()=>{
     if(candidates?.hasDates)setSort({key:'period_net',ascending:false});
   },[candidates?.hasDates]);
@@ -419,7 +422,8 @@ export function QuantResultsSheet({sheet,rows,metrics,metricName,displayValue,pa
   return <><div ref={sheet} onScroll={e=>setWindowTop(Math.max(0,Math.floor(e.currentTarget.scrollTop/34)-12))} tabIndex={0} role="region" aria-label="Scrollable results" className="options-table-wrap lab-results">
     {candidates?.tab==='matrix'?<MatrixSheet state={candidates} metrics={metrics} metricName={metricName}
       displayValue={displayValue} paletteSettings={paletteSettings} filterButton={filterButton}/>:
-    <table aria-rowcount={entries.length+1} className="options-table" aria-label={by?(by==='ticker'?'Ticker selection':'Bot selection'):'Configurations'} style={{width:columns.reduce((sum,k)=>sum+size(k),0)}}>
+    <table aria-rowcount={entries.length+1} className="options-table" aria-label={by?(by==='ticker'?'Ticker selection':'Bot selection'):'Configurations'}
+      style={{width:'100%',minWidth:columns.reduce((sum,k)=>sum+size(k),0)}}>
       <colgroup>{columns.map(k=><col key={k} style={{width:size(k)}}/>)}</colgroup>
       <thead><tr>{columns.map(key=>{
         const label=labels[key]??metricName(key);
@@ -440,7 +444,7 @@ export function QuantResultsSheet({sheet,rows,metrics,metricName,displayValue,pa
             onPointerDown={e=>{e.preventDefault();drag.current={key,x:e.clientX,start:size(key)};e.currentTarget.setPointerCapture(e.pointerId);}}
             onPointerMove={e=>{const d=drag.current;if(d?.key===key)changeWidth(key,d.start+e.clientX-d.x);}}
             onLostPointerCapture={()=>{drag.current=null;}}
-            onDoubleClick={()=>changeWidth(key,widths[key]??148)}
+            onDoubleClick={()=>changeWidth(key,widths[key]??defaultWidth)}
             onKeyDown={e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();changeWidth(key,size(key)+(e.key==='ArrowRight'?10:-10));}}}/>
         </th>;
       })}</tr></thead>
@@ -465,7 +469,8 @@ export function QuantResultsSheet({sheet,rows,metrics,metricName,displayValue,pa
         if(!("row" in entry))return null;
         const r=entry.row;
         return <tr aria-rowindex={first+i+2} key={r.id} data-receipt={r.id} aria-selected={priority(r)>0}
-        onClick={e=>{const s=window.getSelection();if(!s||s.isCollapsed||!e.currentTarget.contains(s.anchorNode))onOpen(r.id);}}>
+        onClick={e=>{const s=window.getSelection();if(!s||s.isCollapsed||!e.currentTarget.contains(s.anchorNode))(onSelect??onOpen)(r.id);}}
+        onDoubleClick={onSelect?e=>{const s=window.getSelection();if(!s||s.isCollapsed||!e.currentTarget.contains(s.anchorNode))onOpen(r.id);}:undefined}>
         {columns.map(k=>{
           const value=labels[k]?text(r,k):displayValue(k,r[k]);
           const amount=Number(r[k]);

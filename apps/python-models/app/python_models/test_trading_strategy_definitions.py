@@ -43,10 +43,9 @@ class StrategyDefinitionTests(unittest.TestCase):
         with self.assertRaises(ApplicationToolError) as empty_entry:
             definitions.validate_strategy_rules({'entry': {}, 'exit': _rules()['exit']})
         self.assertEqual(str(empty_entry.exception), 'strategy_rules_require_entry_rule')
-        with self.assertRaises(ApplicationToolError) as short:
-            definitions.validate_strategy_rules({**_rules(), 'short': {'rules': [
-                {'indicator': 'sma', 'comparison': 'crosses_below', 'length': 20}]}})
-        self.assertEqual(str(short.exception), 'strategy_rules_short_unsupported')
+        short = definitions.validate_strategy_rules({**_rules(), 'short': {'rules': [
+            {'indicator': 'sma', 'comparison': 'crosses_below', 'length': 20}]}})
+        self.assertEqual(short['short']['rules'][0]['comparison'], 'crosses_below')
         with self.assertRaises(ApplicationToolError) as unknown:
             definitions.validate_strategy_rules(_rules('not_a_real_indicator'))
         self.assertEqual(str(unknown.exception), 'strategy_rules_indicator_unknown')

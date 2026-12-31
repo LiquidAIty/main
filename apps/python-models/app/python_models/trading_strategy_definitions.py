@@ -58,10 +58,8 @@ def validate_strategy_rules(rules):
         raise ApplicationToolError('strategy_rules_invalid') from None
     if not payload['entry']['rules']:
         raise ApplicationToolError('strategy_rules_require_entry_rule')
-    if payload['short']['rules']:
-        raise ApplicationToolError('strategy_rules_short_unsupported')
     supported = _supported_indicators()
-    checked = [*payload['entry']['rules'], *payload['exit']['rules'], *payload['indicators']]
+    checked = [*payload['entry']['rules'], *payload['short']['rules'], *payload['exit']['rules'], *payload['indicators']]
     if any(rule['indicator'] not in supported for rule in checked):
         raise ApplicationToolError('strategy_rules_indicator_unknown')
     return payload

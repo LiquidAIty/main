@@ -47,19 +47,16 @@ export function attachBotLayers(api: IChartApi, observed: ISeriesApi<'Candlestic
     const reduction=countReductions.get(fill.orderId);
     if(reduction){
       const full=Math.abs(reduction.remainingPosition-reduction.protectedOpening)<1e-8;
-      const label=full?(reduction.incrementalNet>0?'Full harvest':'Count risk reset'):'Count reduction';
       markers.push({layer:'harvests',value:{time:at,position:buy?'belowBar':'aboveBar',
-        color:reduction.incrementalNet>0?'#e3ae81':'#d88d99',shape:'square',size:.65,text:`${label} ${fill.price.toFixed(2)}`}});
+        color:buy?'#26a65b':'#ef5350',shape:buy?'arrowUp':'arrowDown',size:.65,text:buy?'Buy':'Sell'}});
       held+=buy?fill.quantity:-fill.quantity;
       continue;
     }
     const add = action === 'ADD' || action === 'ADD_SHORT';
     const entering = action === 'ENTER' || action === 'SHORT' || side === 'sell_short' || side === 'buy';
     const layer = add?'adds':entering?'entries':'exits';
-    const color = add?'#b49edb':entering?'#79cbd1':'#e9b55e';
-    const label = add?'Add':entering?(buy?'Entry':'Short'):fill.orderType?.includes('stop')?'Stop exit':buy?'Cover':'Exit';
-    markers.push({ layer, value: { time:at, position:buy?'belowBar':'aboveBar', color, shape:buy?'arrowUp':'arrowDown',
-      size:0.65, text:`${label} ${fill.price.toFixed(2)}` } });
+    markers.push({ layer, value: { time:at, position:buy?'belowBar':'aboveBar', color:buy?'#26a65b':'#ef5350', shape:buy?'arrowUp':'arrowDown',
+      size:0.65, text:buy?'Buy':'Sell' } });
     const previous = Math.sign(held);
     held += buy?fill.quantity:-fill.quantity;
     if (previous !== Math.sign(held)) markers.push({ layer:'position', value:{ time:at, position:'belowBar', color:'#99c2ab',
@@ -70,8 +67,6 @@ export function attachBotLayers(api: IChartApi, observed: ISeriesApi<'Candlestic
     const at = sessions.get(decision.session);
     if (at === undefined) continue;
     if (typeof decision.stop === 'number' && Number.isFinite(decision.stop) && decision.stop>0) stops.set(at, decision.stop);
-    if (['ENTER','ADD','EXIT','SHORT','COVER','ADD_SHORT'].includes(decision.action)) markers.push({ layer:'signals', value:{ time:at, position:'aboveBar',
-      color:'#87b4df', shape:'circle', size:0.45, text:`Signal ${decision.action.toLowerCase()}` } });
   }
   if (assignment) {
     const bars=forecastCandleData(history);
@@ -89,13 +84,9 @@ export function attachBotLayers(api: IChartApi, observed: ISeriesApi<'Candlestic
       const buy=fill.side.startsWith('buy');
       const entry=fill.action==='entry';
       markers.push({layer:entry?'entries':'exits',value:{time:at,position:buy?'belowBar':'aboveBar',
-        color:entry?'#79cbd1':'#e9b55e',shape:buy?'arrowUp':'arrowDown',size:.65,
-        text:`${fill.side} ${fill.quantity} @ ${fill.price.toFixed(2)}`}});
+        color:buy?'#26a65b':'#ef5350',shape:buy?'arrowUp':'arrowDown',size:.65,
+        text:buy?'Buy':'Sell'}});
     }
-    const signal=assignment.signal;
-    const at=signal?.triggered?markerTime(signal.cutoff):undefined;
-    if(at!==undefined&&signal)markers.push({layer:'signals',value:{time:at,position:'aboveBar',color:'#87b4df',
-      shape:'circle',size:.45,text:`${signal.phase} signal`}});
   }
   markers.sort((a,b) => a.value.time - b.value.time);
   const plugin = createSeriesMarkers(observed, []);

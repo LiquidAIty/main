@@ -46,7 +46,7 @@ type Evolution={population:number;generations:number;crossover:number;mutation:n
   patience:number;validationStart:string|null;offspring?:number;rosterOmissions?:string[];baseBots?:string[];entrySources:string[];exitSources:string[];entryLengths:number[];exitLengths:number[];allocations?:number[];stopMultiples?:number[];
   parameterValues?:Record<string,number>;parameterAlternatives?:Record<string,number[]>;algorithmVersion?:number;
   searchMethod?:'genetic'|'tpe'};
-type Definition={name:string;ticker:string;bot:string;first:string;last:string;budget:number;
+export type Definition={name:string;ticker:string;bot:string;first:string;last:string;budget:number;
   evolution?:Evolution|null;alternatives:Alternatives;objectives:Record<string,string>;limits:Limits;
   countProfile?:'profit16'|'legacy';timeframe?:string;screenBots?:string[];periodMode?:'saved_count'|'bot_only';parentStudyId?:string|null;countWindow?:DateWindow|null;replayFrom?:string|null};
 type Catalog={annualName?:string;defaultCampaignId?:string|null;annualStudies?:Record<string,string>;studies:{id:string;name:string;status:string;definition:Definition;referenceExample?:boolean;archivedDemo?:boolean;campaignId?:string|null;

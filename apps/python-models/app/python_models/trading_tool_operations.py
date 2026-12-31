@@ -708,7 +708,7 @@ _STRATEGY_RULES = {'type': 'object', 'additionalProperties': False, 'properties'
     'indicators': {'type': 'array', 'maxItems': 12, 'items': _RULE_ITEM},
     'atrStop': {'type': ['boolean', 'null']}, 'pyramid': {'type': ['boolean', 'null']},
     'forecast': {'type': ['object', 'null']}},
-    'description': 'StrategyRules: entry runs on entry checks, exit on held checks; at least one entry rule is required; short rules are not supported.'}
+    'description': 'StrategyRules: long entry runs on entry checks, short entry runs on short checks, and exit runs on held checks; at least one entry rule is required.'}
 
 
 def trading_tool_operation_definitions() -> list[OperationDefinition]:
@@ -932,7 +932,7 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
             canonical_id="trading.define_bot", title="Save a custom swing strategy definition",
             description="Create or update one named daily StrategyRules strategy for this Project and return its saved bot id. "
                         "Supply entry rules (at least one indicator rule) and optional exit rules, indicators, atrStop and pyramid. "
-                        "Short rules are not supported. The bot id appears in trading.list_bots and is accepted by trading.backtest.",
+                        "Optional short rules open short positions when the short checks hold. The bot id appears in trading.list_bots and is accepted by trading.backtest.",
             parameters_schema={"type": "object", "properties": {
                 "name": {"type": "string", "minLength": 2, "maxLength": 80},
                 "rules": _STRATEGY_RULES,

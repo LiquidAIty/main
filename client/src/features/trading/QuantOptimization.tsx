@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { createPortal } from 'react-dom';
 import type { EquityPoint } from './tradingState';
 import { applicationFetch } from '../../lib/applicationApi';
-import { QuantStudyControls } from './QuantStudyControls';
+import { QuantStudyControls, submitWithReceipt, type Definition } from './QuantStudyControls';
 import { CandidateTools, periodLabels, QuantResultsSheet, useCandidates, type Point } from './QuantResultsSheet';
 import { QuantSurface } from './QuantSurface';
 import { useStudyPalette } from './QuantPalette';
@@ -162,6 +162,7 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
   const [strategyMode,setStrategyMode]=useState('all');
   const [studySlot,setStudySlot]=useState<HTMLDivElement|null>(null);
   const [candleReplayError,setCandleReplayError]=useState('');
+  const [copyState,setCopyState]=useState('');
   const filterPanel=useRef<HTMLDetailsElement>(null);
   const [cohort,setCohort]=useState<"training"|"validation"|null>(link.get('cohort')==='training'?'training':link.get('cohort')==='validation'?'validation':null);
   const [generation,setGeneration]=useState(link.get('generation')||'');
@@ -266,7 +267,7 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
     select(id);setSelectedGroup([]);setOverlap(ids);setHovered(undefined);inspect(!!id);
     bringSelectionToTop();
   }
-  function openCandleSheetRow(id:string){
+  function openCandleSheetRow(id:string,openInspector=false){
     const row=result?.rows.find(item=>item.id===id);
     if(!row||typeof row.ticker!=='string'||row.timeframe==='5Min'||
       !(typeof row.studyId==='string'||/^[^/]+\/[^/]+\/long\/[^/]+$/.test(id))){
@@ -275,8 +276,9 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
     }
     setCandleReplayError('');
     chooseRow(id);
+    if(!openInspector)inspect(false);
     onOpenCandles?.({receiptId:id,resultId:row.studyId?id:id.replace('/long/','/'),runId:String(row.studyId??'annual-study'),
-      symbol:row.ticker,bot:row.bot.split('/')[0],inspect:true,date:'latest',sessions:[]});
+      symbol:row.ticker,bot:row.bot.split('/')[0],inspect:openInspector,date:'latest',sessions:[]});
   }
   function highlightRow(id:string){
     inspect(false);
@@ -485,7 +487,7 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
   const highlighted=solution||(selectedGroup.length===1?selectedGroup[0]:'');
   const priority=(r:Point)=>r.id===solution?2:pinned.has(r.id)?1:0;
   const studyColumns=playback.through?['cumulative_capital','realized_pnl','gross_losses','peak_commitment','trades','gross_wins','fees','peak_efficiency']:
-surface?[...Object.keys(native.metrics),...native.parameters].filter(k=>k!=='profit_factor'&&native.data.some(row=>finite(row[k]))):[];
+surface?(candleBacktestsSlot?['pnl','drawdown','peak_commitment','peak_efficiency','trades']:[...Object.keys(native.metrics),...native.parameters].filter(k=>k!=='profit_factor'&&native.data.some(row=>finite(row[k])))):[];
   if(candidates.hasDates)studyColumns.unshift(...Object.keys(periodLabels));
   const tableColumns=surface?studyColumns:nativeMode?['pnl','peak_commitment','profit_factor','drawdown','gross_losses','trades','fees','loss_adjusted_efficiency']:measuredMetrics.filter(k=>defaultColumns.includes(k)||additionalColumns.includes(k))
     .sort((a,b)=>([...defaultColumns,...additionalColumns].indexOf(a)-[...defaultColumns,...additionalColumns].indexOf(b)));
@@ -591,8 +593,8 @@ surface?[...Object.keys(native.metrics),...native.parameters].filter(k=>k!=='pro
             {result.bots.map(b=><option key={b} value={b}>{studyTitle(b.replace('/long','').replaceAll('_',' '))}</option>)}
           </select>
         </>
-        <select aria-label="Strategy category" value={category} onChange={e=>{changeNative();setCategory(e.target.value);}}>
-          <option value="">All categories</option>{[...new Set(filterRows.map(r=>r.category).filter(Boolean))].sort().map(v=><option key={String(v)}>{String(v)}</option>)}</select>
+        {!candleBacktestsSlot&&<select aria-label="Strategy category" value={category} onChange={e=>{changeNative();setCategory(e.target.value);}}>
+          <option value="">All categories</option>{[...new Set(filterRows.map(r=>r.category).filter(Boolean))].sort().map(v=><option key={String(v)}>{String(v)}</option>)}</select>}
         {periodStudies.length>1?<select aria-label="Timeframe" value={native.bundle?.id} onChange={e=>{
           const next=periodStudies.find(b=>b.id===e.target.value);
           if(!next)return;
@@ -604,6 +606,30 @@ surface?[...Object.keys(native.metrics),...native.parameters].filter(k=>k!=='pro
           <option value="">{frames.length===1?String(frames[0]):'All timeframes'}</option>
           {frames.length>1&&frames.map(v=><option key={String(v)}>{String(v)}</option>)}</select>}
   </>;
+  async function copyAndBacktest(){
+    const row=result?.rows.find(item=>item.id===solution);
+    const sourceId=row?.studyId;
+    if(typeof sourceId!=='string'){
+      setCopyState('');
+      setCandleReplayError('Select a saved backtest row first.');
+      return;
+    }
+    setCopyState('Copying…');setCandleReplayError('');
+    try{
+      const response=await applicationFetch('/api/trading/forecast/optimization',{method:'POST',credentials:'include',
+        headers:{'Content-Type':'application/json'},body:JSON.stringify({projectId,deckId,cardId,action:'catalog'})});
+      const payload=await response.json() as {error?:string;studies?:{id:string;definition:Definition}[]};
+      if(!response.ok)throw new Error(payload.error||'Could not read saved studies.');
+      const source=payload.studies?.find(item=>item.id===sourceId);
+      if(!source)throw new Error('This backtest has no saved study to copy.');
+      const definition:Definition={...source.definition,name:`${source.definition.name.slice(0,95)} copy`,parentStudyId:source.id};
+      await submitWithReceipt({projectId,deckId,cardId},crypto.randomUUID(),definition,new Set());
+      setCopyState('Copied to a new study and started the backtest.');
+      native.refresh();
+    }catch(error){
+      setCopyState(error instanceof Error?error.message:'Could not copy the study.');
+    }
+  }
   return <section className={'quant-optimization'+(surface?' lab-native':'')} aria-label={surface?'Quant parametric studies':'Quant optimization laboratory'}>
     <div ref={scrollArea} className={'quant-backtests lab-scroll'+(sheetOnly&&result?' lab-sheet-only':chartOnly?' lab-chart-only':'')+(!controls&&result?' lab-compact':'')}
       data-controls={result?controls??'none':'study'}>
@@ -678,7 +704,7 @@ surface?[...Object.keys(native.metrics),...native.parameters].filter(k=>k!=='pro
         executionStatus={result.studyStatus}
         label={k=>native.metrics[k]??fieldName(k)} format={displayValue} selected={highlighted} live={['running','stopping'].includes(result.studyStatus??'')}
         onSelect={id=>{
-          highlightRow(id);
+          chooseRow(id);
           if(!chartOnly){candidates.switchTab('backtests');bringSelectionToTop();}
         }}/>
         :view==='Parameter histogram'?<figure className="lab-analysis-graph"><div className="lab-axis-layout lab-distribution" aria-label="Parameter distribution">
@@ -826,19 +852,26 @@ surface?[...Object.keys(native.metrics),...native.parameters].filter(k=>k!=='pro
         }}><span/></div>
       <div ref={analysisSheetSlot} style={{display:'contents'}}/>
       {createPortal(<div className={surface?'research-sheet':undefined} style={surface?undefined:{display:'contents'}}>
-        {!candleBacktestsSlot&&<div className="native-filters sheet-filters" role="group" aria-label="Filter and select backtests">
+        <div className="native-filters sheet-filters" role="group" aria-label="Filter and select backtests">
+          {candleBacktestsSlot&&<>{studyControl}
+            <button type="button" disabled={!solution||copyState==='Copying…'} onClick={()=>void copyAndBacktest()}>
+              {copyState==='Copying…'?'Copying…':'Copy & backtest'}</button>
+            {copyState&&copyState!=='Copying…'&&<small role="status">{copyState}</small>}</>}
           <CandidateTools state={candidates}>{tableFilters}</CandidateTools>
           {!native.bundle?.matrix&&<small>{result.period[0]} – {native.bundle?.studies[0].definition.evolution?.validationStart?
             'before '+native.bundle.studies[0].definition.evolution.validationStart:result.period[1]}</small>}
         {surface&&(native.bundle?.sessionData||native.bundle?.studies[0].definition.timeframe==='5Min')&&
           <small title="Five-minute studies exclude incomplete sessions. Coverage varies by ticker.">Complete sessions only · coverage varies</small>}
-        </div>}
+        </div>
       {candleBacktestsSlot&&candleReplayError&&<p role="alert">{candleReplayError}</p>}
       <QuantResultsSheet key={studyScope} paletteSettings={studyPalette.settings} sheet={sheet} rows={candidates.visible} candidates={candidates} metrics={tableColumns} metricName={k=>periodLabels[k]??(nativeMode?native.metrics[k]:undefined)??metricName(k)} displayValue={displayValue}
         priority={priority} selectionFirst={selectionFirst} onSort={(key,ascending)=>{
           setSelectionFirst(false);
           if(!['ticker','bot','mode'].includes(key))setRank({key,ascending});
-        }} onOpen={candleBacktestsSlot?openCandleSheetRow:playback.through?highlightRow:chooseRow} onHighlight={candleBacktestsSlot?openCandleSheetRow:highlightRow}/>
+        }} onSelect={candleBacktestsSlot?id=>openCandleSheetRow(id,false):playback.through?highlightRow:id=>{
+          chooseRow(id);inspect(false);
+        }} onOpen={candleBacktestsSlot?id=>openCandleSheetRow(id,true):chooseRow}
+          onHighlight={candleBacktestsSlot?id=>openCandleSheetRow(id,false):highlightRow}/>
       </div>,sheetHost)}
       </div>
       {!surface&&view==='Parallel coordinates'&&<div className="lab-view-controls lab-parallel-controls">{axes.map((_,i)=><label key={i}>Axis {i+1} {axisControl(i)}</label>)}</div>}

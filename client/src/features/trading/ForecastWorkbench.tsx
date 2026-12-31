@@ -829,7 +829,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
       {quantChartFirst&&candlesVisited.current&&(['bots','backtests'] as const).map(table=>(savedTables[table]||chartTable===table&&chartShare!==1)&&
         <div key={table} id={'saved-chart-'+table} className="wb-panel-content saved-chart-results" hidden={chartTable!==table}
         role="tabpanel" aria-labelledby={table==='bots'?'wb-bots-tab':'wb-backtests-tab'}>
-        {table==='backtests'&&backtestsSlot&&chartTable==='backtests'&&<div ref={backtestsSlot} className="quant-optimization"/>}
+        {table==='backtests'&&backtestsSlot&&chartTable==='backtests'&&<div ref={backtestsSlot} className="quant-optimization lab-native"/>}
         {table==='bots'||!backtestsSlot?<QuantBacktests projectId={projectId} deckId={deckId} cardId={cardId}
           research={table==='bots'?{bots,symbol,selected:bot,loading:catalogStatus==='loading',
             revision:botResultRevision,
