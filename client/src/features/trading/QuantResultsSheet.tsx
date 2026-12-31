@@ -76,7 +76,7 @@ export function periodRanks(rows:Point[],timeline:Timeline,dates:typeof emptyDat
     profit_percentile:!include(row)||net[i]==null?null:rank.get(totals.get(group(row))!)??null}));
 }
 
-export function useCandidates(scope:string,rows:Point[],percentages:Set<string>,timeline?:Timeline,playback?:Playback,population:Point[]=rows){
+export function useCandidates(scope:string,rows:Point[],percentages:Set<string>,timeline?:Timeline,playback?:Playback,population:Point[]=rows,single=false){
   const [drafts,setDrafts]=useState<Record<string,Selection|null>>({});
   const [limits,setLimits]=useState<Ranges>({});
   const [only,setOnly]=useState(false);
@@ -129,6 +129,10 @@ export function useCandidates(scope:string,rows:Point[],percentages:Set<string>,
     setNotice('');
   }
   function update(ids:string[],checked:boolean){
+    if(single){
+      change(current=>({...(current??everything()),backtests:checked?choice(ids.slice(-1)):choice([])}));
+      return;
+    }
     change(current=>({...(current??everything()),backtests:toggle(current?.backtests??choice(),ids,checked)}));
   }
   function group(by:GroupKey,values:string[],checked:boolean,restore:string[]=[]){
@@ -160,7 +164,7 @@ export function useCandidates(scope:string,rows:Point[],percentages:Set<string>,
     });
   }
   const filtered=matching.length<pool.length||rows.length<population.length;
-  return {tab,switchTab,search,setSearch,hasDates,dates,limits,setLimit,clearLimits:()=>setLimits({}),
+  return {single,tab,switchTab,search,setSearch,hasDates,dates,limits,setLimit,clearLimits:()=>setLimits({}),
     only,setOnly,matching,ranked,visible,selected,included,selection,group,isolate,update,filtered,selectMatching,
     total:population.length,toggleAll:()=>change(()=>included.length?null:everything()),save,notice};
 }
@@ -421,7 +425,7 @@ export function QuantResultsSheet({sheet,rows,metrics,metricName,displayValue,pa
         const label=labels[key]??metricName(key);
         const numeric=!!candidates&&!labels[key];
         return <th key={key} scope="col" style={key==='bot'?{left:size('ticker')}:undefined} data-text={!!labels[key]} aria-sort={sort.key===key?(sort.ascending?'ascending':'descending'):'none'}>
-          {key==='ticker'&&candidates&&(by?<GroupMaster by={by} state={candidates} groups={groups}/>:<SelectionBox label="Select visible rows" disabled={!rows.length}
+          {key==='ticker'&&candidates&&!candidates.single&&(by?<GroupMaster by={by} state={candidates} groups={groups}/>:<SelectionBox label="Select visible rows" disabled={!rows.length}
             checked={visibleCount===rows.length&&rows.length>0} mixed={visibleCount>0&&visibleCount<rows.length}
             change={on=>candidates.update(rows.map(r=>r.id),on)}/>)}
           <button type="button" className={numeric?'metric-sort':undefined} title={label} onClick={()=>{
@@ -468,7 +472,7 @@ export function QuantResultsSheet({sheet,rows,metrics,metricName,displayValue,pa
           return <td key={k} title={value} style={k==='bot'?{left:size('ticker')}:undefined} data-text={!!labels[k]}>
             {maximum[k]>0&&Number.isFinite(amount)&&amount!==0&&<i aria-hidden="true" className="lab-value-bar"
               data-tone={k!=='pnl'?'risk':amount<0?'loss':'profit'} style={{width:100*Math.abs(amount)/maximum[k]+'%'}}/>}
-            {k==='ticker'?<>{candidates&&<input type="checkbox" aria-label={'Select '+value+' '+text(r,'bot')+' '+r.id}
+            {k==='ticker'?<>{candidates&&!candidates.single&&<input type="checkbox" aria-label={'Select '+value+' '+text(r,'bot')+' '+r.id}
               disabled={!!candidates.selection&&!eligible(candidates.selection,r)} checked={candidates.selected.has(r.id)} onClick={event=>event.stopPropagation()}
               onChange={event=>candidates.update([r.id],event.target.checked)}/>}<button type="button" title={'Highlight '+text(r,'bot')+' on chart'}
               aria-label={'Highlight '+value+' '+text(r,'bot')} aria-pressed={priority(r)>0}

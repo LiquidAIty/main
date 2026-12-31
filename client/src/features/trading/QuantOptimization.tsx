@@ -2,7 +2,8 @@
  * Entity: Trading
  * Relationship: Shares selected backtests between Parametric and Optimizer and opens an exact ticker, bot and study in the existing solution explorer.
  */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import type { EquityPoint } from './tradingState';
 import { applicationFetch } from '../../lib/applicationApi';
 import { QuantStudyControls } from './QuantStudyControls';
@@ -135,10 +136,11 @@ function exportSolution(data:unknown) {
   window.setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
-export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEquity,parametric,active=true,researchDraft,onOpenCandles,onSolutionChange,selectedReplayId}:{projectId:string;deckId:string;cardId:string;initialStudy?:SavedStudyChoice;renderEquity?:(points:EquityPoint[])=>ReactNode;parametric?:boolean;
+export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEquity,parametric,active=true,researchDraft,onOpenCandles,onSolutionChange,selectedReplayId,candleBacktestsSlot}:{projectId:string;deckId:string;cardId:string;initialStudy?:SavedStudyChoice;renderEquity?:(points:EquityPoint[])=>ReactNode;parametric?:boolean;
   onOpenCandles?:(selection:SavedReplaySelection)=>void;
   onSolutionChange?:(selection:SavedReplaySelection)=>void;
   selectedReplayId?:string;
+  candleBacktestsSlot?:HTMLDivElement|null;
   active?:boolean;researchDraft?:{ticker:string;bot:string;settings:Record<string,number>}}) {
   const storage=JSON.stringify(['quant-designs',projectId,deckId,cardId]);
   const [mappingOpen,setMappingOpen]=useState(false);
@@ -159,6 +161,7 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
   const paretoOnly=!parametric&&(displayPopulation==='pareto'||capitalFront);
   const [strategyMode,setStrategyMode]=useState('all');
   const [studySlot,setStudySlot]=useState<HTMLDivElement|null>(null);
+  const [candleReplayError,setCandleReplayError]=useState('');
   const filterPanel=useRef<HTMLDetailsElement>(null);
   const [cohort,setCohort]=useState<"training"|"validation"|null>(link.get('cohort')==='training'?'training':link.get('cohort')==='validation'?'validation':null);
   const [generation,setGeneration]=useState(link.get('generation')||'');
@@ -186,13 +189,13 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
     const group=native.bundle;
     if(!group)return;
     const date=group.studies[0].definition;
-    const trials=native.data.filter(r=>(surface||(!markets.length||markets.includes(String(r.ticker)))&&(!bots.length||bots.includes(r.bot)))&&
+    const trials=native.data.filter(r=>(!markets.length||markets.includes(String(r.ticker)))&&(!bots.length||bots.includes(r.bot))&&
       (!category||r.category===category)&&(!timeframe||r.timeframe===timeframe));
     return {period:[date.first,date.last],markets:Array.from(new Set(group.studies.map(s=>s.definition.ticker))).sort(),
       bots:Array.from(new Set(native.data.map(r=>r.bot))).sort(),rows:trials,parameters:[],metrics:native.metrics,frontier:[],
       configurations:{},detail:null,generations:[],parameterLabels:native.parameterLabels,
       studyStatus:group.studies.find(s=>['running','stopping'].includes(s.status))?.status??group.studies[0].status};
-  },[native.bundle,native.data,native.parameterLabels,markets,bots,surface,category,timeframe,native.metrics]);
+  },[native.bundle,native.data,native.parameterLabels,markets,bots,category,timeframe,native.metrics]);
   const [parallelAxes,setParallelAxes]=useState(['peak_commitment','drawdown','peak_efficiency','pnl']);
   const [plot,setPlot]=useState<SVGSVGElement|null>(null);
   const [plotWidth,setPlotWidth]=useState(720);
@@ -239,6 +242,12 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
   const [histogram,setHistogram]=useState('pyramid');
   const [overlap,setOverlap]=useState<string[]>([]);
   const sheet=useRef<HTMLDivElement>(null);
+  const analysisSheetSlot=useRef<HTMLDivElement>(null);
+  const [sheetHost]=useState(()=>{
+    const element=document.createElement('div');
+    element.style.display='contents';
+    return element;
+  });
   const [selectedGroup,setSelectedGroup]=useState<string[]>([]);
   function bringSelectionToTop(){
     setSelectionFirst(true);
@@ -256,6 +265,18 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
     if(surface)setMappingOpen(false);
     select(id);setSelectedGroup([]);setOverlap(ids);setHovered(undefined);inspect(!!id);
     bringSelectionToTop();
+  }
+  function openCandleSheetRow(id:string){
+    const row=result?.rows.find(item=>item.id===id);
+    if(!row||typeof row.ticker!=='string'||row.timeframe==='5Min'||
+      !(typeof row.studyId==='string'||/^[^/]+\/[^/]+\/long\/[^/]+$/.test(id))){
+      setCandleReplayError('This result has no supported saved candle replay.');
+      return;
+    }
+    setCandleReplayError('');
+    chooseRow(id);
+    onOpenCandles?.({receiptId:id,resultId:row.studyId?id:id.replace('/long/','/'),runId:String(row.studyId??'annual-study'),
+      symbol:row.ticker,bot:row.bot.split('/')[0],inspect:true,date:'latest',sessions:[]});
   }
   function highlightRow(id:string){
     inspect(false);
@@ -294,6 +315,12 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
   useEffect(()=>{setSelectedGroup([]);},[requestScope]);
   const overview=nativeMode?nativeResult:loaded?.response;
   const result=useMemo(()=>overview?{...overview,detail:retainedDetail}:undefined,[overview,retainedDetail]);
+  const hasResults=!!result;
+  useLayoutEffect(()=>{
+    const parent=candleBacktestsSlot??analysisSheetSlot.current;
+    if(parent)parent.append(sheetHost);
+    return ()=>sheetHost.remove();
+  },[candleBacktestsSlot,hasResults,sheetHost]);
   const names:Record<string,string>={...baseNames,...result?.parameterLabels};
   const nativeOrigin=nativeMode&&solution?native.data.find(r=>r.id===solution):undefined;
   const detailStudy=String(nativeOrigin?.studyId??studyId);
@@ -372,6 +399,8 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
   const generationsAvailable=Array.from(new Set(result?.rows.map(row=>row.generation).filter(finite)??[])).sort((a,b)=>a-b);
   const activeGeneration=generation!==''&&generationsAvailable.includes(Number(generation))?Number(generation):null;
   const contextRows=useMemo<Point[]>(()=>nativeMode?result?.rows??[]:result?.rows.filter(row=>row.comparisonFilterPass!==false&&
+    (!markets.length||markets.includes(String(row.ticker)))&&(!bots.length||bots.includes(row.bot))&&
+    (!category||row.category===category)&&(!timeframe||row.timeframe===timeframe)&&
     (activeGeneration==null||row.generation===activeGeneration)&&
     (strategyMode==='all'||(strategyMode==='count')===(row.strategyFamily==='Count-enhanced bot'))).map(row=>({...row,
     ...Object.fromEntries(Object.entries(result.configurations[row.id]??result.configurations[row.mode]??{})
@@ -379,7 +408,7 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
     peak_efficiency:finite(row.pnl)&&finite(row.peak_commitment)&&row.peak_commitment>0?row.pnl/row.peak_commitment:null,
     original_pnl:result.eligibility?.[row.id]?.originalNetProfit??null,
     count_improvement:result.eligibility?.[row.id]?.incrementalNetProfit??null,
-  }))??[],[nativeMode,result,activeGeneration,strategyMode]);
+  }))??[],[nativeMode,result,activeGeneration,strategyMode,markets,bots,category,timeframe]);
   const eligible=useMemo(()=>{
     if(!result?.feasibleIds) return contextRows;
     const ids=new Set(result.feasibleIds);
@@ -390,22 +419,19 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
     select('');inspect(false);setNativeDetail(null);setOverlap([]);setError('');
   });
   const asOf=useMemo(()=>throughDate(eligible,native.accounts,playback.through),[eligible,native.accounts,playback.through]);
-  const studyScope=JSON.stringify([projectId,deckId,cardId,native.bundle?.id]);
+  const studyScope=JSON.stringify([projectId,deckId,cardId,nativeMode?native.bundle?.id:studyId||annualProfile]);
   const studyPalette=useStudyPalette(surface?studyScope:undefined);
-  const candidates=useCandidates(studyScope,asOf,percentages,surface?native.timeline:undefined,playback,native.data);
+  const candidates=useCandidates(studyScope,asOf,percentages,surface?native.timeline:undefined,playback,nativeMode?native.data:eligible,!!candleBacktestsSlot);
   const previousSurface=useRef(surface);
   useEffect(()=>{
     if(surface!==previousSurface.current){
-      setMarkets([]);setBots([]);
       if(!surface && candidates.selected.size<candidates.total)setDisplayPopulation('all');
       previousSurface.current=surface;
     }
   },[surface,candidates.selected.size,candidates.total]);
-  const comparison=useMemo(()=>nativeMode&&!surface
-    ? eligible.filter(row=>candidates.selected.has(row.id)) : eligible,[nativeMode,surface,eligible,candidates.selected]);
+  const comparison=useMemo(()=>!surface?eligible.filter(row=>candidates.selected.has(row.id)):eligible,
+    [surface,eligible,candidates.selected]);
   const selectedMarkets=useMemo(()=>[...new Set(candidates.included.map(r=>String(r.ticker)))].sort(),[candidates.included]);
-  const selectedBots=useMemo(()=>[...new Set(candidates.included.filter(r=>!markets.length||
-    markets.includes(String(r.ticker))).map(r=>r.bot))].sort(),[candidates.included,markets]);
   const rows=useMemo(()=>{
     if(surface)return candidates.visible;
     if(displayPopulation==='all')return comparison;
@@ -536,7 +562,8 @@ surface?[...Object.keys(native.metrics),...native.parameters].filter(k=>k!=='pro
   }
   const periodStudies=native.bundle?.matrix?native.catalog.filter(b=>b.matrix&&
     b.studies[0].definition.first===result?.period[0]&&b.studies[0].definition.last===result?.period[1]):[];
-  const frames=[...new Set(native.data.map(r=>r.timeframe).filter(Boolean))];
+  const filterRows=nativeMode?native.data:result?.rows??[];
+  const frames=[...new Set(filterRows.map(r=>r.timeframe).filter(Boolean))];
   function openOptimizer(){
     const target=comparison.find(row=>row.id===solution || (selectedGroup.length===1 && row.id===selectedGroup[0]))
       ??(comparison.length===1?comparison[0]:undefined);
@@ -553,19 +580,19 @@ surface?[...Object.keys(native.metrics),...native.parameters].filter(k=>k!=='pro
   const studyControl=nativeMode&&<select aria-label="Saved study" value={native.choice} onChange={e=>{
           changeNative();setMarkets([]);setBots([]);setCategory('');setTimeframe('');native.choose(e.target.value);
         }}>{native.catalog.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select>;
-  const tableFilters=nativeMode&&result&&<>
-        {!surface&&<>
+  const tableFilters=result&&<>
+        <>
           <select aria-label="Ticker" value={markets[0]??''} onChange={e=>{changeNative();setBots([]);setMarkets(e.target.value?[e.target.value]:[]);}}>
             <option value="">{selectedMarkets.length===1?selectedMarkets[0]+' only':'All selected tickers'}</option>
-            {selectedMarkets.map(t=><option key={t} value={t}>{t}</option>)}
+            {result.markets.map(t=><option key={t} value={t}>{t}</option>)}
           </select>
           <select aria-label="Bot" value={bots[0]??''} onChange={e=>{changeNative();setBots(e.target.value?[e.target.value]:[]);}}>
             <option value="">All selected bots</option>
-            {selectedBots.map(b=><option key={b} value={b}>{studyTitle(b.replace('/long','').replaceAll('_',' '))}</option>)}
+            {result.bots.map(b=><option key={b} value={b}>{studyTitle(b.replace('/long','').replaceAll('_',' '))}</option>)}
           </select>
-        </>}
+        </>
         <select aria-label="Strategy category" value={category} onChange={e=>{changeNative();setCategory(e.target.value);}}>
-          <option value="">All categories</option>{[...new Set(native.data.map(r=>r.category).filter(Boolean))].sort().map(v=><option key={String(v)}>{String(v)}</option>)}</select>
+          <option value="">All categories</option>{[...new Set(filterRows.map(r=>r.category).filter(Boolean))].sort().map(v=><option key={String(v)}>{String(v)}</option>)}</select>
         {periodStudies.length>1?<select aria-label="Timeframe" value={native.bundle?.id} onChange={e=>{
           const next=periodStudies.find(b=>b.id===e.target.value);
           if(!next)return;
@@ -797,20 +824,22 @@ surface?[...Object.keys(native.metrics),...native.parameters].filter(k=>k!=='pro
             e.preventDefault();moveDivider(e.ctrlKey?(e.key==='ArrowUp'?0:room):height+(e.key==='ArrowUp'?-16:16));
           }
         }}><span/></div>
-      <div className={surface?'research-sheet':undefined} style={surface?undefined:{display:'contents'}}>
-        {nativeMode&&<div className="native-filters sheet-filters" role="group" aria-label="Filter and select backtests">
+      <div ref={analysisSheetSlot} style={{display:'contents'}}/>
+      {createPortal(<div className={surface?'research-sheet':undefined} style={surface?undefined:{display:'contents'}}>
+        {!candleBacktestsSlot&&<div className="native-filters sheet-filters" role="group" aria-label="Filter and select backtests">
           <CandidateTools state={candidates}>{tableFilters}</CandidateTools>
           {!native.bundle?.matrix&&<small>{result.period[0]} – {native.bundle?.studies[0].definition.evolution?.validationStart?
             'before '+native.bundle.studies[0].definition.evolution.validationStart:result.period[1]}</small>}
         {surface&&(native.bundle?.sessionData||native.bundle?.studies[0].definition.timeframe==='5Min')&&
           <small title="Five-minute studies exclude incomplete sessions. Coverage varies by ticker.">Complete sessions only · coverage varies</small>}
         </div>}
-      <QuantResultsSheet key={nativeMode?'sheet-'+native.bundle?.id:'optimizer'} paletteSettings={studyPalette.settings} sheet={sheet} rows={nativeMode?candidates.visible:rows} candidates={nativeMode?candidates:undefined} metrics={tableColumns} metricName={k=>periodLabels[k]??(nativeMode?native.metrics[k]:undefined)??metricName(k)} displayValue={displayValue}
+      {candleBacktestsSlot&&candleReplayError&&<p role="alert">{candleReplayError}</p>}
+      <QuantResultsSheet key={studyScope} paletteSettings={studyPalette.settings} sheet={sheet} rows={candidates.visible} candidates={candidates} metrics={tableColumns} metricName={k=>periodLabels[k]??(nativeMode?native.metrics[k]:undefined)??metricName(k)} displayValue={displayValue}
         priority={priority} selectionFirst={selectionFirst} onSort={(key,ascending)=>{
           setSelectionFirst(false);
           if(!['ticker','bot','mode'].includes(key))setRank({key,ascending});
-        }} onOpen={playback.through?highlightRow:chooseRow} onHighlight={highlightRow}/>
-      </div>
+        }} onOpen={candleBacktestsSlot?openCandleSheetRow:playback.through?highlightRow:chooseRow} onHighlight={candleBacktestsSlot?openCandleSheetRow:highlightRow}/>
+      </div>,sheetHost)}
       </div>
       {!surface&&view==='Parallel coordinates'&&<div className="lab-view-controls lab-parallel-controls">{axes.map((_,i)=><label key={i}>Axis {i+1} {axisControl(i)}</label>)}</div>}
       {!nativeMode&&<div className="lab-advanced" hidden={!panelOpen}><details ref={filterPanel} open><summary>Filters and constraints</summary>

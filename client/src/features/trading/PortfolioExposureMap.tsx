@@ -41,9 +41,11 @@ function tileLayout(deals: Deal[], region: Region, total: number): Tile[] {
   return [...tileLayout(deals.slice(0, split), first, left), ...tileLayout(deals.slice(split), second, total - left)];
 }
 
-export default function PortfolioExposureMap({ positions, orders }: {
+export default function PortfolioExposureMap({ positions, orders, selectedSymbol, onSelectSymbol }: {
   positions?: PaperPosition[];
   orders?: PaperOrder[] | null;
+  selectedSymbol?: string;
+  onSelectSymbol?: (symbol:string)=>void;
 }) {
   const deals: Deal[] = [];
   let unpriced = false;
@@ -75,11 +77,14 @@ export default function PortfolioExposureMap({ positions, orders }: {
     {tiles.length > 0 && <div className="portfolio-exposure-map" role="group" aria-label="Held value and pending entries">
       {tiles.map(tile => {
         const name = `${tile.symbol} · ${tile.tone === 'pending' ? 'Pending' : 'Held'} · ${optionMoney(tile.amount)}`;
-        return <div key={tile.id} role="img" aria-label={name} title={name} className="portfolio-exposure-tile" data-tone={tile.tone}
+        const TileElement=onSelectSymbol?'button':'div';
+        return <TileElement key={tile.id} type={onSelectSymbol?'button':undefined} role={onSelectSymbol?undefined:'img'}
+          aria-pressed={onSelectSymbol?selectedSymbol===tile.symbol:undefined} onClick={onSelectSymbol?()=>onSelectSymbol(tile.symbol):undefined}
+          aria-label={name} title={name} className="portfolio-exposure-tile" data-tone={tile.tone}
           style={{ left: `${tile.x}%`, top: `${tile.y}%`, width: `${tile.width}%`, height: `${tile.height}%` }}>
           <strong>{tile.symbol}</strong>
           <span>{tile.tone === 'pending' ? 'Pending · ' : ''}{optionMoney(tile.amount)}</span>
-        </div>;
+        </TileElement>;
       })}
     </div>}
     {positions == null || orders == null ? <p>Broker exposure partially unavailable.</p>

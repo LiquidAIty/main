@@ -164,11 +164,11 @@ type TradingUIProps = {
 export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', card, forecastCard, workspace = 'trading',
   portfolioCardId, onSaveConfiguration }: TradingUIProps) {
   const viewKey=`liquid.lastView:${projectId}:${workspace}:${portfolioCardId??card?.id??''}`;
-  const [view, setView] = useState<'ticker' | 'portfolio' | 'journal' | 'forecast' | 'options' | 'bots'>(() => {
+  const [view, setView] = useState<'ticker' | 'portfolio' | 'journal' | 'forecast' | 'options'>(() => {
     try {
       const saved=localStorage.getItem(viewKey);
-      return ['ticker','portfolio','journal','forecast','options','bots'].includes(saved??'')?
-        saved as 'ticker'|'portfolio'|'journal'|'forecast'|'options'|'bots':'portfolio';
+      return ['ticker','portfolio','journal','forecast','options'].includes(saved??'')?
+        saved as 'ticker'|'portfolio'|'journal'|'forecast'|'options':'portfolio';
     } catch { return 'portfolio'; }
   });
   const [automation, setAutomation] = useState<{running:boolean;available:boolean;assignments:AssignedBot[]}|null>(null);
@@ -177,6 +177,7 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
   const [automationReading, setAutomationReading] = useState(true);
   const [assignmentReview,setAssignmentReview] = useState<AssignedBotReview>();
   const [showAssignedCandles,setShowAssignedCandles] = useState(false);
+  const [portfolioBotTicker,setPortfolioBotTicker]=useState<string>();
   const [assignmentLoading,setAssignmentLoading] = useState(false);
   const [assignmentError,setAssignmentError] = useState('');
   const [automationRevision,setAutomationRevision] = useState(0);
@@ -194,6 +195,11 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
   const quantOptions = quantView === 'options';
   const [researchDraft,setResearchDraft]=useState<{ticker:string;bot:string;settings:Record<string,number>}>();
   const [visitedResearch,setVisitedResearch]=useState(quantView==='parametric'||quantView==='optimization');
+  const [candleBacktestsSlot,setCandleBacktestsSlot]=useState<HTMLDivElement|null>(null);
+  const mountCandleBacktests=useCallback((element:HTMLDivElement|null)=>{
+    setCandleBacktestsSlot(element);
+    if(element)setVisitedResearch(true);
+  },[]);
   const [optionExpiry, setOptionExpiry] = useState<{ market: string; expiry: string }>();
   const [optionDraft,setOptionDraft]=useState<{market:string;runId:string}>();
   const [optionForecast,setOptionForecast] = useState<{scope:string;id:string;targets:string[]}>();
@@ -214,7 +220,7 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
   useEffect(()=>{try{localStorage.setItem(viewKey,view);}catch{}},[viewKey,view]);
   useEffect(()=>{try{localStorage.setItem(`liquid.lastQuantView:${projectId}`,quantView);}catch{}},[projectId,quantView]);
   useEffect(() => {
-    if (workspace !== 'trading' || view !== 'bots' || !projectId || !cardId) return;
+    if (workspace !== 'trading' || (view !== 'portfolio' && view !== 'ticker') || !projectId || !cardId) return;
     const controller = new AbortController();
     const params = new URLSearchParams({projectId, deckId, cardId});
     setAutomationReading(true);
@@ -341,7 +347,7 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
   const optionsMarket = `${projectId}:${deckId}:${market.symbol}`;
   const optionsCard = workspace === 'quant' ? forecastCard : card;
   const optionsScope = `${optionsMarket}:${optionsCard?.id}`;
-  const reviewingAssignment = workspace==='trading'&&view==='bots'&&showAssignedCandles&&assignmentReview?.instrument===market.symbol
+  const reviewingAssignment = workspace==='trading'&&(view==='portfolio'||view==='ticker')&&showAssignedCandles&&assignmentReview?.instrument===market.symbol
     &&assignmentReview.timeframe===market.timeframe?assignmentReview:undefined;
   const openAssignment=async(assignment:AssignedBot)=>{
     if(!projectId||!cardId)return;
@@ -360,6 +366,7 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
       setQualifiedForward(undefined);
       setReviewOpen(false);
       setAssignmentReview(detail);
+      if(view==='portfolio')setPortfolioBotTicker(detail.instrument);
       setSymbolDraft(detail.instrument);
       setMarket({symbol:detail.instrument,timeframe:detail.timeframe});
       setShowAssignedCandles(true);
@@ -377,7 +384,7 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
     if(workspace==='quant')setQuantView('candles');
   }
   const shareQuantSelection=useCallback((selection:SavedReplaySelection)=>{
-    setSavedReplay(previous=>previous?.resultId===selection.resultId?previous:selection);
+    setSavedReplay(previous=>previous?.resultId===selection.resultId&&previous.runId===selection.runId?previous:selection);
     marketEdited.current=true;
     setSymbolDraft(selection.symbol);
     setMarket({symbol:selection.symbol,timeframe:selection.timeframe??'1Day'});
@@ -396,6 +403,7 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
     onOptimizeBot={workspace==='quant'?draft=>{setResearchDraft(draft);setVisitedResearch(true);setQuantView('optimization');}:undefined}
     onShowForecasts={()=>setSavedReplay(undefined)}
     onReviewCandles={workspace==='quant'?openQuantCandles:undefined}
+    backtestsSlot={workspace==='quant'?mountCandleBacktests:undefined}
     onUseOptionsForecast={workspace==='quant'?(id,targets)=>{setOptionForecast({scope:optionsScope,id,targets});setQuantView('options');}:undefined}
     marketPending={symbolDraft.trim().toUpperCase() !== market.symbol}
     marketReadRevision={marketRead?.projectId===projectId&&marketRead?.symbol===market.symbol&&
@@ -418,6 +426,25 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
       </select>
       <button type="submit">Load ticker</button>
     </form>} /> : <p>Select a Project with an enabled forecast Card.</p>;
+  const assignmentSheet=(ticker?:string)=>projectId&&card&&
+    <section aria-label="Assigned bots" className="trading-content trader-bots-sheet min-h-0 flex-1">
+      {(automationError||assignmentError)&&<p role="alert">{automationError||assignmentError}</p>}
+      {assignmentLoading&&<p role="status">Reading assigned bot…</p>}
+      <QuantBacktests key={portfolioScope+':'+card.id} projectId={projectId} deckId={deckId} cardId={card.id}
+        tableMode="bots" assignments={{rows:(automation?.assignments??[]).filter(row=>!ticker||row.instrument===ticker),loading:automationReading,
+          busy:automationBusy||automationReading,masterRunning:automation?.running??false,available:automation?.available&&!automationError,
+          activeId:assignmentReview?.id,open:row=>void openAssignment(row),
+          master:running=>void changeAutomation(running),refresh:()=>setAutomationRevision(revision=>revision+1),
+          change:(running,ids)=>void changeAutomation(running,ids),pnl:row=>{
+            const account=state?.paperAccounts?.core;
+            if(row.accountMode==='paper'&&row.accountEnding&&row.accountEnding===account?.accountEnding&&
+              row.openQuantity&&row.averageEntryPrice!=null&&row.direction&&row.sleeve!=='options'){
+              const position=state?.positions.find(position=>position.symbol===row.instrument&&position.assetClass==='us_equity');
+              if(position?.currentPrice!=null)return (position.currentPrice-row.averageEntryPrice)*row.openQuantity*(row.direction==='Short'?-1:1);
+            }
+            return row.realizedPnlUsd??null;
+          }}}/>
+    </section>;
   const evidenceIdea = savedIdea?.scope === portfolioScope ? savedIdea.idea : undefined;
   const openEvidenceIdea = (idea: Idea) => {
     setOptionDraft(undefined);
@@ -468,10 +495,13 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
     </header>
     <div hidden={quantView !== 'candles'} className="trading-forecast-section">{forecastSurface}</div>
     {homeError&&quantView==='candles'&&!market.symbol&&<p role="status">{homeError}</p>}
-    {visitedResearch&&projectId&&forecastCard&&<div className="trading-forecast-section" hidden={quantView!=='optimization'&&quantView!=='parametric'}>
-      <QuantOptimization parametric={quantView==='parametric'} active={quantView==='optimization'||quantView==='parametric'} researchDraft={researchDraft}
+    {(visitedResearch||candleBacktestsSlot)&&projectId&&forecastCard&&<div className="trading-forecast-section" hidden={quantView!=='optimization'&&quantView!=='parametric'}>
+      <QuantOptimization parametric={quantView==='parametric'||quantView==='candles'&&!!candleBacktestsSlot}
+        active={quantView==='optimization'||quantView==='parametric'||quantView==='candles'&&!!candleBacktestsSlot} researchDraft={researchDraft}
+        candleBacktestsSlot={quantView==='candles'?candleBacktestsSlot:null}
         onOpenCandles={openQuantCandles} onSolutionChange={shareQuantSelection}
-        selectedReplayId={savedReplay?.resultId}
+        selectedReplayId={savedReplay?.receiptId??(savedReplay?.runId==='annual-study'&&/^[^/]+\/[^/]+\/[^/]+$/.test(savedReplay.resultId)
+          ?savedReplay.resultId.replace(/\/([^/]+)$/,'/long/$1'):savedReplay?.resultId)}
         key={JSON.stringify([projectId,deckId,forecastCard.id])} initialStudy={selectedStudy} projectId={projectId} deckId={deckId}
         cardId={forecastCard.id} renderEquity={points=><EquityChart points={points}/>}/>
     </div>}
@@ -488,8 +518,6 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
         <button type="button" role="tab" aria-selected={view === 'ticker'} onClick={() => { setView('ticker'); setSelectedJobId(null); }}>Add trade</button>
         <button type="button" role="tab" aria-selected={view === 'portfolio'} onClick={showPortfolio}>Portfolio</button>
         <button type="button" role="tab" aria-selected={view === 'journal'} onClick={() => setView('journal')}>Journal</button>
-        {projectId&&card&&<button type="button" role="tab" aria-selected={view==='bots'}
-          onClick={()=>{setShowAssignedCandles(false);setView('bots');}}>Bots</button>}
         {(forecastCard||card) && <button type="button" role="tab" aria-selected={view === 'forecast'} onClick={() => setView('forecast')}>Forecast</button>}
         {optionsSurface && <button type="button" role="tab" aria-selected={view === 'options'}
           onClick={() => setView('options')}>Options</button>}
@@ -512,31 +540,13 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
       <label>Timeframe<select aria-label="Trading timeframe" value={market.timeframe} onChange={event => setMarket(value => ({ ...value, timeframe: event.target.value as ChartTimeframe }))}>
         {!market.timeframe && <option value="" disabled>Select timeframe</option>}{Object.keys(CHART_INTERVALS).map(value => <option key={value}>{value}</option>)}</select></label>
     </form> : null}
-    {projectId&&card&&<section hidden={view!=='bots'||!!reviewingAssignment} aria-label="Bots" className="trading-content trader-bots-sheet min-h-0 flex-1 overflow-auto">
-      {(automationError||assignmentError)&&<p role="alert">{automationError||assignmentError}</p>}
-      {assignmentLoading&&<p role="status">Reading assigned bot…</p>}
-      <QuantBacktests key={portfolioScope+':'+card.id} projectId={projectId} deckId={deckId} cardId={card.id}
-        tableMode="bots" assignments={{rows:automation?.assignments??[],loading:automationReading,
-          busy:automationBusy||automationReading,masterRunning:automation?.running??false,available:automation?.available&&!automationError,
-          activeId:assignmentReview?.id,open:row=>void openAssignment(row),
-          master:running=>void changeAutomation(running),refresh:()=>setAutomationRevision(revision=>revision+1),
-          change:(running,ids)=>void changeAutomation(running,ids),pnl:row=>{
-            const account=state?.paperAccounts?.core;
-            if(row.accountMode==='paper'&&row.accountEnding&&row.accountEnding===account?.accountEnding&&
-              row.openQuantity&&row.averageEntryPrice!=null&&row.direction&&row.sleeve!=='options'){
-              const position=state?.positions.find(position=>position.symbol===row.instrument&&position.assetClass==='us_equity');
-              if(position?.currentPrice!=null)return (position.currentPrice-row.averageEntryPrice)*row.openQuantity*(row.direction==='Short'?-1:1);
-            }
-            return row.realizedPnlUsd??null;
-          }}}/>
-    </section>}
-    {reviewingAssignment&&<div className="trading-forecast-section">{forecastSurface}</div>}
-    <main hidden={view === 'options'||view==='bots'} className={'trading-layout min-h-0 flex-1' + (showingChart ? ' trading-layout-chart' : '') + (view === 'forecast' ? ' trading-layout-forecast' : '')}>
+    <main hidden={view === 'options'} className={'trading-layout min-h-0 flex-1' + (showingChart ? ' trading-layout-chart' : '') + (view === 'forecast' ? ' trading-layout-forecast' : '')}>
       <section aria-label={showingChart ? 'Market chart' : view === 'portfolio' ? 'Portfolio' : view === 'forecast' ? 'Forecast' : 'Journal'} className={'trading-content relative min-h-0 flex-1 ' + (view === 'forecast' ? 'trading-forecast-content' : 'overflow-auto')}>
-        <div hidden={!showingChart} className="trading-main-chart">
-          {chartSymbol && chartTimeframe ? <NativeMarketChart symbol={chartSymbol} timeframe={chartTimeframe} active={showingChart} job={selectedJob}
+        <div hidden={!showingChart} className={'trading-main-chart'+(view==='ticker'?' trading-main-chart-with-assignments':'')}>
+          {view==='ticker'&&reviewingAssignment&&forecastSurface?forecastSurface:chartSymbol && chartTimeframe ? <NativeMarketChart symbol={chartSymbol} timeframe={chartTimeframe} active={showingChart} job={selectedJob}
             scope={projectId&&(forecastCard?.id||cardId)?{projectId,deckId,cardId:forecastCard?.id||cardId}:undefined}/> : <p>Choose a ticker and supported timeframe to open its chart.</p>}
         </div>
+        {view==='ticker'&&chartSymbol&&assignmentSheet(chartSymbol)}
         {view === 'forecast' && <div className="trading-forecast-section">
           {!reviewingAssignment&&(managed?.length??0)>1&&<label>Paper position <select value={reviewExecutionId??''} onChange={e=>{
             setExecutionId(e.target.value||undefined);setQualifiedForward(undefined);setReviewOpen(!!e.target.value);
@@ -555,7 +565,7 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
             targets={qualifiedForward.targets} overlays={qualifiedForward.overlays} originLabel="Pinned forward forecast"
             shownModels={new Set(qualifiedForward.overlays.map(row=>row.component))} runKey={qualifiedForward.cutoff}/>:<div className="quant-backtests">
             <p>{reviewExecutionId?'Open Review Trade to inspect the forecasts pinned to this position.':managed?.length?'Choose a paper position to review its retained evidence.':'No managed paper execution is available for review.'}</p>
-            <button onClick={()=>setView('bots')}>View assigned bots</button>
+            <button onClick={()=>setView('portfolio')}>View assigned bots</button>
           </div>}
         </div>}
         {!showingChart && view === 'portfolio' ? <div className="grid gap-3 p-3" data-testid="trading-portfolio">
@@ -570,7 +580,10 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
           </small>}
           {state && <div className="portfolio-overview">
             <PortfolioExposureMap positions={state?.connection.status === 'available' ? state.positions : undefined}
-              orders={state?.workingOrders} />
+              orders={state?.workingOrders} selectedSymbol={portfolioBotTicker} onSelectSymbol={ticker=>{
+                setPortfolioBotTicker(current=>current===ticker?undefined:ticker);
+                if(ticker!==assignmentReview?.instrument)setShowAssignedCandles(false);
+              }}/>
             {state && <dl aria-label="Broker capital" className="portfolio-capital">
               {([['Equity', state.portfolio.portfolioValueUsd], ['Cash balance', state.portfolio.cashUsd],
                 ['Buying power', state.portfolio.buyingPowerUsd], ['Pending entries', state.allocation?.reservedCapitalUsd]] as const)
@@ -578,6 +591,10 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
                   <div key={label}><dt>{label}</dt><dd>{money(value)}</dd></div>)}
             </dl>}
           </div>}
+          {reviewingAssignment&&<div className="trading-assignment-chart">{forecastSurface}</div>}
+          {portfolioBotTicker&&<div className="trading-chart-status"><strong>{portfolioBotTicker} assignments</strong>
+            <button type="button" onClick={()=>setPortfolioBotTicker(undefined)}>Show all assignments</button></div>}
+          {assignmentSheet(portfolioBotTicker)}
           <section aria-label="Broker positions and orders">
             {projectId&&optionsCard&&market.symbol&&<PortfolioOptionDrafts projectId={projectId} deckId={deckId} cardId={optionsCard.id}
               symbol={market.symbol} onOpen={(ticker,expiry,runId)=>{

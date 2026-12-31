@@ -899,3 +899,50 @@ it('preserves independent facets, sparse combinations, saved exceptions and inco
   live.rerender([...rows,r('inbound','D','d')]);
   expect([...live.result.current.selected]).toEqual(['s2','s3','g1','q1','inbound']);
 });
+
+it('renders the parametric spreadsheet unchanged in candles without checkboxes and opens the highlighted backtest',async()=>{
+  window.history.replaceState({},'','/');
+  localStorage.clear();
+  const study={id:'study',status:'completed',definition:{name:'Native trial',ticker:'SPY',bot:'channel_20_10',
+    periodMode:'bot_only',first:'2026-01-05',last:'2026-01-30',timeframe:'1Day'}};
+  const candidates=[[1,10],[2,10],[1,20],[2,20]].map(([x,y],i)=>({
+    id:'trial'+i,status:'completed',phase:'training',family:'original',
+    metrics:{gross_wins:10,gross_losses:6-i*2,pnl:i+2,peak_commitment:i*10+50,
+      realized_sessions:[{session:'2026-01-05',profit:i+1,trades:1,capital:100},
+        {session:'2026-01-30',profit:i+3,trades:1,capital:120}]},
+    genes:{baseBot:'channel_20_10',entryLength:x,exitLength:y},
+  }));
+  const api=vi.mocked(applicationFetch);
+  api.mockImplementation(async(_url,options)=>{
+    const body=JSON.parse(String(options?.body));
+    return new Response(JSON.stringify(body.action==='catalog'?{studies:[study]}:
+      body.action==='ticker_results'?{studies:[{...study,candidates}]}:{detail:null}));
+  });
+  const header=()=>[...document.querySelectorAll('.lab-results thead th')].map(th=>th.textContent?.trim());
+  const rows=()=>[...document.querySelectorAll('tr[data-receipt]')].map(row=>row.textContent);
+  const first=render(<QuantOptimization parametric projectId="project" deckId="deck" cardId="quant"/>);
+  await screen.findByLabelText('Axis Z');
+  await waitFor(()=>expect(document.querySelectorAll('tr[data-receipt]')).toHaveLength(4));
+  expect(header()).toContain('Period net P&L ($)');
+  expect(header()).toContain('Profit percentile');
+  const parametricHeader=header();
+  const parametricRows=rows();
+  first.unmount();
+  const host=document.createElement('div');
+  document.body.appendChild(host);
+  const onCandles=vi.fn();
+  render(<QuantOptimization parametric candleBacktestsSlot={host} onOpenCandles={onCandles}
+    projectId="project" deckId="deck" cardId="quant"/>);
+  await waitFor(()=>expect(host.querySelectorAll('tr[data-receipt]')).toHaveLength(4),{timeout:10000});
+  expect(header()).toEqual(parametricHeader);
+  expect(rows()).toEqual(parametricRows);
+  expect(host.querySelector('.receipt-tabs')).toBeNull();
+  expect(host.textContent).not.toContain('Deselect all');
+  expect(host.querySelector('button[aria-label="Filter Net P&L ($)"]')).toBeTruthy();
+  expect(host.querySelectorAll('input[type=checkbox]')).toHaveLength(0);
+  const firstRow=host.querySelector('tr[data-receipt]')!;
+  fireEvent.click(firstRow.querySelector('td:first-child button')!);
+  expect(onCandles).toHaveBeenCalledTimes(1);
+  expect(onCandles.mock.calls[0][0]).toMatchObject({receiptId:firstRow.getAttribute('data-receipt')});
+  host.remove();
+});

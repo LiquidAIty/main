@@ -31,7 +31,7 @@ type Row = {id:string;runId?:string;instrument:string;bot:string;mode:string;mod
   pnl?:number|null;returnRate?:number|null;drawdown?:number|null;costs?:number|null;exposure?:number|null;details?:Evidence;
   zeroTrades?:boolean;trades?:number|null;fillCount?:number;averageHolding?:number|null;capitalEfficiency?:number|null};
 type BacktestsResponse = {runs:Run[];selected:(Run & {rows:Row[]})|null};
-export type SavedReplaySelection = { resultId:string;runId?:string; symbol:string; sessions:string[]; date:string;
+export type SavedReplaySelection = { resultId:string;receiptId?:string;runId?:string; symbol:string; sessions:string[]; date:string;
   timeframe?:'1Day'|'5Min';bot?:string; inspect?:boolean;parameters?:Record<string,unknown>;previewHistory?:ForecastBar[] };
 export type AssignedBot = {id:string;instrument:string;bot:string;strategy:string;status:string;running:boolean;openQuantity:number;
   timeframe:'1Day'|'5Min';lastDecision?:string|null;error?:string|null;sleeve?:string;accountMode?:'paper'|'live';accountEnding?:string|null;

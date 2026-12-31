@@ -86,6 +86,9 @@
 .trading-market-controls button, .trading-market-controls input, .trading-market-controls select, .trading-chart-status button { background: #101b27; color: #e5e7eb; border: 1px solid #344658; border-radius: 5px; padding: 5px 8px; }
 .trading-main-chart { height: 100%; min-height: 320px; }
 .trading-main-chart-with-assignments { height: 64%; }
+.trading-assignment-chart { height: min(64vh, 720px); min-height: 320px; }
+.portfolio-exposure-tile:is([aria-pressed=true],:focus-visible) { outline: 2px solid #a5ece6; outline-offset: -2px; z-index: 1; }
+.trading-main-chart-with-assignments { height: 64%; }
 .trading-native-chart { display: flex; flex-direction: column; height: 100%; width: 100%; min-height: 0; }
 .trading-native-chart .forecast-price-view { flex: 1; height: auto; min-height: 0; }
 .trading-chart-status { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 8px; color: #a7b5c4; font-size: 11px; }
@@ -179,8 +182,12 @@
 .options-table tbody th button { color: #8ce1d4; }
 .options-table tr[data-selected=true] { background: #173139; }
 .trader-bots-sheet:not([hidden]) { display: flex; flex-direction: column; overflow: hidden; }
-.trader-bots-toolbar { flex-wrap: wrap; justify-content: flex-start; padding: 4px 8px 6px; }
-.trader-bots-toolbar :is(button,select), .bot-row-control { border: 1px solid var(--trading-divider, #435058); border-radius: 6px; padding: 3px 7px; }
+.trader-bots-toolbar { flex-wrap: wrap; justify-content: flex-start; gap: 4px 8px; padding: 4px 8px 6px; font-size: 12px; }
+.trader-bots-toolbar label { display: inline-flex; align-items: center; gap: 4px; }
+.trader-bots-toolbar :is(button,select), .bot-row-control { border: 1px solid #294349; border-radius: .4rem; padding: 3px 7px; background: #101925; color: inherit; font: inherit; }
+.trader-bots-toolbar :is(button,select):focus-visible, .bot-row-control:focus-visible { outline: 1px solid #8cd8d4; outline-offset: 2px; }
+.trader-bots-toolbar button:not(:disabled):hover, .bot-row-control:not(:disabled):hover { background: #162634; }
+.trader-bots-toolbar button:disabled, .bot-row-control:disabled { opacity: .5; }
 .trader-bots-table { flex: 1; min-height: 0; max-height: none; overflow: auto; }
 .trader-bots-table .options-table { table-layout: fixed; min-width: 740px; white-space: normal; }
 .trader-bots-table :is(th,td) { padding: 4px 7px; overflow-wrap: anywhere; }

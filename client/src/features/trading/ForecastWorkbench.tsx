@@ -47,6 +47,7 @@ type Props = {projectId:string;deckId:string;cardId:string;setupCardId?:string;b
   restoreMarket?:(symbol:string,frame:string)=>void; qualifiedForward?: QualifiedForwardChart; clearQualifiedForward?:()=>void;
   onUseOptionsForecast?:(forecastId:string,targets:string[])=>void;
   savedReplay?:SavedReplaySelection; onShowForecasts?:()=>void; onReviewCandles?:(selection:SavedReplaySelection)=>void;
+  backtestsSlot?:(element:HTMLDivElement|null)=>void;
   assignedBot?:AssignedBotReview; onBackToBots?:()=>void; active?:boolean;
   onOptimizeBot?:(draft:{ticker:string;bot:string;settings:Record<string,number>})=>void};
 type State = {status:'queued'|'running'|'complete'|'unavailable'|'error'; result?:ComponentResult; message?:string};
@@ -109,7 +110,7 @@ function readSetups(key:string):Record<string,Setup> {
 }
 
 export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=cardId,backtestEnabled=true,quantChartFirst=false,symbol,timeframe,marketControls,marketPending,restoreMarket,onUseOptionsForecast,
-  qualifiedForward,clearQualifiedForward,savedReplay,onShowForecasts,onReviewCandles,assignedBot,onBackToBots,onOptimizeBot,active=true,marketReadRevision}:Props) {
+  qualifiedForward,clearQualifiedForward,savedReplay,onShowForecasts,onReviewCandles,assignedBot,onBackToBots,onOptimizeBot,active=true,marketReadRevision,backtestsSlot}:Props) {
   const scope=new URLSearchParams({projectId,deckId,cardId}).toString();
   const key='trading.forecast.setups.'+new URLSearchParams({projectId,deckId,cardId:setupCardId});
   const [models,setModels]=useState<Model[]>([]);
@@ -828,7 +829,8 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
       {quantChartFirst&&candlesVisited.current&&(['bots','backtests'] as const).map(table=>(savedTables[table]||chartTable===table&&chartShare!==1)&&
         <div key={table} id={'saved-chart-'+table} className="wb-panel-content saved-chart-results" hidden={chartTable!==table}
         role="tabpanel" aria-labelledby={table==='bots'?'wb-bots-tab':'wb-backtests-tab'}>
-        <QuantBacktests projectId={projectId} deckId={deckId} cardId={cardId}
+        {table==='backtests'&&backtestsSlot&&chartTable==='backtests'&&<div ref={backtestsSlot} className="quant-optimization"/>}
+        {table==='bots'||!backtestsSlot?<QuantBacktests projectId={projectId} deckId={deckId} cardId={cardId}
           research={table==='bots'?{bots,symbol,selected:bot,loading:catalogStatus==='loading',
             revision:botResultRevision,
             error:catalogStatus!=='ready'&&catalogStatus!=='loading'?catalogStatus:undefined,open:item=>{
@@ -841,7 +843,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
             if(backtestEnabled){openedReceipt.current='';setEditingBot(false);}
             onReviewCandles(selection);
             setChartShare(share=>share<.25?defaultChartShare:share);
-          }:undefined}/>
+          }:undefined}/>:null}
       </div>)}
       {!quantChartFirst&&!reviewing&&evidenceSummary}
       {!quantChartFirst&&<div className="wb-panel-handle">
