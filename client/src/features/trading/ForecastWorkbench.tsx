@@ -47,6 +47,7 @@ type Setup = {symbol:string; timeframe:string; horizon:number; models:string[]; 
 type Props = {projectId:string;deckId:string;cardId:string;setupCardId?:string;backtestEnabled?:boolean;quantChartFirst?:boolean;symbol:string;timeframe:string;marketControls?:React.ReactNode;marketPending?:boolean;marketReadRevision?:number;
   restoreMarket?:(symbol:string,frame:string)=>void; qualifiedForward?: QualifiedForwardChart; clearQualifiedForward?:()=>void;
   onUseOptionsForecast?:(forecastId:string,targets:string[])=>void;
+  addTrade?:boolean; onAddTrade?:()=>void;
   savedReplay?:SavedReplaySelection; onShowForecasts?:()=>void; onReviewCandles?:(selection:SavedReplaySelection)=>void;
   backtestsSlot?:(element:HTMLDivElement|null)=>void;
   assignedBot?:AssignedBotReview; onBackToBots?:()=>void; active?:boolean;
@@ -111,7 +112,7 @@ function readSetups(key:string):Record<string,Setup> {
 }
 
 export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=cardId,backtestEnabled=true,quantChartFirst=false,symbol,timeframe,marketControls,marketPending,restoreMarket,onUseOptionsForecast,
-  qualifiedForward,clearQualifiedForward,savedReplay,onShowForecasts,onReviewCandles,assignedBot,onBackToBots,onOptimizeBot,active=true,marketReadRevision,backtestsSlot}:Props) {
+  qualifiedForward,clearQualifiedForward,addTrade=false,onAddTrade,savedReplay,onShowForecasts,onReviewCandles,assignedBot,onBackToBots,onOptimizeBot,active=true,marketReadRevision,backtestsSlot}:Props) {
   const scope=new URLSearchParams({projectId,deckId,cardId}).toString();
   const key='trading.forecast.setups.'+new URLSearchParams({projectId,deckId,cardId:setupCardId});
   const [models,setModels]=useState<Model[]>([]);
@@ -716,7 +717,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   </RightGlassDrawer>;
   const lastInspector=useRef<'bot'|'chart'>('chart');
   useEffect(()=>{if(editingBot)lastInspector.current='bot';else if(sheet.inspect)lastInspector.current='chart';},[editingBot,sheet.inspect]);
-  const quantInspector=quantChartFirst&&<RightGlassDrawer title="Inspector" isOpen={editingBot||sheet.inspect}
+  const quantInspector=quantChartFirst&&!addTrade&&<RightGlassDrawer title="Inspector" isOpen={editingBot||sheet.inspect}
     onOpen={()=>lastInspector.current==='bot'?openBotEditor():sheet.setInspect(true)}
     onClose={()=>{setEditingBot(false);sheet.setInspect(false);}}
     storageKey="quant.inspector" defaultWidth={410} minWidth={300} maxWidth={580} top={84} compact
@@ -763,7 +764,9 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
       {parameterDetails}
     </div>}
     {!quantChartFirst ? chartControls : !reviewing&&<div className="forecast-topbar">{marketControls||<strong>{symbol} · {timeframe}</strong>}
-      {backtestEnabled&&<button type="button" onClick={openBotEditor}>Edit bot</button>}
+      {backtestEnabled&&(addTrade
+        ?bot&&<button type="button" onClick={onAddTrade}>Add trade</button>
+        :<button type="button" onClick={openBotEditor}>Edit bot</button>)}
     </div>}
     <TradingSplitLayout className="wb-split" layoutRef={split} share={chartExpanded?1:chartShare}>
     {graph}
@@ -796,7 +799,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
           research={table==='bots'?{bots,symbol,selected:bot,loading:catalogStatus==='loading',
             revision:botResultRevision,
             error:catalogStatus!=='ready'&&catalogStatus!=='loading'?catalogStatus:undefined,open:item=>{
-              editBot(item.id);setEditingBot(true);
+              editBot(item.id);setEditingBot(!addTrade);
               if(reviewing)onShowForecasts?.();
             }}:undefined}
           tableMode={table} selectedReplayId={savedReplay?.resultId} selectedReplayRunId={savedReplay?.runId??'annual-study'} onReviewCandles={onReviewCandles?selection=>{

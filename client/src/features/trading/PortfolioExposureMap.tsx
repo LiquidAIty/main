@@ -115,7 +115,6 @@ export default function PortfolioExposureMap({ positions, orders, selectedSymbol
   const tiles = tileLayout(deals, { x: 0, y: 0, width: layoutWidth, height: 100 });
 
   return <section className="portfolio-exposure" aria-label="Exposure map">
-    <h3>Exposure map</h3>
     {tiles.length > 0 && <div ref={mapRef} className="portfolio-exposure-map" role="group" aria-label="Held value and pending entries">
       {tiles.map(tile => {
         const name = `${tile.symbol} · ${tile.tone === 'pending' ? 'Pending' : 'Held'} · ${optionMoney(tile.amount)}`;

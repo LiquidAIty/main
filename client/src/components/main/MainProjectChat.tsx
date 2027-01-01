@@ -6,7 +6,7 @@
  * Entity: Agent Messaging
  * Relationship: Offers @agent completion from the current authorized roster and renders Hermes's attributed agent-message notices without rewriting text.
  * Entity: Main Attachments
- * Relationship: Validates image and text-file type, filename, size, and count, then sends unchanged user text with image and file attachment records through the Hermes conversation callback while allowing new drafts during active work.
+ * Relationship: Submits validated composer attachments through the conversation callback and renders saved images through authenticated Hermes media.
  * Entity: Voice
  * Relationship: The existing microphone control carries the current draft and images into the same saved-agent conversation without changing layout.
  * Entity: Project Knowledge Graph
@@ -27,6 +27,7 @@ import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import { marked, type Token, type Tokens } from 'marked';
 import { inlineReferences, typedReference } from '../builder/ProjectReferences';
 import type { HermesChatMessage } from '../../features/hermes/useHermesMainChat';
+import { hermesWebappHost } from '../../features/hermes/hermesHost';
 import {
   HERMES_MACHINE_NOTICE_DISPLAY_KINDS,
   parseHermesAgentMessage,
@@ -107,14 +108,33 @@ export function safeText(value: unknown): string {
 export type MainProjectChatMessage = HermesChatMessage;
 
 function shouldRenderMessage(message: MainProjectChatMessage): boolean {
-  return Boolean(safeText(message.text).trim());
+  return Boolean(safeText(message.text).trim() || message.images?.length);
+}
+
+function ChatImage({ image }: { image: NonNullable<HermesChatMessage['images']>[number] }) {
+  const [loaded, setLoaded] = useState<{ path: string; url: string } | null>(null);
+  const { path, dataUrl } = image;
+  useEffect(() => {
+    if (!path || dataUrl) return;
+    const controller = new AbortController();
+    void (async () => {
+      const media = await hermesWebappHost().fetchJSON?.<{ data_url: string }>(
+        '/api/media?' + new URLSearchParams({ path }), { signal: controller.signal },
+      );
+      if (!controller.signal.aborted && media?.data_url) setLoaded({ path, url: media.data_url });
+    })().catch(() => undefined);
+    return () => controller.abort();
+  }, [path, dataUrl]);
+  const url = dataUrl || (loaded?.path === path ? loaded?.url : undefined);
+  return url && /^data:image\/(?:png|jpeg|gif|webp);base64,/i.test(url)
+    ? <img src={url} alt={image.name} style={{ width: 104, maxWidth: '100%', maxHeight: 104, objectFit: 'contain', borderRadius: 8 }} />
+    : <span>{image.name}</span>;
 }
 
 type ComposerImage = { name: string; mediaType: string; dataUrl: string; kind: "user-upload" };
 type ComposerTextFile = { name: string; text: string };
 const COMPOSER_IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 const MAX_COMPOSER_IMAGE_BYTES = 2 * 1024 * 1024;
-const MESSAGE_LANE_MAX_WIDTH = 760;
 
 const CANONICAL_ENTITY_LINK_STYLE = Object.freeze({
   display: "inline",
@@ -481,13 +501,15 @@ function MainProjectChatMessageBubble({
     ? parseHermesAgentMessage(text) : null;
   const processNotification = isUser ? parseHermesProcessNotification(text) : null;
   const horizontalPadding = isUser ? 30 : 32;
+  const maximumShare = isUser ? 0.82 : 0.92;
   const maximumBubbleWidth = laneWidth == null
     ? null
     : Math.max(
         horizontalPadding + 1,
-        Math.min(isUser ? 560 : 640, laneWidth * (isUser ? 0.82 : 0.92)),
+        isUser ? Math.min(560, laneWidth * maximumShare) : laneWidth * maximumShare,
       );
-  const measurementEnabled = laneWidth != null;
+  // The browser wraps streaming text as it arrives. Measure once it settles.
+  const measurementEnabled = laneWidth != null && message.status !== 'pending' && !message.images?.length;
   const prepared = useMemo(
     () => measurementEnabled ? prepareChatBubbleText(text) : null,
     [measurementEnabled, text],
@@ -543,7 +565,7 @@ function MainProjectChatMessageBubble({
       <div
         data-testid="main-chat-message-frame"
         style={{
-          maxWidth: isUser ? "min(82%, 560px)" : "min(92%, 640px)",
+          maxWidth: isUser ? "min(82%, 560px)" : "92%",
           width: measuredBubbleWidth == null ? "fit-content" : measuredBubbleWidth,
         }}
       >
@@ -572,6 +594,11 @@ function MainProjectChatMessageBubble({
             <div data-testid="main-chat-message-speaker">@{message.speaker}</div>
           ) : null}
           {message.status === 'error' ? text : renderChatMarkdown(text, message.role, isUser ? null : entityMatcher, onEntityFocus)}
+          {message.images?.length ? (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: text ? 8 : 0 }}>
+              {message.images.map((image, index) => <ChatImage key={image.path ?? index} image={image} />)}
+            </div>
+          ) : null}
           {!isUser && message.linkedEvidenceIds?.length && onEvidenceFocus ? (
             <span data-testid="main-chat-evidence-links" style={{
               display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10,
@@ -726,6 +753,7 @@ export default function MainProjectChat({
   onVoiceStart,
   onVoiceStop,
   onStop,
+  onResumeQueue,
   deepthought = null,
   pendingRequest,
   onApproval,
@@ -758,6 +786,7 @@ export default function MainProjectChat({
   onVoiceStart?: (draft: string, runInput: MainChatRunInput) => void | boolean | Promise<boolean>;
   onVoiceStop?: () => void;
   onStop?: () => void;
+  onResumeQueue?: () => void;
   deepthought?: string | null;
   pendingRequest?: MainChatPendingRequest | null;
   onApproval?: (id: string, choice: MainChatApprovalChoice) => void;
@@ -849,8 +878,9 @@ export default function MainProjectChat({
   const value = draft === undefined ? localDraft : draft;
   const deepthoughtQuestion = deepthought?.trim() || '';
   const stopActive = busy && Boolean(onStop);
-  const sendEnabled = Boolean(value.trim() || files.length) && !interactionDisabled && !readingImages && !readingFiles;
-  const submitState: CalmState = stopActive ? 'running' : sendEnabled ? 'selected' : 'inactive';
+  const sendEnabled = Boolean(value.trim() || files.length || images.length) && !interactionDisabled && !readingImages && !readingFiles;
+  const resumeActive = !stopActive && !sendEnabled && !interactionDisabled && Boolean(onResumeQueue);
+  const submitState: CalmState = stopActive ? 'running' : sendEnabled || resumeActive ? 'selected' : 'inactive';
   const submitColor = CALM_STATE_COLORS[submitState];
   const composerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -923,10 +953,7 @@ export default function MainProjectChat({
       // Pretext needs the actual text lane width. This observes the one
       // continuously-resizable chat viewport; Virtuoso remains the sole row
       // height/scroll measurement owner.
-      const nextWidth = Math.max(
-        0,
-        Math.min(MESSAGE_LANE_MAX_WIDTH, viewport.clientWidth - 40),
-      );
+      const nextWidth = Math.max(0, viewport.clientWidth - 40);
       setMessageLaneWidth((current) => current === nextWidth ? current : nextWidth);
     };
     syncWidth();
@@ -941,7 +968,6 @@ export default function MainProjectChat({
       style={{
         boxSizing: "border-box",
         width: "100%",
-        maxWidth: MESSAGE_LANE_MAX_WIDTH + 40,
         margin: "0 auto",
         padding: `${index === 0 ? 16 : 7}px 20px ${
           index === renderableMessages.length - 1 ? 18 : 7
@@ -975,7 +1001,7 @@ export default function MainProjectChat({
   }, []);
 
   const send = async () => {
-    if ((!value.trim() && !files.length) || interactionDisabled || imageReadRef.current || fileReadRef.current || submissionRef.current) return;
+    if (!sendEnabled || imageReadRef.current || fileReadRef.current || submissionRef.current) return;
     submissionRef.current = true;
     setSubmissionPending(true);
     try {
@@ -1400,10 +1426,15 @@ export default function MainProjectChat({
                 onStop?.();
                 return;
               }
+              if (resumeActive) {
+                onResumeQueue?.();
+                return;
+              }
               void send();
             }}
-            disabled={stopActive ? false : !sendEnabled}
-            aria-label={stopActive ? "Stop" : "Send"}
+            disabled={!stopActive && !sendEnabled && !resumeActive}
+            aria-label={stopActive ? "Stop" : resumeActive ? "Resume queue" : "Send"}
+            title={resumeActive ? "Resume queue" : undefined}
             className="rounded-full flex items-center justify-center"
             style={{
               width: 40,
@@ -1413,7 +1444,7 @@ export default function MainProjectChat({
               boxShadow: stopActive
                 ? "0 8px 18px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.14)"
                 : "inset 0 1px 0 rgba(255,255,255,0.10)",
-              cursor: stopActive ? "pointer" : sendEnabled ? "pointer" : "not-allowed",
+              cursor: stopActive || sendEnabled || resumeActive ? "pointer" : "not-allowed",
               opacity: submitState === "inactive" ? 0.72 : 1,
             }}
           >
@@ -1427,6 +1458,9 @@ export default function MainProjectChat({
                   background: "#FFFFFF",
                 }}
               />
+            ) : resumeActive ? (
+              <span aria-hidden="true" style={{ width: 0, height: 0, borderTop: '6px solid transparent',
+                borderBottom: '6px solid transparent', borderLeft: `9px solid ${submitColor}` }} />
             ) : (
               <svg
                 width="19"

@@ -375,7 +375,7 @@ def _candle_definitions(project, deck):
             and not any(row['rules'].get(key) for key in ('atrStop','pyramid','forecast'))}
 
 
-def optimizer_roster(project, family='swing'):
+def optimizer_roster(project, family='swing', deck=None):
     from app.python_models.trading_strategy_definitions import saved_contract
     attached,_=_attached_study(project)
     if not attached or attached.parent!=DATA.parent:
@@ -399,7 +399,7 @@ def optimizer_roster(project, family='swing'):
                                 **({'baseBot':row['rules']['baseBot'], 'settings':row['rules']['settings']}
                                    if isinstance(row['rules'],dict) and row['rules'].get('kind')=='settings' else {}),
                                 parameterContract=saved_contract(row))
-                           for row in _saved_strategy_rows(project)],
+                           for row in _saved_strategy_rows(project, deck)],
                 source='Quant Optimization',method='trading.backtest with study.action plan or submit and study.originals')
 
 

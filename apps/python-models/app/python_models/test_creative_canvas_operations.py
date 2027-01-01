@@ -49,3 +49,12 @@ def test_starters_and_project_source_groups(monkeypatch):
     for name, args in actions:
         if name == "creative_canvas.edit":
             assert args["action"] in available[name].parameters_schema["properties"]["action"]["enum"]
+
+
+def test_builder_edit_schema_exposes_slide_reorder_delete_and_text_restyling():
+    operation, = [op for op in canvas.creative_canvas_operation_definitions(frozenset({"external-mcp"}))
+                  if op.canonical_id == "creative_canvas.edit"]
+    properties = operation.parameters_schema["properties"]
+    assert {"transform", "reorder_frame", "delete"} <= set(properties["action"]["enum"])
+    assert set(properties["type"]["enum"]) == {"frame", "object", "wire"}
+    assert properties["index"]["type"] == "integer"

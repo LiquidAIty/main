@@ -937,11 +937,11 @@ it('renders the same result columns in candles with the minimal toolbar and open
   expect(header()).toEqual(parametricHeader);
   expect(rows()).toEqual(parametricRows);
   expect(host.querySelector('.receipt-tabs')).toBeNull();
-  expect(host.textContent).toContain('Deselect all');
+  expect(host.textContent).not.toContain('Deselect all');
   expect(host.querySelector('input[aria-label="Search results"]')).toBeTruthy();
   expect(Array.from(host.querySelectorAll('button')).some(button=>button.textContent==='Copy')).toBe(true);
   expect(host.querySelector('button[aria-label="Filter Net P&L ($)"]')).toBeTruthy();
-  expect(host.querySelectorAll('input[type=checkbox]').length).toBeGreaterThan(0);
+  expect(host.querySelectorAll('input[type=checkbox]').length).toBe(0);
   const firstRow=host.querySelector('tr[data-receipt]')!;
   fireEvent.click(firstRow.querySelector('td:first-child button')!);
   expect(onCandles).toHaveBeenCalledTimes(1);

@@ -162,7 +162,7 @@ async def workbench_catalog(*, projectId=None, family=None, compact=False, bot=N
         result['parameterContract']=parameter_contract(contract_bot,None if contract_bot!=bot else (definition.get('template') if definition else None))
     if projectId and family in ('swing','intraday','opening','scalping') and not bot:
         from app.python_models.quant_count_studies import optimizer_roster
-        result['optimization']=await asyncio.to_thread(optimizer_roster,projectId,family)
+        result['optimization']=await asyncio.to_thread(optimizer_roster,projectId,family,scope.get('deckId'))
     return result
 
 
@@ -184,7 +184,11 @@ def _optimizer_page(view, objectives, offset, limit):
                 basis='Current Optimizer view. Results can change as remaining studies settle. Drawdown is a fraction.')
 
 
-async def quant_result(*, projectId, deckId, _callerCardId, mode='', offset=0, limit=5, **selection):
+async def quant_result(*, projectId, deckId, _callerCardId, mode='', offset=0, limit=5, compact=True,
+                       section=None, **selection):
+    if section is not None and (not selection.get('backtestId') or mode or any(
+            key in selection for key in ('studyId', 'studyName', 'evidenceReference', 'symbol', 'solution'))):
+        raise ApplicationToolError('Use section with one saved backtestId read.')
     if mode == 'reference':
         if offset or len(selection) != 1 or not set(selection) <= {'studyId', 'studyName', 'evidenceReference'}:
             raise ApplicationToolError('Use reference with one studyId, studyName or evidenceReference.')
@@ -214,10 +218,11 @@ async def quant_result(*, projectId, deckId, _callerCardId, mode='', offset=0, l
     if any(k in selection for k in ('first','last','timeframe','bot','campaignId')):
         raise ApplicationToolError('Date, timeframe and bot filters require comparison or recent mode.')
     if not selection.get('studyId'):
-        if offset:
+        if offset and not selection.get('backtestId'):
             raise ApplicationToolError('Use offset with studyId and mode pareto.')
         return await trading_get_backtest(projectId=projectId,deckId=deckId,_callerCardId=_callerCardId,
-                                          mode=mode,limit=limit,**selection)
+                                          mode=mode,limit=limit,compact=compact,offset=offset,section=section,
+                                          **selection)
     if mode not in ('','pareto') or not 1<=limit<=40 or offset<0 or any(selection.get(k) for k in ('backtestId','symbol')):
         raise ApplicationToolError('Supply one studyId with mode pareto, offset and limit.')
     from app.python_models.postgres import connect_postgres
@@ -243,15 +248,20 @@ async def quant_result(*, projectId, deckId, _callerCardId, mode='', offset=0, l
     page=await _evidence_call(read,{})
     if page is not None:
         return page
-    return await trading_get_backtest(projectId=projectId,deckId=deckId,_callerCardId=_callerCardId,**selection)
+    return await trading_get_backtest(projectId=projectId,deckId=deckId,_callerCardId=_callerCardId,
+                                      compact=compact,offset=offset,section=section,**selection)
 
 
 async def quant_backtest_operation(*, projectId, deckId, _callerCardId, _sourceExecution, study=None, **inputs):
     if study is None:
         if not {'bot','symbols','start','end','capital'}.issubset(inputs):
             raise ApplicationToolError('Provide the backtest inputs or a bounded study.')
-        return await trading_backtest(projectId=projectId,deckId=deckId,_callerCardId=_callerCardId,
-                                      _sourceExecution=_sourceExecution,**inputs)
+        result = await trading_backtest(projectId=projectId,deckId=deckId,_callerCardId=_callerCardId,
+                                        _sourceExecution=_sourceExecution,**inputs)
+        if isinstance(result, dict) and result.get('backtestId'):
+            from app.python_models.trading_backtest import compact_backtest
+            return compact_backtest(result)
+        return result
     if inputs: raise ApplicationToolError('Submit one study or one ordinary backtest per call.')
     from uuid import NAMESPACE_URL, uuid5
     from app.python_models.postgres import connect_postgres
@@ -664,8 +674,11 @@ async def trading_get_state_tool(
     )
     allocation = state["allocation"]
     positions, orders = state["positions"], state["workingOrders"]
+    from app.python_models.trading_broker_observation import lumibot_readiness
     return {
         "cardId": state["cardId"], "paperOnly": True, "connection": state["connection"],
+        "observedAt": state.get("observedAt"), "paperAccounts": state.get("paperAccounts"),
+        "engine": lumibot_readiness(),
         "portfolio": {key: value for key, value in state["portfolio"].items() if key != "equityCurve"},
         "allocation": {key: allocation[key] for key in ("policyHash", "policySaved",
             "allocationComplete", "reservedCapitalUsd", "minimumLiquidReserveUsd", "availableUnreservedCashUsd")},
@@ -926,7 +939,7 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
                 "additionalProperties": False},
             output_schema={"type": "object"}, handler=workbench_catalog, available=True, publishers=internal,
             access="read", namespace="trading", grant_eligible=True, external_source_id="python_runtime", annotations=read_closed,
-            dispatcher_context_arguments=frozenset({"projectId"}),
+            dispatcher_context_arguments=frozenset({"projectId", "deckId"}),
         ),
         OperationDefinition(
             canonical_id="trading.define_bot", title="Save a custom swing strategy definition",
@@ -957,7 +970,8 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
                         "Specify pathIndex for one sample or historicalBacktestId to reuse an exact historical control. "
                         "Historical simulation only: no broker connection or orders. Explicit 7-366 day dates, end exclusive. "
                         "Persists the completed result and input snapshot in Trading with actual producing Card/Hermes references. "
-                        "Ordinary backtests return a backtestId, original metrics, equity and data/cost assumptions. "
+                        "Ordinary backtests return a compact summary with backtestId, original metrics, counts and data/cost assumptions. "
+                        "Read the saved evidence with trading.get_backtest and backtestId: section=equity, orders, fills or decisions pages it; compact=false returns the full simulation. "
                         "For evolution, pass study alone. Use action plan to preview the evaluation budget. "
                         "A daily candle-only evolutionary study with no baseBots specified seeds the enabled daily roster. "
                         "New Count studies default to frozen Profit 16 with a separate GARCH/GJR-GARCH agreement policy. "
@@ -1026,6 +1040,8 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
                 "first":{"type":"string","format":"date"},
                 "last":{"type":"string","format":"date"},
                 "bot":{"type":"string","minLength":1,"maxLength":140,"description":"Exact bot ID in comparison mode."},
+                "compact": {"type":"boolean","default":True,"description":"For a backtestId read, true (default) returns the compact summary — backtestId, bot, symbols, window, totalReturn, pnl, maxDrawdown, trades, metrics and costs — and omits equity, orders, fills and decisions. False returns the full retained simulation. Use section to page omitted evidence without rerunning."},
+                "section": {"type":"string","enum":["equity","orders","fills","decisions"],"description":"With one backtestId, page the omitted evidence: returns the compact summary plus items, total, offset, limit and nextOffset."},
                 "offset": {"type":"integer","minimum":0,"description":"Use the returned nextOffset to read another page."},
             }, "additionalProperties": False},
             output_schema={"type": "object"}, handler=quant_result,

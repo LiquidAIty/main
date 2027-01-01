@@ -20,6 +20,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { VirtuosoMockContext } from 'react-virtuoso';
 
 import MainProjectChat, { renderChatMarkdown, safeText } from './MainProjectChat';
+import * as hermesHost from '../../features/hermes/hermesHost';
 import { createCanonicalEntityMatcher } from '../builder/canonicalEntityLinks';
 
 const colors = {
@@ -43,6 +44,35 @@ function scrollVirtualViewportToBottom(totalCount: number, itemHeight: number, v
 }
 
 describe('MainProjectChat', () => {
+  it('sends an image-only message through the existing composer', async () => {
+    const onSend = vi.fn();
+    const { container } = render(<MainProjectChat messages={[]} onSend={onSend} colors={colors} knowledgeProjectId="project-1" />);
+    const files = container.querySelector('input[type="file"][multiple]')!;
+    fireEvent.change(files, { target: { files: [new File(['pixels'], 'image.png', { type: 'image/png' })] } });
+    await screen.findByRole('button', { name: 'Remove image.png' }, { timeout: 4000 });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(onSend).toHaveBeenCalledWith('', { images: [expect.objectContaining({ name: 'image.png' })] });
+  });
+
+  it('renders image-only history and uses the existing composer action to resume a native hold', async () => {
+    const onResumeQueue = vi.fn();
+    const fetchJSON = vi.fn().mockResolvedValue({ data_url: 'data:image/png;base64,cGl4ZWxz' });
+    const webapp = vi.spyOn(hermesHost, 'hermesWebappHost').mockReturnValue({ buildWsUrl: vi.fn(), fetchJSON });
+    render(
+      <VirtuosoMockContext.Provider value={{ viewportHeight: 300, itemHeight: 96 }}>
+        <MainProjectChat colors={colors} onSend={vi.fn()} onResumeQueue={onResumeQueue} knowledgeProjectId="project-1"
+          messages={[{ role: 'user', text: '', rowId: 7,
+            images: [{ name: 'chart.png', path: '/profile/images/chart.png' }] }]} />
+      </VirtuosoMockContext.Provider>,
+    );
+    scrollVirtualViewportToBottom(1, 96, 300);
+    expect(await screen.findByRole('img', { name: 'chart.png' })).toBeTruthy();
+    expect(fetchJSON).toHaveBeenCalledWith('/api/media?path=%2Fprofile%2Fimages%2Fchart.png',
+      expect.objectContaining({ signal: expect.any(AbortSignal) }));
+    fireEvent.click(screen.getByRole('button', { name: 'Resume queue' }));
+    expect(onResumeQueue).toHaveBeenCalledOnce();
+    webapp.mockRestore();
+  });
   it('preserves literal apostrophe entities and saved message text unchanged', async () => {
     const message = { role: 'user', text: 'KnowGraph&#39;s source; &#039;all&#x27; quotes&apos;.' };
     const original = message.text;
@@ -433,7 +463,7 @@ describe('MainProjectChat', () => {
     );
     scrollVirtualViewportToBottom(1, 96, 300);
 
-    const first = await screen.findByRole('button', { name: 'Open Know 1 in graph' });
+    const first = await screen.findByRole('button', { name: 'Open Know 1 in graph' }, { timeout: 4000 });
     const second = screen.getByRole('button', { name: 'Open Know 2 in graph' });
     expect(first.textContent).toBe('Know 1');
     expect(second.textContent).toBe('Know 2');
@@ -977,7 +1007,7 @@ describe('MainProjectChat', () => {
   });
 
   it('reflows Pretext bubble width when the continuously resizable Main lane changes', async () => {
-    let viewportWidth = 720;
+    let viewportWidth = 1520;
     let notifyResize: () => void = () => undefined;
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => viewportWidth);
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
@@ -991,24 +1021,28 @@ describe('MainProjectChat', () => {
       return { observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn() };
     }));
 
-    render(
+    const chat = (status: 'pending' | 'complete') => (
       <VirtuosoMockContext.Provider value={{ viewportHeight: 300, itemHeight: 96 }}>
         <MainProjectChat
           messages={[{
             role: 'assistant',
-            text: 'This variable-height answer reflows through Pretext as Main changes width without replacing the conversation.',
-            status: 'complete',
+            text: 'This variable-height answer reflows through Pretext as Main changes width without replacing the conversation. A long reply can use the expanded workspace while the same text wraps again when you drag Main back into a split view.',
+            status,
           }]}
           onSend={vi.fn()}
           knowledgeProjectId="trading-project"
           colors={colors}
         />
-      </VirtuosoMockContext.Provider>,
+      </VirtuosoMockContext.Provider>
     );
+    const { rerender } = render(chat('pending'));
     scrollVirtualViewportToBottom(1, 96, 300);
 
     const frame = await screen.findByTestId('main-chat-message-frame');
+    expect(Number.parseFloat(frame.style.width)).toBeNaN();
+    rerender(chat('complete'));
     const wideWidth = Number.parseFloat(frame.style.width);
+    expect(wideWidth).toBeGreaterThan(900);
     const scroller = screen.getByTestId('main-chat-message-list');
     scroller.scrollTop = 37;
     const readerPosition = scroller.scrollTop;

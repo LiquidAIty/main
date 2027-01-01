@@ -1445,6 +1445,7 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
           onVoiceStart={mainChat.startVoice}
           onVoiceStop={mainChat.stopVoice}
           onStop={mainChat.stop}
+          onResumeQueue={mainChat.queueHeld ? mainChat.resumeQueue : undefined}
           pendingRequest={hermesBound ? mainChat.pendingRequest : undefined}
           onApproval={mainChat.answerApproval}
           onClarify={mainChat.answerClarify}
@@ -1826,6 +1827,7 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
           workspace={workspaceView === 'quant' || workspaceView === 'designer' ? workspaceView : 'trading'}
           forecastCard={workspaceView === 'quant' ? quantCard : forecastCard ?? quantCard}
           onSaveConfiguration={tradingCard ? configuration => handleSaveCardConfiguration(tradingCard.id, configuration) : undefined}
+          onOpenTradingInspector={() => setInspectorDrawerOpen(true)}
         />
       }
       worldviewSurface={

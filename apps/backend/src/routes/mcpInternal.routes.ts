@@ -29,7 +29,12 @@ import { materializeCardEditor } from './builderIdd.routes';
 import { configureCodeCategories, notifyGraphServiceReady, notifyThinkGraphChanged, requestWorldViewAction } from './thinkGraph.routes';
 import { pool } from '../db/pool';
 import { mediaWikiEditPage, mediaWikiReadMedia, mediaWikiReadPage, mediaWikiUpload } from '../services/mediaWikiClient';
-import { isProjectCanvasMedia, validCreativeLayout } from './creativeCanvas.routes';
+import {
+  deleteCreativeCanvasItem,
+  isProjectCanvasMedia,
+  reorderCreativeCanvasFrame,
+  validCreativeLayout,
+} from './creativeCanvas.routes';
 import {
   exactStrings,
   objectRecord,
@@ -321,10 +326,14 @@ mcpInternalRoutes.post('/creative-canvas', async (req, res) => {
       next.objects.push({...source, ...placement, pageKey:placement.id,
         height:source.height * placement.width / source.width});
     } else if(action==='transform'){
-      const selectionType=args.type;const collection=selectionType==='frame'?next.frames:selectionType==='object'?next.objects:null;const target=collection?.find((item:any)=>item.id===id);if(!target||!args.patch||typeof args.patch!=='object'||Object.keys(args.patch).some(key=>!['x','y','width','height','rotation','frameId','parentId','name','inPresentation','seconds','caption','transition'].includes(key))||Object.values(args.patch).some(value=>typeof value==='number'&&!Number.isFinite(value)))return res.status(400).json({ok:false,error:'creative_canvas_transform_invalid'});
+      const selectionType=args.type;const collection=selectionType==='frame'?next.frames:selectionType==='object'?next.objects:null;const target=collection?.find((item:any)=>item.id===id);if(!target||!args.patch||typeof args.patch!=='object'||Object.keys(args.patch).some(key=>!['x','y','width','height','rotation','frameId','parentId','name','inPresentation','seconds','caption','transition','font','fontSize','color','bold','italic','align'].includes(key))||Object.values(args.patch).some(value=>typeof value==='number'&&!Number.isFinite(value)))return res.status(400).json({ok:false,error:'creative_canvas_transform_invalid'});
       if(selectionType==='frame'&&args.patch.parentId!==undefined&&args.patch.parentId!==null){if(args.patch.parentId===id||!next.frames.some((f:any)=>f.id===args.patch.parentId))return res.status(400).json({ok:false,error:'creative_canvas_parent_invalid'});let ancestor=next.frames.find((f:any)=>f.id===args.patch.parentId);while(ancestor?.parentId){if(ancestor.parentId===id)return res.status(400).json({ok:false,error:'creative_canvas_parent_cycle'});ancestor=next.frames.find((f:any)=>f.id===ancestor.parentId)}}
       if(selectionType==='object'&&args.patch.frameId!==undefined&&args.patch.frameId!==null&&!next.frames.some((f:any)=>f.id===args.patch.frameId))return res.status(400).json({ok:false,error:'creative_canvas_parent_invalid'});
       Object.assign(target,args.patch);
+    } else if(action==='reorder_frame'){
+      if(!reorderCreativeCanvasFrame(next,id,args.index))return res.status(400).json({ok:false,error:'creative_canvas_frame_order_invalid'});
+    } else if(action==='delete'){
+      if(!deleteCreativeCanvasItem(next,String(args.type||''),id))return res.status(400).json({ok:false,error:'creative_canvas_delete_invalid'});
     } else if(action==='connect'){
       const wire=args.wire;if(!wire||typeof wire.id!=='string'||!/^[A-Za-z0-9-]{1,80}$/.test(wire.id)||wire.source===wire.target||!['blue','orange'].includes(wire.color))return res.status(400).json({ok:false,error:'creative_canvas_wire_invalid'});
       if(wire.color==='blue'&&(!next.objects.some((o:any)=>o.id===wire.source&&o.frameId&&o.frameId===next.objects.find((x:any)=>x.id===wire.target)?.frameId)||!Number.isSafeInteger(wire.order)))return res.status(400).json({ok:false,error:'creative_canvas_blue_wire_invalid'});

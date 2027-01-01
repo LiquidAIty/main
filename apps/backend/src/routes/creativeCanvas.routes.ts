@@ -41,6 +41,49 @@ export function isProjectCanvasMedia(projectId: string, mediaName: unknown): med
   return typeof mediaName === 'string' && new RegExp('^canvas-' + prefix + '-[a-z0-9-]{1,80}\\.(png|jpg|webp|gif|pdf)$', 'i').test(mediaName);
 }
 
+export function reorderCreativeCanvasFrame(layout: any, id: string, index: unknown): boolean {
+  if (typeof index !== 'number' || !Number.isSafeInteger(index) || index < 0 || index >= layout.frames.length) return false;
+  const current = layout.frames.findIndex((frame: any) => frame.id === id);
+  if (current < 0) return false;
+  const [frame] = layout.frames.splice(current, 1);
+  layout.frames.splice(index, 0, frame);
+  return true;
+}
+
+export function deleteCreativeCanvasItem(layout: any, type: string, id: string): boolean {
+  if (type === 'frame') {
+    if (!layout.frames.some((frame: any) => frame.id === id)) return false;
+    const removed = new Set([id]);
+    let expanded = true;
+    while (expanded) {
+      expanded = false;
+      for (const frame of layout.frames) {
+        if (frame.parentId && removed.has(frame.parentId) && !removed.has(frame.id)) {
+          removed.add(frame.id);
+          expanded = true;
+        }
+      }
+    }
+    for (const object of layout.objects) if (object.frameId && removed.has(object.frameId)) removed.add(object.id);
+    layout.frames = layout.frames.filter((frame: any) => !removed.has(frame.id));
+    layout.objects = layout.objects.filter((object: any) => !removed.has(object.id));
+    layout.wires = layout.wires.filter((wire: any) => !removed.has(wire.source) && !removed.has(wire.target));
+    return true;
+  }
+  if (type === 'object') {
+    if (!layout.objects.some((object: any) => object.id === id)) return false;
+    layout.objects = layout.objects.filter((object: any) => object.id !== id);
+    layout.wires = layout.wires.filter((wire: any) => wire.source !== id && wire.target !== id);
+    return true;
+  }
+  if (type === 'wire') {
+    if (!layout.wires.some((wire: any) => wire.id === id)) return false;
+    layout.wires = layout.wires.filter((wire: any) => wire.id !== id);
+    return true;
+  }
+  return false;
+}
+
 export function validCreativeLayout(layout: any): boolean {
   return !(!layout || !Array.isArray(layout.frames)
     || !Array.isArray(layout.objects) || !Array.isArray(layout.wires)

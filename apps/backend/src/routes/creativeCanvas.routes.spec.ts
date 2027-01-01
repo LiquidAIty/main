@@ -10,7 +10,12 @@ import { afterEach, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ query: vi.fn(), authorize: vi.fn() }));
 vi.mock('../db/pool', () => ({ pool: { query: mocks.query } }));
 vi.mock('./projectAccess', () => ({ requireOwnedProject: mocks.authorize }));
-import router, { isProjectCanvasMedia, validCreativeLayout } from './creativeCanvas.routes';
+import router, {
+  deleteCreativeCanvasItem,
+  isProjectCanvasMedia,
+  reorderCreativeCanvasFrame,
+  validCreativeLayout,
+} from './creativeCanvas.routes';
 import { createHash } from 'node:crypto';
 
 async function request(init?: RequestInit) {
@@ -73,4 +78,40 @@ it('rejects stale revisions instead of overwriting another editor', async () => 
     body: JSON.stringify({ revision: 2, layout: { frames: [{ id: 'frame', name: 'Study', parentId: null, x: 1, y: 2, width: 100, height: 100, rotation: 0 }], objects: [], wires: [] } }) });
   expect(response.status).toBe(409);
   expect(mocks.query.mock.calls[0][1][0]).toBe('canonical');
+});
+
+it('reorders saved frames and rejects missing frames or invalid positions', () => {
+  const layout = { frames: [{ id: 'cover' }, { id: 'one' }, { id: 'two' }], objects: [], wires: [] };
+  expect(reorderCreativeCanvasFrame(layout, 'two', 0)).toBe(true);
+  expect(layout.frames.map(frame => frame.id)).toEqual(['two', 'cover', 'one']);
+  expect(reorderCreativeCanvasFrame(layout, 'missing', 0)).toBe(false);
+  expect(reorderCreativeCanvasFrame(layout, 'cover', -1)).toBe(false);
+  expect(reorderCreativeCanvasFrame(layout, 'cover', 3)).toBe(false);
+});
+
+it('deletes a frame subtree with attached objects and wires, preserving unrelated canvas content', () => {
+  const layout = {
+    frames: [{ id: 'cover' }, { id: 'report' }, { id: 'slide', parentId: 'report' }, { id: 'other' }],
+    objects: [
+      { id: 'cover-image', frameId: 'cover' },
+      { id: 'report-image', frameId: 'report' },
+      { id: 'slide-image', frameId: 'slide' },
+      { id: 'other-image', frameId: 'other' },
+    ],
+    wires: [
+      { id: 'report-link', source: 'report', target: 'slide' },
+      { id: 'other-link', source: 'cover', target: 'other' },
+      { id: 'other-wire', source: 'other-image', target: 'cover-image' },
+    ],
+  };
+  expect(deleteCreativeCanvasItem(layout, 'frame', 'report')).toBe(true);
+  expect(layout.frames.map(frame => frame.id)).toEqual(['cover', 'other']);
+  expect(layout.objects.map(object => object.id)).toEqual(['cover-image', 'other-image']);
+  expect(layout.wires.map(wire => wire.id)).toEqual(['other-link', 'other-wire']);
+  expect(deleteCreativeCanvasItem(layout, 'object', 'other-image')).toBe(true);
+  expect(layout.wires.map(wire => wire.id)).toEqual(['other-link']);
+  expect(deleteCreativeCanvasItem(layout, 'wire', 'other-link')).toBe(true);
+  expect(layout.frames.map(frame => frame.id)).toEqual(['cover', 'other']);
+  expect(deleteCreativeCanvasItem(layout, 'object', 'missing')).toBe(false);
+  expect(deleteCreativeCanvasItem(layout, 'unsupported', 'cover')).toBe(false);
 });

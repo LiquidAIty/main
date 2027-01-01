@@ -1,6 +1,6 @@
 /**
  * Entity: Main Chat
- * Relationship: Projects Hermes transcript display rows with the same hidden, machine-notice, and agent-message rules as Hermes Desktop, without showing batched gateway-only text as a human message.
+ * Relationship: Projects Hermes display rows, including native image references, hidden rows, and attributed machine notices.
  */
 
 // Kept in the same order and shape as Hermes Desktop's chat-message hydration.
@@ -155,6 +155,7 @@ export function hermesAsyncResultBody(content: string): string | undefined {
 export type HermesDisplayProjection = {
   role: string;
   text: string;
+  images?: { name: string; path?: string; dataUrl?: string }[];
   displayKind?: string;
   asyncResult?: string;
 };
@@ -183,12 +184,23 @@ export function projectHermesDisplayRow(row: {
   // notice (which would then replace their message in the transcript).
   const humanBatch = row.role === 'user' && content !== rawContent;
   if (row.role === 'user' && LEGACY_HEARTBEAT_ROW_RE.test(content.trim())) return null;
-  if (!content.trim()) return null;
+  const images: NonNullable<HermesDisplayProjection['images']> = [];
+  // Hermes emits a full directive line, with optional quotes around a path containing spaces.
+  const caption = row.role === 'user' ? content.replace(
+    /^@image:(?:`([^`\r\n]+)`|"([^"\r\n]+)"|'([^'\r\n]+)'|([^\s`"']+))[ \t]*\r?$(?:\n)?/gm,
+    (_line, backtick, doubleQuote, singleQuote, bare) => {
+      const path = backtick ?? doubleQuote ?? singleQuote ?? bare;
+      images.push({ path, name: path.split(/[\\/]/).at(-1) || 'Image attachment' });
+      return '';
+    },
+  ) : content;
+  if (!content.trim() && !images.length) return null;
   const machineNotice = HERMES_MACHINE_NOTICE_DISPLAY_KINDS.has(displayKind) && !humanBatch;
   if (!machineNotice && row.role !== 'user' && row.role !== 'assistant' && row.role !== 'system') {
     return null;
   }
-  const text = machineNotice ? hermesTimelineDisplayText(displayKind, content, metadata) : content;
+  const text = machineNotice ? hermesTimelineDisplayText(displayKind, content, metadata)
+    : images.length ? caption.replace(/^\[screenshot\]\r?(?:\n|$)/gm, '').trimEnd() : content;
   const asyncResult = !machineNotice ? undefined
     : displayKind === 'process_complete' || displayKind === 'async_delegation_complete'
       ? hermesAsyncResultBody(content)
@@ -198,6 +210,7 @@ export function projectHermesDisplayRow(row: {
   return {
     role: machineNotice ? 'system' : row.role,
     text,
+    ...(images.length ? { images } : {}),
     ...(machineNotice && displayKind ? { displayKind } : {}),
     ...(asyncResult ? { asyncResult } : {}),
   };

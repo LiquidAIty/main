@@ -63,6 +63,7 @@ vi.mock('../features/agentbuilder/state/useAgentBuilderSelection', () => ({ defa
 }) }));
 vi.mock('../features/agentbuilder/state/useAgentBuilderKnowledgeGraphs', () => ({ default: () => ({
   projections: { thinkgraph: { nodes: [], edges: [] }, knowgraph: { nodes: [], edges: [] } },
+  clearDeepthought: noop,
 }) }));
 vi.mock('../features/agentbuilder/core/useAgentBuilderWorkspaceLayout', () => ({ default: () => ({}) }));
 vi.mock('../features/agentbuilder/core/AgentBuilderWorkspace', () => ({
@@ -104,7 +105,7 @@ it('keeps saved Main history and submission when completing and sending a connec
   vi.mocked(useHermesMainChat).mockImplementation((_projectId, profile) => ({
     messages: [{ role: 'assistant', text: profile === 'owner-main-profile' ? 'Main history' : 'Target history' }],
     send: profile === 'owner-main-profile' ? mainSend : targetSend,
-    busy: false, historyLoading: false, error: null, voiceError: null, voicePhase: 'idle',
+    busy: false, queueHeld: false, resumeQueue: vi.fn(), historyLoading: false, error: null, voiceError: null, voicePhase: 'idle',
     captureEnabled: true, changeCapture: vi.fn(), savingCapture: false,
     messageTimeline: null,
     pendingRequest: pendingRequests[0], startVoice: vi.fn(), stopVoice: vi.fn(), stop: vi.fn(),
@@ -130,7 +131,7 @@ it('keeps saved Main history and submission when completing and sending a connec
   const body = '@KnowGraph exact task\nkeep literal';
   fireEvent.change(input, { target: { value: body } });
   fireEvent.keyDown(input, { key: 'Enter' });
-  await waitFor(() => expect(mainSend).toHaveBeenCalledExactlyOnceWith(body));
+  await waitFor(() => expect(mainSend).toHaveBeenCalledExactlyOnceWith(body, undefined));
   expect(targetSend).not.toHaveBeenCalled();
   expect(screen.getByText('Main history')).toBeTruthy();
   for (const call of vi.mocked(useHermesMainChat).mock.calls) {
@@ -144,7 +145,8 @@ it('keeps a saved but disconnected Project out of the installation Bot Chat', ()
   hermesBound = false;
   const pendingRequests: HermesChatRequest[] = [];
   vi.mocked(useHermesMainChat).mockImplementation(() => ({
-    messages: [{role:'assistant',text:'Prior Project text'}], send: vi.fn(), busy: false, historyLoading: false, error: null,
+    messages: [{role:'assistant',text:'Prior Project text'}], send: vi.fn(), busy: false,
+    queueHeld: false, resumeQueue: vi.fn(), historyLoading: false, error: null,
     voiceError: null, voicePhase: 'idle', captureEnabled: true, changeCapture: vi.fn(),
     savingCapture: false, messageTimeline: null, pendingRequest: pendingRequests[0], startVoice: vi.fn(),
     stopVoice: vi.fn(), stop: vi.fn(), answerApproval: vi.fn(), answerClarify: vi.fn(), cancelRequest: vi.fn(),
@@ -159,7 +161,7 @@ it('keeps a saved but disconnected Project out of the installation Bot Chat', ()
 it('isolates two Projects with the same Main Card ID while retaining each unsent draft', () => {
   const pendingRequests: HermesChatRequest[] = [];
   vi.mocked(useHermesMainChat).mockImplementation(() => ({
-    messages: [], send: vi.fn(), busy: false, historyLoading: false, error: null,
+    messages: [], send: vi.fn(), busy: false, queueHeld: false, resumeQueue: vi.fn(), historyLoading: false, error: null,
     voiceError: null, voicePhase: 'idle', captureEnabled: true, changeCapture: vi.fn(),
     savingCapture: false, messageTimeline: null, pendingRequest: pendingRequests[0], startVoice: vi.fn(),
     stopVoice: vi.fn(), stop: vi.fn(), answerApproval: vi.fn(), answerClarify: vi.fn(), cancelRequest: vi.fn(),

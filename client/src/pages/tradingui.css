@@ -30,14 +30,15 @@
   align-items: center;
   gap: 12px;
   border-bottom: 1px solid #1f2937;
-  padding: 0 10px;
+  padding: 0 20px;
+  background: #08171b;
 }
 
 .trading-tabs {
   display: flex;
   min-width: 0;
   overflow-x: auto;
-  gap: 16px;
+  gap: 32px;
 }
 
 .trading-tabs button {
@@ -45,15 +46,16 @@
   background: transparent;
   border: 0;
   border-bottom: 2px solid transparent;
-  padding: 12px 0 10px;
+  padding: 12px 2px 10px;
   color: #94a3b8;
   font: inherit;
+  font-size: 16px;
   cursor: pointer;
 }
 
 .trading-tabs button[aria-selected="true"] {
-  color: #72d7c7;
-  border-bottom-color: #72d7c7;
+  color: #71e3e5;
+  border-bottom-color: #71cdd1;
 }
 
 .trading-toolbar-actions {
@@ -76,27 +78,23 @@
 .trading-layout {
   display: flex;
   flex-direction: row;
-  padding: 12px;
-  gap: 12px;
+  min-height: 0;
+  overflow: hidden;
 }
 
-.trading-content { min-width: 0; }
+.trading-content { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .trading-market-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 6px 10px; border-bottom: 1px solid #1f2937; }
 .trading-market-controls label { display: flex; align-items: center; gap: 6px; color: #a7b5c4; font-size: 12px; }
 .trading-market-controls input { width: 88px; }
 .trading-market-controls button, .trading-market-controls input, .trading-market-controls select, .trading-chart-status button { background: #101b27; color: #e5e7eb; border: 1px solid #344658; border-radius: 5px; padding: 5px 8px; }
 .trading-main-chart { height: 100%; min-height: 0; }
-.trading-assignment-chart { flex:1; min-height:0; }
 .portfolio-exposure-tile:is([aria-pressed=true],:focus-visible) { outline: 2px solid #a5ece6; outline-offset: -2px; z-index: 1; }
 .trading-native-chart { display: flex; flex-direction: column; height: 100%; width: 100%; min-height: 0; }
 .trading-native-chart .forecast-price-view { flex: 1; height: auto; min-height: 0; }
 .trading-chart-status { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 8px; color: #a7b5c4; font-size: 11px; }
 .trading-chart-status [role=alert] { color: #fb7185; }
 .trading-workspace [hidden] { display: none; }
-.trading-layout-forecast { padding: 0; gap: 0; }
-.trading-forecast-content, .trading-forecast-section { display: flex; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
-.trading-forecast-stack { flex-direction: column; }
-.trading-forecast-stack > .kronos-panel { flex: 1; min-height: 0; }
+.trading-forecast-section { display: flex; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
 .trading-workspace .lab-pull-handle { position: relative; display: flex; align-items: center; justify-content: center; margin: 0; cursor: ns-resize; touch-action: none; user-select: none; }
 .trading-workspace .lab-pull-handle span { width: 54px; height: 4px; border-radius: 3px; background: #60838a; }
 .trading-workspace .lab-pull-handle:is(:hover,:focus-visible,:active) span { background: #8cd8d4; }
@@ -196,6 +194,7 @@
 .trader-bots-view { flex: 1; min-height: 0; min-width: 0; }
 .trader-bots-view .trader-bots-toolbar { order: -2; flex: none; }
 .trader-bots-results { flex: 1; min-height: 0; max-height: none; overflow: auto; }
+.trader-bots-view > .options-table-wrap.lab-results { flex: 1 1 0; min-height: 0; max-height: none; overflow: auto; }
 .trader-bots-view .bot-selection-column { text-align: center; }
 .trader-bots-view [data-column=control] { text-align: center; }
 .trader-bots-view .bot-ticker-mark { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-inline-end: 6px; vertical-align: 0; }
@@ -237,18 +236,13 @@
 .options-ideas caption { padding: 8px 0 4px; color: #b4c6d4; }
 .options-passage a { color: #8ce1d4; text-decoration: underline; }
 .options-passage blockquote { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; color: #a7b5c4; }
-.portfolio-view { display: flex; flex-direction: column; gap: 12px; padding: 12px; height: 100%; min-height: 0; }
+.portfolio-view { display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: hidden; }
 .portfolio-view > .options-status { margin: 0; }
-.portfolio-exposure { border: 1px solid #2b3e4a; border-radius: 8px; background: #0e1b24; padding: 10px 12px; display: flex; flex-direction: column; min-height: 0; flex: 1; }
-.portfolio-exposure h3 { margin: 0; font-size: 15px; font-weight: 650; }
-.portfolio-overview { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-.portfolio-overview > * { min-width: 0; }
+.portfolio-exposure { display: flex; flex-direction: column; min-height: 0; flex: 1; overflow: hidden; }
 .trading-split-layout { display:grid; grid-template-columns:minmax(0,1fr); flex:1; min-width:0; min-height:0; overflow:hidden; }
 .trading-split-layout > * { min-width:0; min-height:0; }
-.portfolio-top { min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 12px; }
-.portfolio-top-review { overflow: hidden; }
-.portfolio-top-review .portfolio-overview { flex: 1; }
-.portfolio-sheet { min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+.portfolio-top { flex: 1; min-height: 0; min-width: 0; overflow: hidden; display: flex; flex-direction: column; }
+.portfolio-sheet { flex: 1; min-height: 0; min-width: 0; overflow: hidden; display: flex; flex-direction: column; }
 .portfolio-sheet > .trader-bots-sheet { flex: 1; min-height: 0; }
 .portfolio-capital {
   display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
@@ -271,7 +265,7 @@
 .portfolio-exposure-tile :is(strong,span) { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; max-width: 100%; }
 .portfolio-exposure-tile span { font-size: 12px; font-variant-numeric: tabular-nums; }
 .portfolio-exposure-tile small { font-size: 10px; opacity: .78; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.portfolio-exposure > p { margin: 8px 0 0; font-size: 12px; color: #b4c6d4; }
+.portfolio-exposure > p { margin: 0; padding: 10px 12px 0; font-size: 12px; color: #b4c6d4; }
 .portfolio-plans { margin: 0 0 8px; border: 1px solid #2b3e4a; border-radius: 8px; background: #0e1b24; padding: 12px; }
 .portfolio-plans > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
 .portfolio-plans h3 { margin: 0; font-size: 15px; }
@@ -301,10 +295,6 @@
 .options-plan-actions { margin-top: 10px; }
 .options-plan-actions button + button { margin-inline-start: 6px; }
 .options-plan-actions textarea { display: block; width: 100%; min-height: 78px; margin: 6px 0; }
-.trading-workspace:has(.kronos-panel) .trading-toolbar { background: #08171b !important; padding: 0 20px; }
-.trading-workspace:has(.kronos-panel) .trading-tabs { gap: 32px; }
-.trading-workspace:has(.kronos-panel) .trading-tabs button { font-size: 16px; padding: 12px 2px 10px; }
-.trading-workspace:has(.kronos-panel) .trading-tabs button[aria-selected=true] { color: #71e3e5; border-bottom-color: #71cdd1; }
 .kronos-panel { position: relative; display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; overflow: auto; container-type: size; color: #dce7e9; background: #071519; }
 .kronos-panel input, .kronos-panel select, .kronos-panel button { background: #101f24; color: #dce7e9; border: 1px solid #3a5158; border-radius: 6px; padding: 6px 9px; font: inherit; max-width: 100%; }
 .kronos-panel button { cursor: pointer; }
@@ -347,7 +337,8 @@
 @container trading (max-width: 700px) {
   .forecast-topbar { gap: 6px; padding: 6px 8px; }
   .forecast-price-view { padding: 0 8px; }
-  .trading-workspace:has(.kronos-panel) .trading-toolbar { padding: 0 8px; }
+  .trading-toolbar { padding: 0 8px; }
+  .trading-tabs { gap: 22px; }
 }
 @container trading (max-width: 600px) {
   .forecast-topbar { justify-content: flex-end; }
@@ -514,9 +505,6 @@
 .wb-quant-full .wb-results { padding: 0; }
 .wb-quant-full .saved-chart-results:not([hidden]) { padding: 0; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 
-/* Keep the Quant tab bar and its two compact chart rows thin without moving panels. */
-.trading-workspace[data-testid="quant-workspace"] .trading-toolbar { padding: 0 12px; }
-.trading-workspace[data-testid="quant-workspace"] .trading-tabs { gap: 22px; }
-.trading-workspace[data-testid="quant-workspace"] .trading-tabs button { font-size: 13px; padding: 5px 1px 4px; }
+/* Keep the two compact chart rows thin without shrinking the shared tab bar. */
 .wb-quant-full > .forecast-topbar { padding: 3px 10px; gap: 5px; }
 .kronos-panel.wb-quant-full > .forecast-topbar :is(button, input, select) { padding: 3px 6px; font-size: 12px; }

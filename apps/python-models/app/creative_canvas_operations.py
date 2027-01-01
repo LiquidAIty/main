@@ -133,6 +133,9 @@ def creative_canvas_operation_definitions(external: frozenset[str]) -> list[Oper
                          "For create_text supply object with id, type=text, pageKey equal to id, frameId, x, y, width, height, rotation, font, fontSize, color, bold, italic and align. "
                          "For example use rotation 0, font Inter, fontSize 18, color #f1eee7, bold false, italic false and align left. "
                          "After creating the object, save its text with creative_canvas.write_content using that exact pageKey. "
+                         "For transform pass type=object with id and patch containing geometry or editable text style fields font, fontSize, color, bold, italic and align. "
+                         "Use action=reorder_frame with id and a zero-based index to move a saved frame. "
+                         "Use action=delete with type=frame, object or wire and id. Deleting a frame also removes its nested frames, their objects and any wires touching removed items; authored page content is not deleted. "
                          "For reuse_media pass id of an existing image or PDF and object with id, frameId, x, y, width and rotation. Height follows the original ratio. "
                          "place_book displays a read-only Candidate Book chart. Supply object with id, frameId, x, y, width, height, rotation, "
                          "symbol and bookId (saved forecast UUID, or null to follow the latest saved Book). "
@@ -141,10 +144,10 @@ def creative_canvas_operation_definitions(external: frozenset[str]) -> list[Oper
                          "with workspaceImage relative to the authorized Project checkout. Use the returned mediaName with import_media. "
                          "x and y are local to the parent frame's top-left corner. Only top-level items use paper coordinates. "
                          "Pass the current canvas revision; conflicts are returned instead of overwriting edits. Canvas wires never write knowledge graphs or Card topology."),
-            parameters_schema={"type":"object","properties":{"projectId":{"type":"string"},"deckId":{"type":"string"},"action":{"type":"string","enum":["create_frame","create_text","create_svg","create_diagram","reuse_media","upload_image","import_media","place_book","transform","connect"]},"expectedRevision":{"type":"integer","minimum":0},"workspaceImage":{"type":"string","maxLength":1024},"frame":{"type":"object"},"object":{"type":"object"},"type":{"type":"string","enum":["frame","object"]},"id":{"type":"string"},"patch":{"type":"object"},"wire":{"type":"object"}},"required":["action","expectedRevision"],"additionalProperties":False},
+            parameters_schema={"type":"object","properties":{"projectId":{"type":"string"},"deckId":{"type":"string"},"action":{"type":"string","enum":["create_frame","create_text","create_svg","create_diagram","reuse_media","upload_image","import_media","place_book","transform","reorder_frame","delete","connect"]},"expectedRevision":{"type":"integer","minimum":0},"workspaceImage":{"type":"string","maxLength":1024},"frame":{"type":"object"},"object":{"type":"object"},"type":{"type":"string","enum":["frame","object","wire"]},"id":{"type":"string"},"index":{"type":"integer","minimum":0},"patch":{"type":"object"},"wire":{"type":"object"}},"required":["action","expectedRevision"],"additionalProperties":False},
             handler=creative_canvas_edit, available=True, publishers=external, access="write", namespace="main",
             grant_eligible=True, grant_profiles=frozenset({"builder"}),
-            annotations={"readOnlyHint":False,"destructiveHint":False,"idempotentHint":False,"openWorldHint":False},
+            annotations={"readOnlyHint":False,"destructiveHint":True,"idempotentHint":False,"openWorldHint":False},
             server_injected_arguments=frozenset({"projectId","deckId"}), dispatcher_context_arguments=context,
         ),
         OperationDefinition(

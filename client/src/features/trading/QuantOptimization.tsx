@@ -422,7 +422,7 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
   const asOf=useMemo(()=>throughDate(eligible,native.accounts,playback.through),[eligible,native.accounts,playback.through]);
   const studyScope=JSON.stringify([projectId,deckId,cardId,nativeMode?native.bundle?.id:studyId||annualProfile]);
   const studyPalette=useStudyPalette(surface?studyScope:undefined);
-  const candidates=useCandidates(studyScope,asOf,percentages,surface?native.timeline:undefined,playback,nativeMode?native.data:eligible);
+  const candidates=useCandidates(studyScope,asOf,percentages,surface?native.timeline:undefined,playback,nativeMode?native.data:eligible,!!candleBacktestsSlot);
   const previousSurface=useRef(surface);
   useEffect(()=>{
     if(surface!==previousSurface.current){
@@ -803,7 +803,6 @@ surface?[...Object.keys(native.metrics),...native.parameters].filter(k=>k!=='pro
             <input type="search" className="receipt-search" aria-label="Search results" value={candidates.search}
               placeholder="Ticker or bot" onChange={e=>candidates.setSearch(e.target.value)}/>
             <button type="button" disabled={!solution&&!candidates.selected.size} onClick={copyBacktest}>Copy</button>
-            <button type="button" onClick={candidates.toggleAll}>{candidates.included.length?'Deselect all':'Select all'}</button>
             {copyState&&<small role="status">{copyState}</small>}</>:
             <CandidateTools state={candidates}>{tableFilters}</CandidateTools>}
           {!candleBacktestsSlot&&!native.bundle?.matrix&&<small>{result.period[0]} – {native.bundle?.studies[0].definition.evolution?.validationStart?

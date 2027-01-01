@@ -215,8 +215,12 @@ def _integer_parameter(field, indicator):
     )
 
 
-def _used_rule_fields(indicator, rule):
-    """Return only fields the executing indicator or daily-rule branch consumes."""
+def _used_rule_fields(indicator, rule, *, generic=False):
+    """Return only fields the executing indicator or daily-rule branch consumes.
+
+    ``generic`` is set for saved Project strategy definitions, whose rules may name any
+    registered daily-rule indicator: those read their lookback fields and, when set, a level.
+    """
     if indicator in DAILY_RULES:
         used = [] if indicator in FIXED_LOOKBACK_RULES else ['length']
         if DAILY_RULES[indicator][3] != 0:
@@ -235,7 +239,16 @@ def _used_rule_fields(indicator, rule):
         return ['length'] + (['level'] if rule.get('level', 0) != 0 else [])
     if indicator in ('donchian', 'obv'):
         return ['length']
-    return []
+    if not generic:
+        return []
+    used = ['length'] if (rule.get('length') or 0) >= 2 else []
+    if (rule.get('fastLength') or 0) >= 2:
+        used.append('fastLength')
+    if (rule.get('signalLength') or 0) >= 2:
+        used.append('signalLength')
+    if rule.get('level') not in (None, 0, 0.0):
+        used.append('level')
+    return used
 
 
 def _parameter_bounds(indicator, field, default):
@@ -255,7 +268,7 @@ def _template_parameter_fields(bot, template=None):
         value = template.get(group) or {}
         for index, rule in enumerate(value.get('rules', []) if isinstance(value, dict) else value):
             indicator = rule['indicator']
-            for field in _used_rule_fields(indicator, rule):
+            for field in _used_rule_fields(indicator, rule, generic=template is not None and str(bot).startswith('custom_')):
                 occurrences.setdefault(field, []).append(
                     (group, index, field, rule[field], indicator)
                 )

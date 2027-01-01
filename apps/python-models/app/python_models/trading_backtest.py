@@ -611,6 +611,80 @@ def _public_backtest(row) -> dict:
             'sourceExecution': row['source_execution'], 'savedAt': row['created_at'].isoformat()}
 
 
+_BACKTEST_OMITTED_KEYS = ('equity', 'orders', 'fills', 'decisions', 'botSettings', 'parameters',
+                          'fundingAdjustments', 'reservationRejectedOrderIds', 'constituentWeights',
+                          'sources', 'inputSnapshotSha256', 'computeSeconds', 'dataCutoffExclusive',
+                          'startedAt', 'completedAt', 'brokerOrdersSubmitted', 'version', 'mode',
+                          'producerCardId', 'cardRevisionId', 'sourceExecution')
+
+
+def compact_backtest(payload: dict) -> dict:
+    """Small summary of one retained backtest with identity, metrics and P&L first.
+
+    The equity series and per-order records make a full result large enough to spill a Card's
+    tool output to a file the agent cannot read. This keeps the numbers an agent reports on
+    (backtestId, metrics, trades, P&L, drawdown, costs) and counts what it left out; read the
+    full simulation with compact=false."""
+    metrics = payload.get('metrics') if isinstance(payload.get('metrics'), dict) else {}
+    equity = payload.get('equity') if isinstance(payload.get('equity'), list) else []
+    fills = payload.get('fills') if isinstance(payload.get('fills'), list) else []
+    orders = payload.get('orders') if isinstance(payload.get('orders'), list) else []
+    initial = payload.get('initialCapital')
+    ending = payload.get('endingPortfolioValue')
+    pnl = (round(float(ending) - float(initial), 2)
+           if isinstance(initial, (int, float)) and isinstance(ending, (int, float)) else None)
+    drawdown = metrics.get('max_drawdown', metrics.get('maxDrawdown'))
+    return {
+        'backtestId': payload.get('backtestId'),
+        'bot': payload.get('bot'),
+        'symbols': payload.get('symbols'),
+        'start': payload.get('start'),
+        'endExclusive': payload.get('endExclusive'),
+        'totalReturn': metrics.get('total_return', metrics.get('totalReturn')),
+        'pnl': pnl,
+        'maxDrawdown': drawdown,
+        'trades': len(fills),
+        'metrics': metrics,
+        'initialCapital': initial,
+        'endingPortfolioValue': ending,
+        'orderCount': len(orders),
+        'equityPoints': len(equity),
+        'equityFirst': equity[0] if equity else None,
+        'equityLast': equity[-1] if equity else None,
+        'engine': payload.get('engine'),
+        'costs': payload.get('costs'),
+        'limitations': payload.get('limitations'),
+        'savedAt': payload.get('savedAt'),
+        'detailOmitted': sorted(key for key in _BACKTEST_OMITTED_KEYS if key in payload),
+        'detailSections': {key: len(payload.get(key) or []) if isinstance(payload.get(key), list) else 0
+                           for key in ('equity', 'orders', 'fills', 'decisions')},
+    }
+
+
+def backtest_section(payload: dict, section: str, offset: int, limit: int) -> dict:
+    """Return the compact identity and metrics plus one bounded page of saved evidence."""
+    if section not in ('equity', 'orders', 'fills', 'decisions'):
+        raise ApplicationToolError('backtest_section_invalid')
+    if type(offset) is not int or offset < 0 or type(limit) is not int or not 1 <= limit <= 40:
+        raise ApplicationToolError('backtest_page_invalid')
+    rows = payload.get(section)
+    rows = rows if isinstance(rows, list) else []
+    page = compact_backtest(payload)
+    page.update(section=section, offset=offset, limit=limit, total=len(rows),
+                items=rows[offset:offset + limit],
+                nextOffset=offset + limit if offset + limit < len(rows) else None)
+    return page
+
+
+def _saved_strategy_inputs(saved: dict):
+    """Return the executable engine, settings and optional rule strategy for a saved bot."""
+    from app.python_models.workbench_bots import BotSettings
+    if saved.get('baseBot') and isinstance(saved.get('settings'), dict):
+        return saved['baseBot'], BotSettings.model_validate(saved['settings']), None
+    rules = StrategyRules.model_validate(saved['template'])
+    return 'custom_indicator', BotSettings(strategy=rules), rules
+
+
 def _run_and_retain(project_id, deck_id, card_id, execution, bot, symbols, start, end,
                     capital, fee_bps, slippage_per_share, *, forecast_id=None, path_index=None, historical_id=None,
                     ticker_id=None, optimization_study=None, optimization_solution=None, ticker_forecast=None) -> dict:
@@ -693,6 +767,7 @@ def _run_and_retain(project_id, deck_id, card_id, execution, bot, symbols, start
             raise ApplicationToolError('Historical control extends beyond the forecast information cutoff.')
     optimized=None
     settings=None
+    saved_rules=None
     allocation=None
     if optimization_study:
         from app.python_models.trading_forward_scenarios import validated_native_solution
@@ -705,9 +780,7 @@ def _run_and_retain(project_id, deck_id, card_id, execution, bot, symbols, start
         allocation=optimized['baseAllocationPercent']
         run_inputs['bot']=optimized['engine']
     elif saved is not None:
-        from app.python_models.workbench_bots import BotSettings
-        settings=BotSettings(strategy=StrategyRules.model_validate(saved['template']))
-        run_inputs['bot']='custom_indicator'
+        run_inputs['bot'], settings, saved_rules = _saved_strategy_inputs(saved)
     if historical_id:
         with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
             cursor.execute("""SELECT snapshot FROM ag_catalog.trading_lifecycle_runs
@@ -724,7 +797,9 @@ def _run_and_retain(project_id, deck_id, card_id, execution, bot, symbols, start
         if optimized:
             result.update(bot=bot,optimizationSource=optimized)
         elif saved is not None:
-            result.update(bot=bot,strategy=StrategyRules.model_validate(saved['template']).model_dump(mode='json'))
+            result.update(bot=bot)
+            if saved_rules is not None:
+                result['strategy']=saved_rules.model_dump(mode='json')
     if (len(names)==1 and inputs and inputs[0].get('bars') and
             {'fills','start','endExclusive','initialCapital','endingPortfolioValue','costs'}.issubset(result)
             and all('high' in row and 'low' in row for row in inputs[0]['bars'])):
@@ -875,7 +950,8 @@ def read_backtest(project_id: str, deck_id: str, backtest_id: str) -> dict:
 async def trading_get_backtest(*, backtestId: str | None = None, studyId: str | None = None,
                               symbol: str | None = None, projectId: str, deckId: str,
                               _callerCardId: str | None = None, limit: int = 5, mode: str = '',
-                              solution: str | None = None) -> dict:
+                              solution: str | None = None, compact: bool = False,
+                              offset: int = 0, section: str | None = None) -> dict:
     if studyId:
         if backtestId or symbol or mode or not _callerCardId:
             raise TradingBoundaryError('Choose one exact Quant study ID.')
@@ -899,7 +975,10 @@ async def trading_get_backtest(*, backtestId: str | None = None, studyId: str | 
         result['ranking']=result['ranking'][:limit]
         return result
     if not backtestId: raise TradingBoundaryError('Supply a ticker or a saved backtest ID.')
-    return await asyncio.to_thread(read_backtest, projectId, deckId, backtestId)
+    payload = await asyncio.to_thread(read_backtest, projectId, deckId, backtestId)
+    if section is not None:
+        return backtest_section(payload, section, offset, limit)
+    return compact_backtest(payload) if compact else payload
 
 
 async def trading_backtest(*, bot: str, symbols: list[str], start: str, end: str,

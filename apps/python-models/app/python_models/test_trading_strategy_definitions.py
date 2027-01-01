@@ -95,10 +95,20 @@ class StrategyDefinitionTests(unittest.TestCase):
         define = ops['trading.define_bot']
         self.assertEqual(define.access, 'write')
         self.assertEqual(set(define.grant_profiles), {'quant-analyst', 'trading'})
-        self.assertIn('rules', define.parameters_schema['required'])
+        self.assertEqual(define.parameters_schema['required'], ['name'])
+        self.assertIn('rules', define.parameters_schema['properties'])
         backtest_bot = ops['trading.backtest'].parameters_schema['properties']['bot']
         self.assertNotIn('enum', backtest_bot)
         self.assertEqual(backtest_bot['type'], 'string')
+
+    def test_rules_saved_bot_contract_exposes_its_lookback_length(self):
+        contract = parameter_contract('custom_ao_cross', definitions.validate_strategy_rules({
+            'entry': {'match': 'all', 'rules': [
+                {'indicator': 'ao', 'comparison': 'above', 'length': 20, 'level': 0.0}]},
+            'exit': {'match': 'all', 'rules': []}}))
+        self.assertTrue(contract['searchable'])
+        self.assertEqual([field['key'] for field in contract['fields']], ['length'])
+        self.assertEqual(contract['fields'][0]['bounds'], [2, 120])
 
     def test_rule_extension_live_signal_matches_rule_evaluator(self):
         from app.python_models.trading_ticker_lifecycle import _phase_rules_triggered

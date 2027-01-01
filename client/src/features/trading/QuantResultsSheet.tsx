@@ -93,9 +93,9 @@ export function useCandidates(scope:string,rows:Point[],percentages:Set<string>,
     [playback?.calendar.length,playback?.from,through]);
   const hasDates=!!timeline&&Object.keys(timeline).length>0;
   const id=scope+'-candidates';
-  const saved=useMemo(()=>savedCandidates(id),[id]);
-  const initial=useMemo(()=>saved instanceof Set?shortlist(saved,population):
-    saved===undefined?everything():saved,[saved,population]);
+  const saved=useMemo(()=>single?undefined:savedCandidates(id),[id,single]);
+  const initial=useMemo(()=>single?everything():saved instanceof Set?shortlist(saved,population):
+    saved===undefined?everything():saved,[saved,population,single]);
   // Explicitly clearing the whole study is distinct from an unconstrained facet.
   const selection=id in drafts?drafts[id]:initial;
   const included=useMemo(()=>selection?population.filter(r=>eligible(selection,r)&&matches(selection.backtests,r.id)):[],
