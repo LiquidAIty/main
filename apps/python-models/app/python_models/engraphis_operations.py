@@ -171,9 +171,15 @@ def operation_definitions() -> list[Any]:
             description="Use the supplied Engraphis Entity ID or an exact canonical name from this Project. "
                         "Missing or ambiguous names return no Entity. Reads never create Entities. "
                         "Returns the current directed relationships, retained authored wording, and support IDs. "
-                        "Coverage reports the read limits. Reopen original Think text by ID with engraphis_get_memory.",
+                        "Coverage reports the read limits and exposes next_edge_offset / next_think_offset when "
+                        "more records exist; repeat the same read with those offsets to continue. Each page keeps "
+                        "24 edges, 8 Think excerpts and 400 characters. Reopen original Think text by ID with engraphis_get_memory.",
             parameters_schema={"type": "object", "additionalProperties": False,
-                "required": ["entity_id"], "properties": {"entity_id": {"type": "string", "minLength": 1, "maxLength": 200}}},
+                "required": ["entity_id"], "properties": {
+                    "entity_id": {"type": "string", "minLength": 1, "maxLength": 200},
+                    "edge_offset": {"type": "integer", "minimum": 0, "maximum": 1000, "default": 0},
+                    "think_offset": {"type": "integer", "minimum": 0, "maximum": 1000, "default": 0},
+                }},
             handler=read_entity_operation, access="read", grant_eligible=True,
             publishers=frozenset({"internal-plugin"}),
             output_schema={"type": "object"},
@@ -261,12 +267,20 @@ async def remove_entity_operation(*, projectId: str, entity_id: str, confirmed: 
     return result
 
 
-async def read_entity_operation(*, projectId: str, entity_id: str) -> dict:
-    return await asyncio.to_thread(read_entity_neighborhood, projectId, entity_id)
+async def read_entity_operation(*, projectId: str, entity_id: str,
+                                edge_offset: int = 0, think_offset: int = 0) -> dict:
+    return await asyncio.to_thread(read_entity_neighborhood, projectId, entity_id,
+                                   edge_offset=edge_offset, think_offset=think_offset)
 
 
-def read_entity_neighborhood(project: str, entity_id: str) -> dict:
+def read_entity_neighborhood(project: str, entity_id: str, *,
+                             edge_offset: int = 0, think_offset: int = 0) -> dict:
     """Read the same bounded Engraphis neighborhood as the canvas, with exact support IDs."""
+    if (type(edge_offset) is not int or type(think_offset) is not int
+            or not 0 <= edge_offset <= 1000 or not 0 <= think_offset <= 1000):
+        raise ValueError("thinkgraph_entity_page_invalid")
+    edge_page = 24
+    think_page = 8
     project = project_id(project)
     store = get_service(project).store
     with SERVICE_LOCK:
@@ -274,7 +288,10 @@ def read_entity_neighborhood(project: str, entity_id: str) -> dict:
         if row is None:
             raise ValueError("thinkgraph_entity_not_found")
         workspace_id = str(row["id"])
-        snapshot = bounded_graph_snapshot(store, workspace_id=workspace_id, entity_ids=[entity_id], think_limit=8)
+        snapshot = bounded_graph_snapshot(
+            store, workspace_id=workspace_id, entity_ids=[entity_id],
+            edge_limit=edge_offset + edge_page, think_limit=think_offset + think_page,
+        )
         center = next((node for node in snapshot["nodes"] if node["focus"]), None)
         if center is None:
             directory = read_entity_directory(project)
@@ -286,11 +303,17 @@ def read_entity_neighborhood(project: str, entity_id: str) -> dict:
                 return {"entity": None, "reason": reason, "relationships": [], "thinks": [],
                         "incomplete": not directory["complete"],
                         "guidance": "Use an exact Engraphis ID from the Project directory. A new subject has no existing neighborhood."}
-            snapshot = bounded_graph_snapshot(store, workspace_id=workspace_id, entity_ids=matches, think_limit=8)
+            snapshot = bounded_graph_snapshot(
+                store, workspace_id=workspace_id, entity_ids=matches,
+                edge_limit=edge_offset + edge_page, think_limit=think_offset + think_page,
+            )
             center = next((node for node in snapshot["nodes"] if node["focus"]), None)
         if center is None:
             raise ValueError("thinkgraph_entity_not_found")
-        relations = snapshot["incident_edges"]
+        relations_all = snapshot["incident_edges"]
+        relations = relations_all[edge_offset:edge_offset + edge_page]
+        thinks_all = snapshot["thinks"]
+        thinks = thinks_all[think_offset:think_offset + think_page]
         support_rows = store.edge_supports_in_scope(
             [edge["id"] for edge in relations], flt=SearchFilter(workspace_id=workspace_id), limit=97,
         )
@@ -298,16 +321,33 @@ def read_entity_neighborhood(project: str, entity_id: str) -> dict:
     for row in support_rows[:96]:
         support.setdefault(str(row["edge_id"]), set()).add(str(row["memory_id"]))
     support_limit_hit = len(support_rows) > 96
+    limits = snapshot.get("limits") or {}
+    edge_more = bool(limits.get("edge_result_limit_hit", False))
+    think_more = bool(limits.get("think_result_limit_hit", False))
+    edge_source_limit_hit = bool(limits.get("edge_source_limit_hit", False))
+    think_source_limit_hit = bool(limits.get("think_source_limit_hit", False))
+    next_edge_offset = edge_offset + edge_page if edge_more else None
+    next_think_offset = think_offset + think_page if think_more else None
     return {"entity": center,
             "relationships": [{**{key: edge[key] for key in (
                 "id", "source_id", "source_name", "target_id", "target_name", "relation",
             )}, "authoredRelationship": edge.get("authored_relationship"),
                 "supportingMemoryIds": sorted(support.get(edge["id"], ()))} for edge in relations],
             "thinks": [{"id": think["memory_id"], "title": think["title"], "excerpt": think["content"][:400]}
-                       for think in snapshot["thinks"]],
-            "incomplete": snapshot["incomplete"] or support_limit_hit,
-            "coverage": {**snapshot["limits"], "support_limit": 96,
-                         "support_limit_hit": support_limit_hit, "think_excerpt_characters": 400}}
+                       for think in thinks],
+            "next_edge_offset": next_edge_offset,
+            "next_think_offset": next_think_offset,
+            "incomplete": bool(edge_more or think_more or edge_source_limit_hit
+                               or think_source_limit_hit or support_limit_hit),
+            "coverage": {
+                "edge_offset": edge_offset, "edge_limit": edge_page,
+                "think_offset": think_offset, "think_limit": think_page,
+                "edge_result_limit_hit": edge_more, "think_result_limit_hit": think_more,
+                "edge_source_limit_hit": edge_source_limit_hit,
+                "think_source_limit_hit": think_source_limit_hit,
+                "support_limit": 96, "support_limit_hit": support_limit_hit,
+                "think_excerpt_characters": 400,
+            }}
 
 
 async def research_request_operation(*, projectId: str, action: str, think_id: str,

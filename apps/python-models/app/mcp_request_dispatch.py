@@ -316,6 +316,12 @@ def mcp_tool_timeout_seconds(name: str) -> float:
         # Issuer reads precede the pinned screener's 200 s subprocess deadline.
         # Leave room to record the Book within the 300 s MCP transport budget.
         return 270.0
+    if name == "trading.chart_image":
+        # Headless Chromium can start lazily; the isolated local render is bounded separately.
+        return 90.0
+    if name == "trading.get_state":
+        # A cold broker observation can serialize behind another Card's read.
+        return 60.0
     if name == "graphiti.add_know":
         return mcp_provider_operations.GRAPHITI_KNOW_WRITE_TIMEOUT_SECONDS
     if name in {'building_model.read_case', 'building_model.edit_inputs'}:

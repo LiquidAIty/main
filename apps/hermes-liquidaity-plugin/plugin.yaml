@@ -19,6 +19,7 @@ provides_hooks:
 provides_tools:
   - card_python
   - taskgraph_start
+  - learner_learning_graph
 config_schema:
   project_id:
     type: str

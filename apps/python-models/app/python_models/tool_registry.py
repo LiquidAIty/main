@@ -78,6 +78,7 @@ def python_operation_definitions() -> list[OperationDefinition]:
     from app.python_models.trading_tool_operations import (
         trading_tool_operation_definitions,
     )
+    from app.python_models.trading_chart_operations import trading_chart_operation_definitions
     from app.python_models.document_tool_operations import document_tool_operation_definitions
     from app.python_models.project_context_operations import project_context_operation_definitions
     from app.python_models.worker_tool_operations import worker_record_operation_definitions
@@ -86,6 +87,7 @@ def python_operation_definitions() -> list[OperationDefinition]:
         *general_tool_operation_definitions(),
         *market_sec_tool_operation_definitions(),
         *trading_tool_operation_definitions(),
+        *trading_chart_operation_definitions(),
         *document_tool_operation_definitions(),
         *project_context_operation_definitions(),
         *worker_record_operation_definitions(),

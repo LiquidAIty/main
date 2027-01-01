@@ -5,7 +5,7 @@
  */
 import {fireEvent, render, screen} from '@testing-library/react';
 import {describe, expect, it, vi} from 'vitest';
-import {TradingPullTab, TradingSplitLayout} from './TradingPullTab';
+import {TradingPullTab, TradingSplitLayout, TradingWorkspaceSplit} from './TradingPullTab';
 import {nativeCatalog, nativeRows} from './useNativeTrials';
 
 describe('shared Trading layout and result catalog',()=>{
@@ -35,6 +35,27 @@ describe('shared Trading layout and result catalog',()=>{
     expect(onResize).toHaveBeenLastCalledWith(500,true);
     fireEvent.keyDown(divider,{key:'Enter'});
     expect(onRestore).toHaveBeenCalledTimes(1);
+  });
+
+  it('restores the saved split after docking and reopening a workspace',()=>{
+    const storageKey='test-trading-workspace-split';
+    localStorage.setItem(storageKey, JSON.stringify({share:.625,split:.625}));
+    const workspace=<TradingWorkspaceSplit chart={<div>Payoff</div>} sheet={<div>Contracts</div>}
+      label="Resize payoff and spreadsheet" storageKey={storageKey}/>;
+    const first=render(workspace);
+    const divider=()=>screen.getByRole('separator',{name:'Resize payoff and spreadsheet'});
+    const pane=(text:string)=>screen.getByText(text).parentElement;
+    fireEvent.keyDown(divider(),{key:'ArrowDown',ctrlKey:true});
+    expect(pane('Contracts')?.hasAttribute('inert')).toBe(true);
+    first.unmount();
+    const second=render(workspace);
+    expect(pane('Contracts')?.hasAttribute('inert')).toBe(true);
+    fireEvent.keyDown(divider(),{key:'Enter'});
+    expect(pane('Contracts')?.hasAttribute('inert')).toBe(false);
+    expect(pane('Payoff')?.hasAttribute('inert')).toBe(false);
+    expect(second.container.firstElementChild?.getAttribute('style')).toContain('minmax(0,0.625fr)');
+    second.unmount();
+    localStorage.removeItem(storageKey);
   });
 
   it('includes saved Count studies and rows in the common catalog',()=>{

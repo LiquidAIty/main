@@ -170,6 +170,28 @@ describe('MainProjectChat', () => {
     expect(screen.queryByText('Internal notice')).toBeNull();
   });
 
+  it('keeps background-result disclosure state bound to its Hermes message identity', async () => {
+    const note = (rowId: number, text: string, detail: string) => ({
+      role: 'system', displayKind: 'process_complete', text, asyncResult: detail,
+      status: 'complete' as const, rowId,
+    });
+    const chat = (messages: ReturnType<typeof note>[]) => (
+      <VirtuosoMockContext.Provider value={{ viewportHeight: 300, itemHeight: 96 }}>
+        <MainProjectChat messages={messages} onSend={vi.fn()} knowledgeProjectId="project-1" colors={colors} />
+      </VirtuosoMockContext.Provider>
+    );
+    const rendered = render(chat([note(101, 'First background result', 'first details')]));
+    scrollVirtualViewportToBottom(1, 96, 300);
+    fireEvent.click(await screen.findByRole('button', { name: 'First background result' }));
+    expect((await screen.findByTestId('main-chat-timeline-detail')).textContent).toContain('first details');
+
+    rendered.rerender(chat([note(102, 'Second background result', 'second details')]));
+    scrollVirtualViewportToBottom(1, 96, 300);
+    const second = await screen.findByRole('button', { name: 'Second background result' });
+    expect(second.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByText('second details')).toBeNull();
+  });
+
   it('renders internal notifications as compact system timeline events without a user bubble', async () => {
     render(
       <VirtuosoMockContext.Provider value={{ viewportHeight: 300, itemHeight: 96 }}>

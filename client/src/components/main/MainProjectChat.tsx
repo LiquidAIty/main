@@ -111,6 +111,14 @@ function shouldRenderMessage(message: MainProjectChatMessage): boolean {
   return Boolean(safeText(message.text).trim() || message.images?.length);
 }
 
+function messageItemKey(index: number, message: MainProjectChatMessage): string {
+  if (message.rowId !== undefined) return `row:${message.rowId}`;
+  if (message.committedRowId !== undefined) return `committed:${message.committedRowId}`;
+  if (message.submissionId) return `submission:${message.submissionId}:${message.role}`;
+  if (message.admissionId) return `admission:${message.admissionId}:${message.role}`;
+  return `local:${index}:${message.role}`;
+}
+
 function ChatImage({ image }: { image: NonNullable<HermesChatMessage['images']>[number] }) {
   const [loaded, setLoaded] = useState<{ path: string; url: string } | null>(null);
   const { path, dataUrl } = image;
@@ -1105,7 +1113,7 @@ export default function MainProjectChat({
           }}
           followOutput={followLatestOutput}
           atBottomStateChange={setIsAtBottom}
-          computeItemKey={(index) => index}
+          computeItemKey={messageItemKey}
           itemContent={renderMessage}
         />
         {!isAtBottom && renderableMessages.length > 0 ? (

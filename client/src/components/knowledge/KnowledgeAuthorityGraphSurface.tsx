@@ -500,6 +500,7 @@ export function KnowledgeGraphProjectionSurface({
   graphModeRef.current = graphMode;
   const [depthScene, setDepthScene] = useState<GraphDepthScene | null>(null);
   const [showAgents, setShowAgents] = useState(true);
+  const [showLearnedSkills, setShowLearnedSkills] = useState(true);
   const depthCamera = useRef<DepthCamera | null>(null);
   type RangeIds = { start: string | null; end: string | null };
   const messageRange = useState<RangeIds>({ start: null, end: null });
@@ -2067,11 +2068,15 @@ export function KnowledgeGraphProjectionSurface({
                     if(highlightedAgent)setHoveredId(null);
                   }}/> Agents
                 </label>}
+                {graphMode === '3d' && <label style={{display:'inline-flex',gap:6,alignItems:'center',marginRight:12}}>
+                  <input type="checkbox" checked={showLearnedSkills}
+                    onChange={event => setShowLearnedSkills(event.target.checked)} /> Learned skills
+                </label>}
                 {onResetLayerVisibility ? <button
                   type="button"
                   aria-label="Reset graph sources"
                   disabled={codeLayerStatus === 'loading'}
-                  onClick={()=>{setShowAgents(true);onResetLayerVisibility()}}
+                  onClick={()=>{setShowAgents(true);setShowLearnedSkills(true);onResetLayerVisibility()}}
                 >
                   Reset sources
                 </button> : null}
@@ -2400,6 +2405,7 @@ export function KnowledgeGraphProjectionSurface({
           : null}
         {!selectedAgent && selected && !selectedEdge && projection?.projectId && (workRuns.length || selectedNodeVariant || workFiles.length) ? <AgentGraphWorkInspector
           key={`${projection.projectId}:${selected.id}`} projectId={projection.projectId} subjectsByRun={subjectsByRun} onSubject={openNodeInspector} runs={workRuns} renderText={renderLinkedText} through={turnCutoff}
+          showLearnedSkills={showLearnedSkills}
           subject={selectedNodeVariant && { authority: selectedNodeVariant.authority, id: selectedNodeVariant.node.id }}
           resolveSubject={resolveWorkSubject} cardName={id => graphAgents.find(agent => agent.cardId === id)?.title}
           files={workFiles} readFile={onReadCodeGraphSource}

@@ -15,7 +15,7 @@
 // Entity: Project Knowledge Graph
 // Relationship: Accepts the supervised Python rails startup signal and reuses each open stream's existing Project identity.
 // Entity: Creative Canvas
-// Relationship: Restricts Builder to granted Project canvas edits including timed slides and editable drawings, referenced media and Wiki pages, and validated layout revisions.
+// Relationship: Restricts Builder to granted Project canvas edits including timed slides and editable drawings, referenced media and Wiki pages, and validated layout revisions while allowing Main read-only inspection.
 
 import { createHash } from 'node:crypto';
 import { Router, type Request } from 'express';
@@ -234,9 +234,11 @@ mcpInternalRoutes.post('/creative-canvas', async (req, res) => {
     if(!project.rows.length)return res.status(404).json({ok:false,error:'project_not_found'});
     const ownerUserId=String(project.rows[0].owner_user_id||'');
     const authority=await projectCardAuthority(projectId,deckId);
-    const caller=authority.cards.find(binding=>binding.card.id===cardId&&binding.card.runtime.kind==='hermes'&&binding.profile==='builder');
+    const readOnly=operation==='creative_canvas.read';
+    const caller=authority.cards.find(binding=>binding.card.id===cardId&&binding.card.runtime.kind==='hermes'
+      &&(binding.profile==='builder'||(readOnly&&binding.profile==='main')));
     if(!caller)return res.status(403).json({ok:false,error:'creative_canvas_builder_required'});
-    await assertCardProfileOwner('builder',ownerUserId,projectId,deckId);
+    await assertCardProfileOwner(caller.profile,ownerUserId,projectId,deckId);
     const grants=exactStrings(objectRecord(caller.card.runtimeOptions).tools);
     if(!grants.includes(operation))return res.status(403).json({ok:false,error:'creative_canvas_tool_not_granted'});
     if(operation==='creative_canvas.read'){

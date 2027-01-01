@@ -1,7 +1,7 @@
 """Builder-scoped operations for the independent Home Creative Canvas."""
 
 # Entity: Creative Canvas
-# Relationship: Publishes Builder-only drawing, timed presentation, image and revisioned content actions for Home.
+# Relationship: Publishes Builder drawing, timed presentation, image and revisioned content actions plus Main's read-only Home presentation inspection.
 # Entity: Builder Card
 # Relationship: Returns reviewed starter source and optional CodeGraph reference sets after the Project canvas read is authorized.
 
@@ -55,11 +55,14 @@ def _request(operation: str, arguments: dict[str, Any]) -> dict[str, Any]:
     project_id = str(arguments.pop("projectId", "") or "").strip()
     deck_id = str(arguments.pop("deckId", "") or "").strip()
     caller_id = str(arguments.pop("_callerCardId", "") or "").strip()
-    if not project_id or not deck_id or caller_id != "builder":
-        raise ApplicationToolError("creative_canvas_builder_context_required")
     reading = operation == "creative_canvas.read"
+    main_caller = caller_id in {"main", "card_main_chat"}
+    if not project_id or not deck_id or (caller_id != "builder" and not (reading and main_caller)):
+        raise ApplicationToolError("creative_canvas_builder_context_required")
     starter = arguments.pop("starter", None) if reading else None
     include_sets = arguments.pop("includeCodeSets", False) if reading else False
+    if main_caller and (starter is not None or include_sets is True):
+        raise ApplicationToolError("creative_canvas_main_read_options_unavailable")
     if starter is not None and starter not in _STARTERS:
         raise ApplicationToolError("creative_canvas_starter_invalid")
     if operation == "creative_canvas.edit" and arguments.get("action") == "upload_image":
@@ -120,7 +123,7 @@ def creative_canvas_operation_definitions(external: frozenset[str]) -> list[Oper
             parameters_schema={"type":"object","properties":{"projectId":{"type":"string"},"deckId":{"type":"string"},"pageKey":{"type":"string","pattern":r"^[A-Za-z0-9-]{1,80}$"},
                 "preview":{"type":"boolean"}, "includeCodeSets":{"type":"boolean"}, "starter":{"type":"string","enum":list(_STARTERS)}},"additionalProperties":False},
             handler=creative_canvas_read, available=True, publishers=external, access="read", namespace="main",
-            grant_eligible=True, grant_profiles=frozenset({"builder"}),
+            grant_eligible=True, grant_profiles=frozenset({"builder", "main"}),
             annotations={"readOnlyHint":True,"destructiveHint":False,"idempotentHint":True,"openWorldHint":False},
             server_injected_arguments=frozenset({"projectId","deckId"}), dispatcher_context_arguments=context,
         ),

@@ -313,8 +313,9 @@ export default function useHermesMainChat(
     });
     const next = [...rows.map(row => {
       const local = row.submissionId && current.find(message => message.submissionId === row.submissionId);
-      return local && row.rowId === undefined && !row.images && local.images
-        ? { ...row, images: local.images } : row;
+      if (!local || row.rowId !== undefined) return row;
+      return { ...row, humanSubmission: local.humanSubmission ?? row.humanSubmission,
+        images: row.images ?? local.images };
     }), ...keptLocal];
     streamingIndexRef.current = null;
     if (stream?.status === 'pending') {
@@ -407,10 +408,14 @@ export default function useHermesMainChat(
         next[index] = { ...target, text: target.text + value, status: 'pending', local: true };
         return next;
       }
-      const next: HermesChatMessage[] = [...current, {
+      const next = [...current];
+      const queued = next.findIndex(row => row.role === 'user' && row.status === 'pending'
+        && row.admissionId && row.admissionId !== activeTurnRef.current?.admissionId);
+      const start = queued < 0 ? next.length : queued;
+      next.splice(start, 0, {
         role: 'assistant', text: value, speaker: ownerName, status: 'pending', local: true,
-      }];
-      streamingIndexRef.current = next.length - 1;
+      });
+      streamingIndexRef.current = start;
       return next;
     });
   }, [commitMessages, ownerName]);
@@ -596,15 +601,16 @@ export default function useHermesMainChat(
         }
         appendAssistantDelta(chunk);
       };
-      let lastInterimSequence = -1;
+      let lastInterim: { epoch?: string | null; turn: TurnIdentity; seq: number } | undefined;
       const onInterim = (event: TurnEvent) => {
         const active = activeTurnRef.current;
         const payload = objectRecord(event.payload);
         if (!belongs(event) || !active || !belongsToTurn(active, eventTurn(event))
           || payload.already_streamed) return;
         if (typeof event.seq === 'number') {
-          if (event.seq <= lastInterimSequence) return;
-          lastInterimSequence = event.seq;
+          if (lastInterim?.epoch === event.replay_epoch && lastInterim
+            && belongsToTurn(lastInterim.turn, active) && event.seq <= lastInterim.seq) return;
+          lastInterim = { epoch: event.replay_epoch, turn: active, seq: event.seq };
         }
         appendAssistantDelta(text(payload.text));
       };
@@ -626,7 +632,10 @@ export default function useHermesMainChat(
         const generation = info.execution_generation;
         if (typeof generation === 'number' && generation < executionGenerationRef.current) return;
         if (typeof info.queue_held === 'boolean') setQueueHeld(info.queue_held);
-        if (typeof info.running === 'boolean') setBusy(info.running);
+        if (typeof info.running === 'boolean' && (!activeTurnRef.current
+          || (generation !== undefined && generation === activeTurnRef.current.generation))) {
+          setBusy(info.running);
+        }
         const history = messagesRef.current.filter(row => row.rowId !== undefined || (!row.local && !row.admissionId));
         applyHistory([...history, ...pendingMessages(history, info.pending)], true);
       }));
@@ -659,6 +668,13 @@ export default function useHermesMainChat(
               return next;
             });
           }
+          // A native wake can finish while the socket is attaching. Recover its
+          // persisted rows once when the start frame was missed.
+          if (!active && identity.generation !== undefined
+            && identity.generation > executionGenerationRef.current && payload.outcome !== 'cancelled') {
+            executionGenerationRef.current = identity.generation;
+            void refreshHistory().catch(showError);
+          }
           return;
         }
         activeTurnRef.current = null;
@@ -681,10 +697,14 @@ export default function useHermesMainChat(
             }
             return row;
           });
-          if (index == null && finalText) next.push({
-            role: 'assistant', text: finalText, speaker: ownerName, status: failed ? 'error' : 'complete',
-            committedRowId: persisted?.final_assistant_row_id ?? undefined, local: true,
-          });
+          if (index == null && finalText) {
+            const queued = next.findIndex(row => row.role === 'user' && row.status === 'pending'
+              && row.admissionId && row.admissionId !== identity.admissionId);
+            next.splice(queued < 0 ? next.length : queued, 0, {
+              role: 'assistant', text: finalText, speaker: ownerName, status: failed ? 'error' : 'complete',
+              committedRowId: persisted?.final_assistant_row_id ?? undefined, local: true,
+            });
+          }
           return next;
         });
         setBusy(false);
@@ -785,7 +805,7 @@ export default function useHermesMainChat(
           submission_id: submissionId,
           ...(busy ? { queued: true } : {}),
           text: promptText,
-          attachments,
+          ...(attachments.length ? { attachments } : {}),
           ...(apiText ? { api_text: [apiText, ...fileRefs].join('\n') } : {}),
           ...(input?.voiceTurn ? { voice_turn: true } : {}),
         });

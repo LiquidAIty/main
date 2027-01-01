@@ -1,21 +1,71 @@
 /**
  * Entity: Trading
- * Relationship: Shares the Parametric divider across candle, results and exposure layouts.
+ * Relationship: Shares the pull tab across Trading layouts and preserves the chart and sheet split in workspaces without saved setups.
  */
-import {useRef, type ReactNode, type Ref} from 'react';
+import {useLayoutEffect, useRef, useState, type ReactNode, type Ref} from 'react';
+
+const dividerHeight = 14;
+const midpoint = .5;
 
 export function TradingSplitLayout({children,share,className,layoutRef}:{children:ReactNode;share:number;className?:string;
   layoutRef?:Ref<HTMLDivElement>}){
   return <div ref={layoutRef} className={`trading-split-layout ${className??''}`}
-    style={{gridTemplateRows:`minmax(0,${share}fr) 20px minmax(0,${1-share}fr)`}}>{children}</div>;
+    style={{gridTemplateRows:`minmax(0,${share}fr) ${dividerHeight}px minmax(0,${1-share}fr)`}}>{children}</div>;
 }
 
-export function TradingPullTab({label,size,room,onResize,onRestore,onStart}:{label:string;size:number;room:number;
-  onResize:(size:number,released:boolean)=>void;onRestore:()=>void;onStart?:()=>void}){
+export function TradingWorkspaceSplit({chart, sheet, label, storageKey, defaultShare = midpoint}: {
+  chart: ReactNode; sheet: ReactNode; label: string; storageKey: string; defaultShare?: number;
+}) {
+  const layout = useRef<HTMLDivElement>(null);
+  const lastSplit = useRef(defaultShare);
+  const [room, setRoom] = useState(1);
+  const [share, setShare] = useState(defaultShare);
+
+  useLayoutEffect(() => {
+    lastSplit.current = defaultShare;
+    let initial = lastSplit.current;
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null');
+      if (Number.isFinite(saved?.split) && saved.split > 0 && saved.split < 1) lastSplit.current = saved.split;
+      initial = Number.isFinite(saved?.share) && saved.share >= 0 && saved.share <= 1 ? saved.share : lastSplit.current;
+    } catch { /* The split still works with storage disabled. */ }
+    setShare(initial);
+  }, [storageKey]);
+
+  useLayoutEffect(() => {
+    const element = layout.current;
+    if (!element) return;
+    const measure = () => setRoom(Math.max(1, element.clientHeight - dividerHeight));
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  function resize(next: number, released: boolean) {
+    setShare(next);
+    if (!released) return;
+    if (next > 0 && next < 1) lastSplit.current = next;
+    try { localStorage.setItem(storageKey, JSON.stringify({share: next, split: lastSplit.current})); }
+    catch { /* Keep the in-memory split. */ }
+  }
+
+  return <TradingSplitLayout layoutRef={layout} share={share}>
+    <div className="trading-split-chart" inert={share === 0}>{chart}</div>
+    <TradingPullTab label={label} size={Math.round(share * room)} room={room}
+      onResize={(size, released) => resize(size / room, released)}
+      onRestore={() => resize(lastSplit.current, true)} />
+    <div className="trading-split-sheet" inert={share === 1}>{sheet}</div>
+  </TradingSplitLayout>;
+}
+
+export function TradingPullTab({label,size,room,onResize,onRestore,onStart,hint,grab}:{label:string;size:number;room:number;
+  onResize:(size:number,released:boolean)=>void;onRestore:()=>void;onStart?:()=>void;hint?:string;grab?:boolean}){
   const drag=useRef<{pointer:number;y:number;size:number;moved:boolean}|null>(null);
   return <div className="wb-divider lab-pull-handle" role="separator" tabIndex={0}
     aria-label={label} aria-orientation="horizontal" aria-valuemin={0} aria-valuemax={room} aria-valuenow={size}
-    title="Drag to resize or dock either side. Click to restore the split."
+    title={hint??"Drag to resize or dock either side. Click to restore the split."}
     onPointerDown={event=>{
       if(event.button!==0||drag.current)return;
       event.preventDefault();onStart?.();
@@ -26,13 +76,13 @@ export function TradingPullTab({label,size,room,onResize,onRestore,onStart}:{lab
       if(!start||start.pointer!==event.pointerId)return;
       const delta=event.clientY-start.y;
       if(Math.abs(delta)>3)start.moved=true;
-      if(start.moved)onResize(Math.max(0,Math.min(room,start.size+delta)),false);
+      if(start.moved)onResize(Math.max(0,Math.min(room,start.size+(grab?-delta:delta))),false);
     }} onPointerUp={event=>{
       const start=drag.current;
       if(!start||start.pointer!==event.pointerId)return;
       drag.current=null;
       const delta=event.clientY-start.y;
-      if(start.moved||Math.abs(delta)>3)onResize(Math.max(0,Math.min(room,start.size+delta)),true);
+      if(start.moved||Math.abs(delta)>3)onResize(Math.max(0,Math.min(room,start.size+(grab?-delta:delta))),true);
       else onRestore();
     }} onLostPointerCapture={()=>{drag.current=null;}} onPointerCancel={()=>{drag.current=null;}}
     onKeyDown={event=>{

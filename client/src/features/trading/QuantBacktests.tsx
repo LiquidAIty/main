@@ -42,7 +42,8 @@ export type AssignedBotReview = AssignedBot & {history:ForecastBar[];feed?:strin
   fills:{orderId:string;timestamp:string;symbol:string;side:string;price:number;quantity:number;orderType?:string;action:'entry'|'exit'}[];
   signal?:{phase:string;triggered:boolean;cutoff:string}|null};
 type AssignmentControls = {rows:AssignedBot[];loading:boolean;busy:boolean;activeId?:string;
-  masterRunning:boolean;available?:boolean;open:(row:AssignedBot)=>void; change:(running:boolean,ids:string[])=>void;
+  masterRunning:boolean;available?:boolean;configured:boolean;schedulerRunning?:boolean;stale:boolean;
+  open:(row:AssignedBot)=>void; change:(running:boolean,ids:string[])=>void;
   master:(running:boolean)=>void;refresh:()=>void;pnl:(row:AssignedBot)=>number|null;colorFor?:(symbol:string)=>string};
 
 const usd = new Intl.NumberFormat(undefined,{style:'currency',currency:'USD'});
@@ -53,8 +54,10 @@ const botName = (name:string) => name==='channel_20_10'?'Turtle':name.replaceAll
 const statusName:Record<string,string>={completed:'Completed',running:'Running',pending:'Pending',failed:'Failed',partial:'Partial',
   incomplete:'Incomplete',unavailable:'Unavailable'};
 const accountLabel=(row:AssignedBot)=>`${row.accountMode==='live'?'Live':'Paper'}${row.accountEnding?' · '+row.accountEnding:''}`;
-const executionLabel=(row:AssignedBot,master:boolean)=>!row.running?'Stopped':
-  !master?'Paused':row.status==='risk_blocked'?'Blocked':row.status==='waiting_for_entry'||row.status==='qualified'?'Watching entry':'Running';
+const executionLabel=(row:AssignedBot,status:AssignmentControls)=>status.stale?'Stale':!row.running?'Stopped':
+  status.schedulerRunning===undefined?'Scheduler unavailable':!status.schedulerRunning?'Scheduler stopped':
+  !status.masterRunning?'Paused':row.status==='risk_blocked'?'Blocked':
+  row.status==='waiting_for_entry'||row.status==='qualified'?'Watching entry':'Monitoring';
 
 type SheetResult = {id:string;instrument:string;bot:string;mode:string;status:string;runId?:string;
   replayDate?:string|null;sessions?:string[];pnl?:number|null;drawdown?:number|null;returnRate?:number|null;
@@ -255,7 +258,7 @@ export function QuantBacktests({projectId,deckId,cardId,renderEquity,onReviewCan
       if(key==='candles')return row.id===(assignments?.activeId??selectedReplayId)?2:
         Number('running' in row||!!(row.sessions??sessions)?.length&&row.status==='completed');
       if(key==='bot')return botName(row.bot);
-      if('running' in row)return key==='running'?executionLabel(row,!!assignments?.masterRunning):key==='account'?accountLabel(row):
+      if('running' in row)return key==='running'&&assignments?executionLabel(row,assignments):key==='account'?accountLabel(row):
         key==='allocation'?row.allocationUsd:key==='pnl'?assignments?.pnl(row):
         key==='openQuantity'||key==='instrument'||key==='direction'?row[key]:null;
       return key==='running'||key==='openQuantity'||key==='account'||key==='direction'||key==='allocation'?null:row[key];
@@ -270,18 +273,21 @@ export function QuantBacktests({projectId,deckId,cardId,renderEquity,onReviewCan
       const selectedBots=bots.filter(row=>selection.includes(row.id));
       const startIds=selectedBots.filter(row=>!row.running).map(row=>row.id);
       const stopIds=selectedBots.filter(row=>row.running).map(row=>row.id);
-      const runningCount=assignments.rows.filter(row=>['Running','Watching entry'].includes(executionLabel(row,assignments.masterRunning))).length;
+      const activeCount=assignments.rows.filter(row=>row.running).length;
+      const schedulerStatus=assignments.stale?'Status stale':assignments.schedulerRunning===undefined?'Scheduler unavailable':
+        !assignments.schedulerRunning?'Scheduler stopped':assignments.masterRunning?'Scheduler running':'Scheduler running · Automation paused';
       const rowsById=new Map(bots.map(row=>[row.id,row]));
       const points:Point[]=bots.map(row=>({id:row.id,ticker:row.instrument,bot:botName(row.bot),mode:'',
         account:accountLabel(row),direction:row.direction??'—',position:row.openQuantity,allocation:row.allocationUsd??null,
-        pnl:assignments.pnl(row),execution:executionLabel(row,assignments.masterRunning),control:''}));
+        pnl:assignments.pnl(row),execution:executionLabel(row,assignments),control:''}));
       const open=(id:string)=>{const row=rowsById.get(id);if(row)assignments.open(row);};
       const columns=['ticker','bot','account','direction','position','allocation','pnl','execution','control'];
       const labels:Record<string,string>={account:'Account',direction:'Direction',position:'Position',allocation:'Allocation',
         pnl:'P&L',execution:'Execution',control:'Control'};
       return <div className="quant-optimization lab-native wb-candles-sheet trader-bots-view">
         <div className="native-filters sheet-filters" role="group" aria-label="Bot automation controls">
-          <span className="bot-state" data-active={!!runningCount}>{runningCount} running</span>
+          {assignments.configured&&<span className="bot-state">{activeCount} active / {assignments.rows.length} assigned</span>}
+          {!assignments.loading&&<span className="bot-state" data-active={assignments.schedulerRunning===true}>{schedulerStatus}</span>}
           <button type="button" disabled={assignments.busy||!assignments.available}
             onClick={()=>assignments.master(!assignments.masterRunning)}>{assignments.masterRunning?'Stop automation':'Start automation'}</button>
           <label>Account <select value={account} onChange={event=>{setAccount(event.target.value);setSelection([]);}}>
@@ -291,12 +297,12 @@ export function QuantBacktests({projectId,deckId,cardId,renderEquity,onReviewCan
             <option value="">All</option>{[...new Set(assignments.rows.map(row=>row.sleeve).filter(Boolean))].map(value=><option key={value} value={value}>{value}</option>)}
           </select></label>
           {selectedBots.length>0&&<span>{selectedBots.length} selected</span>}
-          <button type="button" disabled={assignments.busy||!startIds.length} onClick={()=>assignments.change(true,startIds)}>Start selected</button>
-          <button type="button" disabled={assignments.busy||!stopIds.length} onClick={()=>assignments.change(false,stopIds)}>Stop selected</button>
+          <button type="button" disabled={assignments.busy||!assignments.available||!startIds.length} onClick={()=>assignments.change(true,startIds)}>Start selected</button>
+          <button type="button" disabled={assignments.busy||!assignments.available||!stopIds.length} onClick={()=>assignments.change(false,stopIds)}>Stop selected</button>
           <button type="button" disabled={assignments.busy} onClick={assignments.refresh}>Refresh</button>
         </div>
         {assignments.loading&&<p role="status">Reading bot assignments…</p>}
-        {!assignments.loading&&!bots.length&&<p>No bots assigned to open positions or waiting for entry.</p>}
+        {!assignments.loading&&assignments.configured&&!assignments.stale&&!bots.length&&<p>No bots assigned to open positions or waiting for entry.</p>}
         {!!bots.length&&<QuantResultsSheet sheet={assignmentResultsSheet} rows={points} metrics={columns}
           assignmentColumns={columns} assignmentSelection={{selected:selection,update:(ids,checked)=>{
             setSelection(previous=>checked?[...new Set([...previous,...ids])]:previous.filter(id=>!ids.includes(id)));

@@ -215,6 +215,7 @@ describe('Hermes Main chat binding', () => {
       text: '@Builder read this attachment.\n@file:attachments/calm-skill.md',
       api_text: expect.stringContaining('\n@file:attachments/calm-skill.md'),
     });
+    expect(prompt?.[1]).not.toHaveProperty('attachments');
     expect(result.current.messages.at(-1)).toMatchObject({
       role: 'user', text: '@Builder read this attachment.\n@file:attachments/calm-skill.md',
     });
@@ -451,7 +452,7 @@ describe('Hermes Main chat binding', () => {
     expect(host.request).toHaveBeenCalledTimes(1);
     expect(host.request).toHaveBeenCalledWith('prompt.submit', {
       session_id: 'existing', profile: 'main', submission_id: expect.stringMatching(UUID_V4),
-      text: '  literal question  ', attachments: [],
+      text: '  literal question  ',
     });
     act(() => host.handlers.get('message.start')?.({
       session_id: 'existing', execution_generation: 1, admission_id: 'first', payload: { turn_id: 'turn-1' },
@@ -459,7 +460,7 @@ describe('Hermes Main chat binding', () => {
     await act(async () => { expect(await result.current.send('Follow-up while Main is replying.')).toBe(true); });
     expect(host.request).toHaveBeenNthCalledWith(2, 'prompt.submit', {
       session_id: 'existing', profile: 'main', submission_id: expect.stringMatching(UUID_V4), queued: true,
-      text: 'Follow-up while Main is replying.', attachments: [],
+      text: 'Follow-up while Main is replying.',
     });
   });
 
@@ -1025,6 +1026,34 @@ describe('Hermes Main chat binding', () => {
     });
     expect(result.current.messages.filter(message => message.role === 'user')).toHaveLength(1);
     expect(host.request.mock.calls.filter(([method]) => method === 'prompt.submit')).toHaveLength(1);
+  });
+
+  it('recovers a completed native wake once when its start frame was missed', async () => {
+    let finished = false;
+    host.request.mockImplementation(async (method: string) => {
+      if (method === 'session.list') return { sessions: [{ id: 'main-session' }] };
+      if (method === 'session.resume') return {
+        session_id: 'main-session', running: false, execution_generation: finished ? 5 : 4, pending: [],
+        messages: finished ? [
+          { role: 'user', row_id: 10, text: 'Process notice', display_kind: 'process_complete',
+            display_metadata: { notification_category: 'diagnostic' } },
+          { role: 'assistant', row_id: 11, text: 'Saved follow-up' },
+        ] : [],
+      };
+      throw new Error('Unexpected method ' + method);
+    });
+    const { result } = renderHook(() => useHermesMainChat('isolated-project'));
+    await waitFor(() => expect(result.current.historyLoading).toBe(false));
+    finished = true;
+    const completion = { session_id: 'main-session', execution_generation: 5,
+      admission_id: 'native-wake', payload: { text: 'Saved follow-up', outcome: 'completed' } };
+    act(() => {
+      host.handlers.get('message.complete')?.(completion);
+      host.handlers.get('message.complete')?.(completion);
+    });
+    await waitFor(() => expect(result.current.messages.map(row => row.text))
+      .toEqual(['background process finished', 'Saved follow-up']));
+    expect(host.request.mock.calls.filter(([method]) => method === 'session.resume')).toHaveLength(2);
   });
 
   it('does not reopen a completed Main turn when the submission acknowledgement arrives last', async () => {

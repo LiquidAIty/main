@@ -414,7 +414,7 @@ async def trading_discover_stocks_tool(benchmark, *, projectId, deckId, _callerC
         return await discover_for_hedger(benchmark, projectId, deckId, _callerCardId)
     except (TradingBoundaryError, TradingForecastError, ApplicationToolError, OSError, psycopg.Error) as error:
         return quant_diagnostic('trading.discover_stocks', error, {'benchmark': benchmark},
-                                'Check the saved Hedger grant and the available stock universe and market bars.')
+                                'Check the saved Analyst or Hedger grant and the available stock universe and market bars.')
 
 
 async def trading_pick_stocks_tool(candidates, **arguments):
@@ -424,8 +424,8 @@ async def trading_pick_stocks_tool(candidates, **arguments):
         reference = {key: arguments[key] for key in ("benchmark", "candidates", "end") if key in arguments}
         reference['candidates'] = candidates
         return quant_diagnostic("trading.pick_stocks", error, reference,
-                                "Check the saved Hedger grant and the market or filing evidence for these candidates.")
-    if result.get("kind") == "hedger_fundamental_screen":
+                                "Check the saved Analyst or Hedger grant and the market or filing evidence for these candidates.")
+    if result.get("kind") in {"hedger_fundamental_screen", "analyst_fundamental_screen"}:
         return {key: result[key] for key in ("status", "kind", "source", "forecastId", "candidateBookId", "benchmark",
                 "cutoff", "asOf", "shortlist") if key in result} | {
             **candidate_book_provenance(result),
@@ -448,14 +448,15 @@ async def trading_technical_setup_tool(symbol, *, projectId, deckId, _callerCard
 
 async def trading_read_evidence_tool(proposalId=None, decisionId=None, assessmentId=None, jobId=None, forecastId=None,
                                      candidateId=None, underlying=None,
-                                     assetClass=None, limit=50, offset=0, forecastView='full', workbenchRunId=None,
+                                     assetClass=None, limit=50, offset=0, forecastView='counts', workbenchRunId=None,
                                      closedTradeId=None, eventMarket=None, candidateBookId=None,
                                      latestCandidateBook=False,
                                      *, projectId, deckId, _callerCardId):
     inputs = dict(project_id=projectId, deck_id=deckId,
         card_id=_callerCardId, proposal_id=proposalId, decision_id=decisionId, assessment_id=assessmentId,
         job_id=jobId, forecast_id=forecastId, candidate_id=candidateId,
-        underlying=underlying, asset_class=assetClass, limit=limit, offset=offset, forecast_view=forecastView,
+        underlying=underlying, asset_class=assetClass, limit=limit, offset=offset,
+        forecast_view=(forecastView if forecastId else 'full'),
         workbench_run_id=workbenchRunId,
         closed_trade_id=closedTradeId, event_market=eventMarket, candidate_book_id=candidateBookId,
         latest_candidate_book=latestCandidateBook, exact_only=True)
@@ -619,12 +620,12 @@ def _evidence_definitions():
          "save time, model and sources. After an uncertain save, check latestCandidateBook and match the request before retrying. "
          "Use latestCandidateBook=true to discover the newest saved Candidate Book, including its status. "
          "An exact receipt ID returns that event. Use a separate explicit lookup for another receipt. "
-         "Use closedTradeId for an actual broker-paper closure. Use eventMarket with a marketSlug to reopen an exact public event reference. Count does not authorize or block an order or broker receipt read. For stored Jev relative forecasts, forecastView=counts includes the outcome and probabilities without the full history. Use forecastView=full only when raw forecast data is needed. Producer identity remains intact.",
+         "Use closedTradeId for an actual broker-paper closure. Use eventMarket with a marketSlug to reopen an exact public event reference. Count does not authorize or block an order or broker receipt read. For stored forecasts, forecastView=counts (default) includes the outcome and probabilities without the full history. Use forecastView=full only when raw forecast data is needed. Producer identity remains intact; use returned stable IDs to reopen exact evidence.",
          {"proposalId": uuid, "decisionId": uuid, "assessmentId": uuid, "jobId": uuid, "forecastId": uuid, "workbenchRunId": uuid,
           "candidateBookId": uuid, "latestCandidateBook": {"type": "boolean"},
           "closedTradeId": uuid,
           "eventMarket": {"type": "object", "properties": event_market, "additionalProperties": False},
-          "forecastView": {"type": "string", "enum": ["full", "counts"], "default": "full"},
+          "forecastView": {"type": "string", "enum": ["full", "counts"], "default": "counts"},
           "candidateId": key,
           "underlying": {"type": "string", "minLength": 1, "maxLength": 80},
           "assetClass": {"type": "string", "enum": ["equity", "option", "future", "forex", "crypto", "prediction_market"]},
@@ -674,11 +675,38 @@ async def trading_get_state_tool(
     )
     allocation = state["allocation"]
     positions, orders = state["positions"], state["workingOrders"]
+    from collections import Counter
     from app.python_models.trading_broker_observation import lumibot_readiness
+    from app.python_models.trading_ticker_lifecycle import automation_assignments
+    trader_id = state["cardId"]
+    automation, assignments = await asyncio.to_thread(_read_portfolio_automation, projectId, deckId, trader_id)
+    if assignments is None and automation["configured"]:
+        try:
+            assignments = await asyncio.to_thread(automation_assignments, projectId, deckId, trader_id)
+        except (psycopg.Error, TradingBoundaryError, ValueError, TypeError):
+            pass
+    assignment_counts = Counter(str(item.get("status") or "") for item in (assignments or []))
+    active_count = sum(item.get("running") is True for item in assignments) if assignments is not None else None
+    engine = lumibot_readiness(automation, active_count)
+    assignment_summary = ({
+        "total": len(assignments),
+        "active": active_count,
+        "paused": len(assignments) - active_count,
+        "statuses": dict(sorted(assignment_counts.items())),
+        "reportedBy": "trading/automation" if automation["observedAt"] else "saved_assignments",
+    } if assignments is not None else None)
+    assignment_page = assignments[offset:offset + limit] if assignments is not None else None
     return {
         "cardId": state["cardId"], "paperOnly": True, "connection": state["connection"],
         "observedAt": state.get("observedAt"), "paperAccounts": state.get("paperAccounts"),
-        "engine": lumibot_readiness(),
+        "engine": engine,
+        "automation": {
+            **automation,
+            "assignments": assignment_summary,
+            "assignmentPage": assignment_page,
+            "nextAssignmentOffset": offset + limit if assignments and len(assignments) > offset + limit else None,
+            **({"assignmentsUnavailable": True} if assignment_summary is None else {}),
+        },
         "portfolio": {key: value for key, value in state["portfolio"].items() if key != "equityCurve"},
         "allocation": {key: allocation[key] for key in ("policyHash", "policySaved",
             "allocationComplete", "reservedCapitalUsd", "minimumLiquidReserveUsd", "availableUnreservedCashUsd")},
@@ -691,6 +719,38 @@ async def trading_get_state_tool(
                  "nextOffset": offset + limit if max(len(positions), len(orders or []), len(state["managedExecutions"]))
                     > offset + limit else None},
     }
+
+
+def _read_portfolio_automation(project, deck, trader):
+    """Read the same scoped automation endpoint as Portfolio from the separate MCP host."""
+    from os import environ
+
+    import httpx
+
+    from app.python_models.trading_contract import utc_now_text
+    from app.python_models.trading_paper_orders import paper_order_enabled
+
+    configured = paper_order_enabled(project)
+    unavailable = dict(configured=configured, available=False, running=None, schedulerRunning=None,
+                       jobs=[], observedAt=None, status="unavailable" if configured else "unconfigured")
+    origin = environ.get("PYTHON_RAILS_URL", "").strip().rstrip("/")
+    if not configured or not origin:
+        return unavailable, None
+    try:
+        reply = httpx.get(f"{origin}/trading/automation", timeout=5.0, trust_env=False,
+                          params=dict(projectId=project, deckId=deck, cardId=trader))
+        reply.raise_for_status()
+        data = reply.json()
+    except (httpx.HTTPError, ValueError):
+        return unavailable, None
+    if not isinstance(data, dict) or not isinstance(data.get("assignments"), list):
+        return unavailable, None
+    assignments = data["assignments"]
+    if data.get("available") is not True or type(data.get("schedulerRunning")) is not bool or type(data.get("running")) is not bool:
+        return {**unavailable, "observedAt": utc_now_text()}, assignments
+    status = "stopped" if not data["schedulerRunning"] else "running" if data["running"] else "paused"
+    return {"configured": True, "available": True, "status": status, "observedAt": utc_now_text(),
+            "running": data["running"], "schedulerRunning": data["schedulerRunning"], "jobs": data["jobs"]}, assignments
 
 
 def _annotations(
@@ -805,8 +865,8 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
         ("trading.review_position", "Review an open paper position", "Assess the observed holding condition of one confirmed long equity position using Jev Trade CC and its recorded entry and protection.",
          trading_review_position_tool, {"executionId": execution_id, "symbol": symbol, "horizon": horizon},
          ["executionId", "symbol"], False, 'trading'),
-        ("trading.discover_stocks", "Discover candidates for Hedger's Jev screen", "Read a bounded market universe, activity, relative strength and volume to source candidates for Hedger's fundamental screen. Supply the comparison benchmark.",
-         trading_discover_stocks_tool, {"benchmark": symbol}, ["benchmark"], True, 'bear'),
+        ("trading.discover_stocks", "Discover candidates for the Jev screen", "Read a bounded market universe, activity, relative strength and volume to source candidates for the fundamental screen. Supply the comparison benchmark.",
+         trading_discover_stocks_tool, {"benchmark": symbol}, ["benchmark"], True, ('bear', 'signal-analyst')),
     ]
     return [
         *_evidence_definitions(),
@@ -872,7 +932,7 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
         *(OperationDefinition(canonical_id=identity, title=title, description=description, handler=handler,
              parameters_schema={"type": "object", "properties": properties, "required": required, "additionalProperties": False},
              output_schema={"type": "object"}, available=True, publishers=internal, access="read" if read else "write",
-             namespace="trading", grant_eligible=True, grant_profiles=frozenset({profile}), external_source_id="python_runtime",
+             namespace="trading", grant_eligible=True, grant_profiles=frozenset((profile,)) if isinstance(profile, str) else frozenset(profile), external_source_id="python_runtime",
              dispatcher_context_arguments=frozenset({"projectId", "deckId", "_callerCardId"}),
              annotations=_annotations(read_only=read, destructive=False, idempotent=read or identity == 'trading.refresh_forecast', open_world=True))
           for identity, title, description, handler, properties, required, read, profile in individual_tools),
@@ -1092,7 +1152,11 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
             description=(
                 "Read this Project's paper account capital, allocation headroom, broker positions and working orders. "
                 "Active plan references identify the exact broker plan and Quant selection to reopen. "
-                "Positions, orders, and plan references are paged. Use trading.read_evidence to open a specific revision."
+                "Positions, orders, and plan references are paged. Use trading.read_evidence to open a specific revision. "
+                "Automation reports the Portfolio scheduler observation and paged bot assignments, including their "
+                "account, instrument, strategy, and open quantity. Active assignments are enabled in storage. "
+                "The scheduler observation separately reports whether it is running, paused, or unavailable. "
+                "Use trading.ticker_status for pending exit details."
             ),
             parameters_schema={"type": "object", "properties": {
                 "limit": {"type": "integer", "minimum": 1, "maximum": 20},
@@ -1125,9 +1189,9 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
         ),
         OperationDefinition(
             canonical_id="trading.pick_stocks",
-            title="Screen companies for Hedger's Candidate Book",
+            title="Screen companies for the Candidate Book",
             description=("Supply two to eight candidate symbols and a separate benchmark to screen fundamentals with the pinned Jev screener. "
-                         "Pass exact Project Know IDs by symbol in evidenceRefs when relevant. The saved result updates the Opportunity Book."),
+                         "Pass exact Project Know IDs by symbol in evidenceRefs when relevant. The saved result updates the Opportunity Book for the calling Analyst or Hedger."),
             parameters_schema={"type": "object", "properties": {
                 "benchmark": {"type": "string", "minLength": 1},
                 "candidates": {"type": "array", "minItems": 2, "maxItems": 8, "items": {"type": "string"}},
@@ -1137,7 +1201,7 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
             }, "required": ["benchmark", "candidates"], "additionalProperties": False},
             output_schema={"type": "object"}, handler=trading_pick_stocks_tool, available=True,
             publishers=internal, access="write", namespace="trading", grant_eligible=True,
-            grant_profiles=frozenset({'bear'}), external_source_id="python_runtime",
+            grant_profiles=frozenset({'bear', 'signal-analyst'}), external_source_id="python_runtime",
             dispatcher_context_arguments=frozenset({"projectId", "deckId", "_callerCardId"}),
             annotations=_annotations(read_only=False, destructive=False, idempotent=False, open_world=True),
         ),

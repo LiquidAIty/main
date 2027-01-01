@@ -82,6 +82,17 @@ def test_sdk_exact_forecast_read_needs_no_assessment_or_execution_reference(disp
     assert reader.call_args.kwargs['forecast_view'] == 'counts'
 
 
+def test_sdk_forecast_read_defaults_to_compact_counts_without_changing_other_evidence(dispatch, monkeypatch):
+    reader = Mock(return_value={'receipts': []})
+    monkeypatch.setattr(records, 'read_evidence', reader)
+    forecast_id = '00000000-0000-0000-0000-000000000001'
+    assert call('trading.read_evidence', {'forecastId': forecast_id})['isError'] is False
+    assert reader.call_args.kwargs['forecast_view'] == 'counts'
+    proposal_id = '00000000-0000-0000-0000-000000000002'
+    assert call('trading.read_evidence', {'proposalId': proposal_id})['isError'] is False
+    assert reader.call_args.kwargs['forecast_view'] == 'full'
+
+
 def test_closed_paper_review_requires_one_explicit_receipt(dispatch, monkeypatch):
     dispatch['grantedTools'].append('trading.read_closed_trade')
     reader = Mock(return_value={'mode': 'broker_paper', 'closedTrades': []})

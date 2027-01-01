@@ -1,5 +1,5 @@
 # Entity: Hermes Plugin
-# Relationship: Registers capture hooks and tools before deferring graph compressor construction to Hermes's per-agent clone.
+# Relationship: Registers capture hooks and Card tools, including Learner's profile-scoped read of the native Learning Graph.
 # Entity: TaskGraphs
 # Relationship: Registers the one categorized Team/Magnetic admission tool while Hermes retains the task ledger, dispatch, workers, and completion.
 # Entity: ThinkGraph
@@ -322,6 +322,32 @@ def _register_agentgraph(ctx: Any) -> None:
         ctx.register_hook("post_tool_call", tool_observed)
 
 
+def _register_learner_graph(ctx: Any) -> None:
+    def read_graph(_arguments: dict[str, Any], **_kwargs: Any) -> str:
+        from agent.learning_graph import build_learning_graph
+        from hermes_cli.profiles import get_profile_dir
+        from hermes_constants import get_hermes_home, hermes_home_key
+
+        if (ctx.profile_name != "agent-xvhztm"
+                or hermes_home_key(get_hermes_home()) != hermes_home_key(get_profile_dir(ctx.profile_name))):
+            return json.dumps({"error": "learner_profile_scope_required"})
+        return json.dumps(build_learning_graph(), ensure_ascii=False)
+
+    description = "Read Learner's native Hermes Learning Graph with skill and memory nodes and related edges."
+    ctx.register_tool(
+        name="learner_learning_graph",
+        toolset="learner-learning",
+        schema={
+            "name": "learner_learning_graph",
+            "description": description,
+            "parameters": {"type": "object", "properties": {}, "additionalProperties": False},
+        },
+        handler=read_graph,
+        check_fn=lambda: ctx.profile_name == "agent-xvhztm",
+        description=description,
+    )
+
+
 def register(ctx: Any) -> None:
     if ctx.profile_name == "main":
         _register_main_capture(ctx)
@@ -352,6 +378,7 @@ def register(ctx: Any) -> None:
         emoji="🕸️",
     )
     _register_graph_context(ctx)
+    _register_learner_graph(ctx)
     _LOGGER.info("Registered %s capture hooks for %s", "ThinkGraph" if ctx.profile_name == "main" else "AgentGraph",
                  ctx.profile_name)
 

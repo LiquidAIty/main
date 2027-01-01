@@ -2,7 +2,7 @@
  * Entity: Trading
  * Relationship: Pairs calls and puts by listed strike and offers named strategies with their calculated payoff profiles.
  */
-import {useState} from 'react';
+import {useState, type ReactNode} from 'react';
 import type { Contract, Strategy } from './OptionsWorkbench';
 
 const groups=['Mean reversion','Portfolio','Range','Bullish','Bearish','Neutral','Volatility','Custom'];
@@ -49,7 +49,7 @@ const fields={bid:'Bid',ask:'Ask',delta:'Δ',impliedVolatility:'IV',gamma:'Γ',t
 type Key=keyof typeof fields;
 const quote=(c:Contract,k:Key)=>c[k]==null?'—':k==='impliedVolatility'?(c[k]!*100).toFixed(1)+'%':
   ['openInterest','optionVolume','bidSize','askSize'].includes(k)?c[k]:c[k]!.toFixed(['bid','ask','last'].includes(k)?2:3);
-export function ContractGrid({rows,chosen,pick,spot}:{rows:Contract[];chosen:(string|undefined)[];pick:(c:Contract,side:'buy'|'sell',append:boolean)=>void;spot?:number}){
+export function ContractGrid({rows,chosen,pick,spot,leading,meta}:{rows:Contract[];chosen:(string|undefined)[];pick:(c:Contract,side:'buy'|'sell',append:boolean)=>void;spot?:number;leading?:ReactNode;meta?:ReactNode}){
   const [visible,set]=useState<Key[]>(['bid','ask','delta','impliedVolatility']);
   const [append,add]=useState(false);
   const [interest,sort]=useState(false);
@@ -67,11 +67,11 @@ export function ContractGrid({rows,chosen,pick,spot}:{rows:Contract[];chosen:(st
   });
   const labels=visible.map(k=><th key={k}>{k==='bid'?'Sell':k==='ask'?'Buy':fields[k]}</th>);
   return <div className="studio-chain">
-    <div className="studio-tools"><button aria-pressed={!append} onClick={()=>add(false)}>Replace leg</button>
-      <button aria-pressed={append} onClick={()=>add(true)}>Add leg</button>
-      <button aria-pressed={interest} onClick={()=>sort(!interest)}>Sort by OI</button>
+    <div className="studio-tools studio-sheetbar">{leading}<button aria-pressed={!append} title="Replace selected leg" onClick={()=>add(false)}>Replace</button>
+      <button aria-pressed={append} title="Add a leg" onClick={()=>add(true)}>Add</button>
+      <button aria-pressed={interest} title="Sort by open interest" onClick={()=>sort(!interest)}>Sort</button>
       <details><summary>Columns</summary>{(Object.keys(fields) as Key[]).map(k=><label key={k}>
-        <input type="checkbox" disabled={k==='ask'||k==='bid'} checked={visible.includes(k)} onChange={()=>set(visible.includes(k)?visible.filter(v=>v!==k):[...visible,k])}/>{fields[k]}</label>)}</details>
+        <input type="checkbox" disabled={k==='ask'||k==='bid'} checked={visible.includes(k)} onChange={()=>set(visible.includes(k)?visible.filter(v=>v!==k):[...visible,k])}/>{fields[k]}</label>)}</details>{meta&&<><div className="studio-spacer"/>{meta}</>}
     </div>
     <table aria-label="Listed contracts"><thead><tr><th colSpan={visible.length}>Calls</th><th></th><th colSpan={visible.length}>Puts</th></tr>
       <tr>{labels}<th>Strike</th>{labels}</tr></thead>

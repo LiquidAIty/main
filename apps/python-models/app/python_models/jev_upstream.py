@@ -179,13 +179,14 @@ async def pick_stocks(benchmark, *, projectId, deckId, _callerCardId, candidates
     from app.python_models.stock_discovery import discover_stocks
     from app.python_models.trading_forecast import _timestamp
     from app.python_models.trading_forecast_store import (
-        HEDGER_SCREEN, STOCK_PICKER_GRANT, require_forecast_card, save_forecast,
+        ANALYST_SCREEN, HEDGER_SCREEN, STOCK_PICKER_GRANT, require_forecast_card, save_forecast,
     )
 
     card = await asyncio.to_thread(require_forecast_card, projectId, deckId, _callerCardId,
                                    grant=STOCK_PICKER_GRANT)
-    if card['runtime_profile'] != 'bear':
-        raise ApplicationToolError('The saved Hedger owns new fundamental screens.')
+    if card['runtime_profile'] not in {'bear', 'signal-analyst'}:
+        raise ApplicationToolError('The saved Analyst or Hedger owns new fundamental screens.')
+    screen_kind = ANALYST_SCREEN if card['runtime_profile'] == 'signal-analyst' else HEDGER_SCREEN
     peer = benchmark.strip().upper()
     names = [value.strip().upper() for value in candidates or []]
     if not all(re.fullmatch(r'[A-Z][A-Z0-9.-]{0,11}', value) for value in [peer, *names]):
@@ -209,7 +210,7 @@ async def pick_stocks(benchmark, *, projectId, deckId, _callerCardId, candidates
     result = await asyncio.to_thread(fundamental_scan, names, peer, cutoff,
                                      project_id=projectId, evidence_refs=refs)
     identity = str(uuid4())
-    result.update(kind=HEDGER_SCREEN, component='jev.fundamental', forecastId=identity, candidateBookId=identity,
+    result.update(kind=screen_kind, component='jev.fundamental', forecastId=identity, candidateBookId=identity,
                   requestedCutoff=cutoff.isoformat() if end else None)
     await asyncio.to_thread(save_forecast, projectId, deckId, _callerCardId, result, str(card['current_revision_id']))
     return result
@@ -249,8 +250,8 @@ async def discover_for_hedger(benchmark, project, deck, card):
     from app.python_models.trading_forecast_store import require_forecast_card
 
     authority = await asyncio.to_thread(require_forecast_card, project, deck, card, grant='trading.discover_stocks')
-    if authority['runtime_profile'] != 'bear':
-        raise ApplicationToolError('Fundamental stock discovery requires the saved Hedger.')
+    if authority['runtime_profile'] not in {'bear', 'signal-analyst'}:
+        raise ApplicationToolError('Fundamental stock discovery requires the saved Analyst or Hedger.')
     benchmark = benchmark.strip().upper()
     if not re.fullmatch(r'[A-Z][A-Z0-9.-]{0,11}', benchmark):
         raise ApplicationToolError('Provide a valid US equity benchmark.')

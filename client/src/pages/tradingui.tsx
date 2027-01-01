@@ -20,7 +20,6 @@ import { TradingPullTab, TradingSplitLayout } from '../features/trading/TradingP
 import RightGlassDrawer from '../components/graph/RightGlassDrawer';
 import OptionsWorkbench, {PortfolioOptionDrafts} from '../features/trading/OptionsWorkbench';
 import TickerPortfolio from '../features/trading/TickerPortfolio';
-import OptionsIdeas, { type Idea } from '../features/trading/OptionsIdeas';
 import { PaperExecutionOrder } from '../features/trading/PaperOpeningOrder';
 import MarkdownJournal from '../features/trading/MarkdownJournal';
 import {
@@ -164,10 +163,12 @@ type TradingUIProps = {
   portfolioCardId?: string;
   onSaveConfiguration?: (configuration: TradingConfiguration) => void;
   onOpenTradingInspector?: () => void;
+  onOptionsViewChange?: (active: boolean) => void;
+  onOpenQuantOptions?: () => void;
 };
 
 export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', card, forecastCard, workspace = 'trading',
-  portfolioCardId, onSaveConfiguration, onOpenTradingInspector }: TradingUIProps) {
+  portfolioCardId, onSaveConfiguration, onOpenTradingInspector, onOptionsViewChange, onOpenQuantOptions }: TradingUIProps) {
   const viewKey=`liquid.lastView:${projectId}:${workspace}:${portfolioCardId??card?.id??''}`;
   const [view, setView] = useState<'ticker' | 'portfolio' | 'journal' | 'options'>(() => {
     try {
@@ -177,7 +178,9 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
         saved as 'ticker'|'portfolio'|'journal'|'options':'portfolio';
     } catch { return 'portfolio'; }
   });
-  const [automation, setAutomation] = useState<{running:boolean;available:boolean;assignments:AssignedBot[]}|null>(null);
+  const [automation, setAutomation] = useState<{
+    running:boolean;available:boolean;schedulerRunning?:boolean;assignments:AssignedBot[];
+  }|null>(null);
   const [automationBusy, setAutomationBusy] = useState(false);
   const [automationError, setAutomationError] = useState('');
   const [automationReading, setAutomationReading] = useState(true);
@@ -211,11 +214,7 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
     if(element)setVisitedResearch(true);
   },[]);
   const [optionExpiry, setOptionExpiry] = useState<{ market: string; expiry: string }>();
-  const [optionDraft,setOptionDraft]=useState<{market:string;runId:string}>();
   const [optionForecast,setOptionForecast] = useState<{scope:string;id:string;targets:string[]}>();
-  const [savedIdea, setSavedIdea] = useState<{ scope: string; idea: Idea }>();
-  const [evidenceOpen, setEvidenceOpen] = useState(false);
-  const [evidenceSymbol, setEvidenceSymbol] = useState('');
   const [chartOpen, setChartOpen] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
@@ -228,6 +227,11 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
   const [reviewOpen,setReviewOpen] = useState(false);
   const cardId = card?.id ?? portfolioCardId ?? '';
   useEffect(()=>{try{localStorage.setItem(viewKey,view);}catch{}},[viewKey,view]);
+  useEffect(() => {
+    if (workspace !== 'trading') return;
+    onOptionsViewChange?.(view === 'options');
+    return () => onOptionsViewChange?.(false);
+  }, [onOptionsViewChange, view, workspace]);
   useEffect(()=>{try{localStorage.setItem(`liquid.lastQuantView:${projectId}`,quantView);}catch{}},[projectId,quantView]);
   useEffect(() => {
     if (workspace !== 'trading' || (view !== 'portfolio' && view !== 'ticker') || !projectId || !cardId) return;
@@ -235,7 +239,7 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
     const params = new URLSearchParams({projectId, deckId, cardId});
     setAutomationReading(true);
     setAutomationError('');
-    void applicationFetch('/api/trading/automation?' + params, {credentials:'include',signal:controller.signal})
+    void applicationFetch('/api/trading/automation?' + params, {credentials:'include',cache:'no-store',signal:controller.signal})
       .then(async response => {
         const body = await response.json();
         if (!response.ok || !Array.isArray(body.assignments)) throw new Error(body.error || 'Bot assignments are unavailable.');
@@ -461,7 +465,10 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
       {assignmentLoading&&<p role="status">Reading assigned bot…</p>}
       <QuantBacktests key={portfolioScope+':'+card.id} projectId={projectId} deckId={deckId} cardId={card.id}
         tableMode="bots" assignments={{rows:(automation?.assignments??[]).filter(row=>check||!ticker||row.instrument===ticker),loading:automationReading,
-          busy:automationBusy||automationReading,masterRunning:automation?.running??false,available:automation?.available&&!automationError,
+          busy:automationBusy||automationReading,masterRunning:automation?.running??false,
+          configured:automation!==null,available:automation?.available&&!automationError,
+          schedulerRunning:automation?.available&&!automationError ? automation.schedulerRunning : undefined,
+          stale:automation!==null&&!!automationError,
           activeId:assignmentReview?.id,open:row=>void openAssignment(row),
           master:running=>void changeAutomation(running),refresh:()=>setAutomationRevision(revision=>revision+1),
           change:(running,ids)=>void changeAutomation(running,ids),pnl:row=>{
@@ -484,30 +491,19 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
   function restorePortfolioSplit(){
     setPortfolioShare(portfolioSheetOnly||portfolioChartOnly?(portfolioPreviousShare.current??null):null);
   }
-  const evidenceIdea = savedIdea?.scope === portfolioScope ? savedIdea.idea : undefined;
-  const openEvidenceIdea = (idea: Idea) => {
-    setOptionDraft(undefined);
-    const ticker = evidenceSymbol || market.symbol;
-    setSavedIdea({ scope: portfolioScope, idea });
-    setMarket({ symbol: ticker, timeframe: market.timeframe });
-    setSymbolDraft(ticker);
-    setOptionExpiry(idea.contract ? { market: `${projectId}:${deckId}:${ticker}`, expiry: idea.contract.expiration.slice(0, 10) } : undefined);
-    setView('options');
-  };
   const optionsSurface = projectId && optionsCard ? <OptionsWorkbench
-    key={optionsMarket + ':' + optionsCard.id + ':' + (evidenceIdea?.proposalId || '')}
+    key={optionsMarket + ':' + optionsCard.id}
     active={isOptionsOpen} projectId={projectId} deckId={deckId} cardId={optionsCard.id}
-    initialDraftId={optionDraft?.market===optionsMarket?optionDraft.runId:undefined}
     role={workspace === 'trading' ? 'trader' : workspace}
     portfolioCardId={portfolioOwner || undefined} portfolioValue={optionsSizing?.equityUsd}
     optionsBuyingPower={optionsSizing?.optionsBuyingPowerUsd}
     symbol={market.symbol} symbolDraft={symbolDraft} onSymbolDraft={setSymbolDraft}
-    onLoadSymbol={() => { setSavedIdea(undefined); setOptionDraft(undefined); applyForecastMarket(); }}
+    onLoadSymbol={() => applyForecastMarket()}
     expiry={optionExpiry?.market === optionsMarket ? optionExpiry.expiry : undefined}
     onExpiry={expiry => setOptionExpiry({ market: optionsMarket, expiry })}
-    initialIdea={evidenceIdea}
     forecastEvidence={optionForecast?.scope===optionsScope?optionForecast:undefined}
     onForecastEvidence={id=>setOptionForecast({scope:optionsScope,id,targets:[]})}
+    onOpenQuantOptions={workspace==='trading'?onOpenQuantOptions:undefined}
     /> : null;
   const quantSlot=workspace==='quant'?(quantView==='candles'?candleBacktestsSlot:null):(view==='ticker'?candleBacktestsSlot:null);
   const quantParametric=workspace==='quant'?quantView==='parametric'||quantView==='candles'&&!!quantSlot:!!quantSlot;
@@ -639,18 +635,6 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
         </div>
       </aside> : null}
     </main>
-    {view === 'options' && projectId && optionsCard && <details onToggle={event => setEvidenceOpen(event.currentTarget.open)}>
-      <summary>Saved proposal evidence</summary>
-      <form className="options-controls" onSubmit={event => {
-        event.preventDefault();
-        setEvidenceSymbol(String(new FormData(event.currentTarget).get('evidenceSymbol') || '').trim().toUpperCase());
-      }}>
-        <label>Evidence ticker<input name="evidenceSymbol" defaultValue={evidenceSymbol || market.symbol} maxLength={32} /></label>
-        <button type="submit">Find proposals</button>
-      </form>
-      <OptionsIdeas active={evidenceOpen} projectId={projectId} deckId={deckId} cardId={optionsCard.id}
-        symbol={evidenceSymbol || market.symbol} refresh={readRevision} onOpen={openEvidenceIdea} />
-    </details>}
     {optionsSurface}
   </div>;
 }

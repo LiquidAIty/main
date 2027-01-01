@@ -140,7 +140,8 @@ def test_entity_lookup_uses_only_unique_exact_project_names_and_never_writes(mon
     directory = {"complete": True, "entities": [{"canonicalName": "Subject", "engraphisEntityId": "ent_x"}]}
     monkeypatch.setattr(operations, "read_entity_directory", lambda project: directory if project == "one" else
                         {"complete": True, "entities": []})
-    def snapshot(_store, *, workspace_id, entity_ids, think_limit):
+    def snapshot(_store, *, workspace_id, entity_ids, edge_limit, think_limit):
+        assert (edge_limit, think_limit) == (24, 8)
         return {"nodes": [{"id": "ent_x", "focus": True}] if entity_ids == ["ent_x"] else [],
                 "incident_edges": [], "thinks": [], "incomplete": False, "limits": {}}
     monkeypatch.setattr(operations, "bounded_graph_snapshot", snapshot)
@@ -167,8 +168,8 @@ def test_card_entity_reader_is_bounded_and_preserves_the_recorded_support(monkey
             assert (ids, flt.workspace_id, limit) == (["edge", "older-edge"], "allowed-workspace", 97)
             return [{"edge_id": "edge", "memory_id": "think-one"}]
 
-    def graph_snapshot(_store, *, workspace_id, entity_ids, think_limit):
-        assert (workspace_id, entity_ids, think_limit) == ("allowed-workspace", ["center"], 8)
+    def graph_snapshot(_store, *, workspace_id, entity_ids, edge_limit, think_limit):
+        assert (workspace_id, entity_ids, edge_limit, think_limit) == ("allowed-workspace", ["center"], 24, 8)
         return {
             "nodes": [{"id": "center", "name": "Center", "focus": True}],
             "incident_edges": [{"id": "edge", "source_id": "other", "source_name": "Other",
@@ -179,6 +180,7 @@ def test_card_entity_reader_is_bounded_and_preserves_the_recorded_support(monkey
             "thinks": [{"memory_id": "think-one", "title": "Evidence", "content": "Original Think."}],
             "incomplete": True,
             "limits": {"edge_limit": 24, "think_limit": 8,
+                       "edge_result_limit_hit": False, "think_result_limit_hit": False,
                        "edge_source_limit_hit": True, "think_source_limit_hit": False},
         }
 
@@ -199,6 +201,61 @@ def test_card_entity_reader_is_bounded_and_preserves_the_recorded_support(monkey
     assert actual["thinks"][0]["excerpt"] == "Original Think."
     with pytest.raises(ValueError, match="entity_not_found"):
         asyncio.run(definition.handler(projectId="project-two", entity_id="center"))
+
+
+def test_card_entity_reader_continues_edges_and_thinks_without_losing_defaults(monkeypatch):
+    from types import SimpleNamespace
+
+    edges = [{"id": f"edge-{index}", "source_id": "center", "source_name": "Center",
+              "target_id": f"other-{index}", "target_name": f"Other {index}",
+              "relation": "SUPPORTS", "authored_relationship": f"Relationship {index}."}
+             for index in range(50)]
+    thinks = [{"memory_id": f"think-{index}", "title": f"Think {index}",
+               "content": f"Original content {index}"} for index in range(20)]
+    class Store:
+        conn = SimpleNamespace(execute=lambda _sql, args: SimpleNamespace(
+            fetchone=lambda: {"id": "workspace"}))
+
+        @staticmethod
+        def edge_supports_in_scope(ids, *, flt, limit):
+            return [{"edge_id": ids[0], "memory_id": "support-1"}] if ids else []
+
+    def snapshot(_store, *, workspace_id, entity_ids, edge_limit, think_limit):
+        return {
+            "nodes": [{"id": "center", "name": "Center", "focus": True}],
+            "incident_edges": edges[:edge_limit], "thinks": thinks[:think_limit],
+            "incomplete": len(edges) > edge_limit or len(thinks) > think_limit,
+            "limits": {
+                "edge_limit": edge_limit, "think_limit": think_limit,
+                "edge_result_limit_hit": len(edges) > edge_limit,
+                "think_result_limit_hit": len(thinks) > think_limit,
+                "edge_source_limit_hit": False, "think_source_limit_hit": False,
+            },
+        }
+
+    monkeypatch.setattr(operations, "get_service", lambda _project: SimpleNamespace(store=Store()))
+    monkeypatch.setattr(operations, "bounded_graph_snapshot", snapshot)
+    first = operations.read_entity_neighborhood("project-one", "center")
+    second = operations.read_entity_neighborhood(
+        "project-one", "center", edge_offset=24, think_offset=8,
+    )
+    third = operations.read_entity_neighborhood(
+        "project-one", "center", edge_offset=48, think_offset=16,
+    )
+    assert len(first["relationships"]) == 24 and [t["id"] for t in first["thinks"]] == [
+        f"think-{index}" for index in range(8)
+    ]
+    assert (first["next_edge_offset"], first["next_think_offset"]) == (24, 8)
+    assert first["coverage"]["edge_limit"] == 24 and first["coverage"]["think_limit"] == 8
+    assert first["incomplete"] is True
+    assert second["relationships"][0]["id"] == "edge-24"
+    assert second["thinks"][0]["id"] == "think-8"
+    assert (second["next_edge_offset"], second["next_think_offset"]) == (48, 16)
+    assert len(third["relationships"]) == 2 and len(third["thinks"]) == 4
+    assert third["next_edge_offset"] is None and third["next_think_offset"] is None
+    assert third["incomplete"] is False
+    with pytest.raises(ValueError, match="entity_page_invalid"):
+        operations.read_entity_neighborhood("project-one", "center", edge_offset=-1)
 
 
 def test_exact_read_explains_confused_project_and_repository_scope(engraphis_adapter):

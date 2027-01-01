@@ -15,7 +15,7 @@ from urllib.error import URLError
 import httpx
 
 from .alpaca_market_data import AlpacaInstrumentRef, get_historical_bars
-from .edgar_filing_reads import TICKERS, _CONTACT, _fetch, _read_json, read_edgar
+from .edgar_filing_reads import DATA, TICKERS, _CONTACT, _fetch, _read_json, read_edgar
 from .provider_config import sec_edgar_user_agent
 from .sec_filing_signals import IssuerRef, SecFilingQuery
 
@@ -31,25 +31,28 @@ def _news_read(query: str, mode: str, cache_window: int):
     if mode == "ArtList":
         params.update(maxrecords=12, sort="DateDesc")
     try:
-        with _NEWS_LOCK:
-            delay = _next_request - monotonic()
-            if delay > 0:
-                sleep(delay)
-            _next_request = monotonic() + 5.2
-        response = httpx.get("https://api.gdeltproject.org/api/v2/doc/doc", params=params,
-                             timeout=httpx.Timeout(20, connect=10), follow_redirects=False)
-        if response.status_code == 429:
-            cooldown = response.headers.get("Retry-After", "")
-            seconds = max(15, min(120, int(cooldown))) if cooldown.isdecimal() else 15
+        for attempt in range(2):
             with _NEWS_LOCK:
-                _next_request = max(_next_request, monotonic() + seconds)
-            return {"status":"rate_limited", "data":{}}
-        if response.status_code in (401,403):
-            return {"status":"access_denied", "data":{}}
-        response.raise_for_status()
-        data = response.json()
-        if isinstance(data, dict):
-            return {"status":"available", "data":data}
+                delay = _next_request - monotonic()
+                if delay > 0:
+                    sleep(delay)
+                _next_request = monotonic() + 5.2
+            response = httpx.get("https://api.gdeltproject.org/api/v2/doc/doc", params=params,
+                                 timeout=httpx.Timeout(25, connect=10), follow_redirects=False)
+            if response.status_code == 429:
+                cooldown = response.headers.get("Retry-After", "")
+                seconds = max(15, min(120, int(cooldown))) if cooldown.isdecimal() else 15
+                with _NEWS_LOCK:
+                    _next_request = max(_next_request, monotonic() + seconds)
+                if attempt == 0:
+                    continue
+                return {"status":"rate_limited", "data":{}}
+            if response.status_code in (401,403):
+                return {"status":"access_denied", "data":{}}
+            response.raise_for_status()
+            data = response.json()
+            if isinstance(data, dict):
+                return {"status":"available", "data":data}
     except httpx.TimeoutException:
         return {"status":"provider_timeout", "data":{}}
     except (httpx.HTTPError, ValueError):
@@ -109,15 +112,27 @@ def instruments_for_subjects(names: list[str]):
         subject = keys.get(_issuer_name(row["title"]))
         if subject and type(row.get("cik_str")) is int and isinstance(row.get("ticker"),str):
             matches[subject].add((row["cik_str"],row["ticker"]))
+    def sector(cik: int):
+        agent = sec_edgar_user_agent()
+        if not _CONTACT.search(agent):
+            return None
+        try:
+            payload = _read_json(_fetch, f"{DATA}/submissions/CIK{cik:010d}.json", agent)
+            description = payload.get("sicDescription")
+            return description.strip() if isinstance(description, str) and description.strip() else None
+        except (URLError, ValueError, OSError):
+            return None
+
     return {"status":"available","source":"SEC EDGAR","instruments":[
-        {"subject":name,"cik":str(next(iter(values))[0]),"symbol":next(iter(values))[1]}
+        {"subject":name,"cik":str(next(iter(values))[0]),"symbol":next(iter(values))[1],
+         "sector":sector(next(iter(values))[0])}
         for name,values in matches.items() if len(values)==1]}
 
 
 def issuer_filings(symbol: str):
     today = datetime.now(timezone.utc).date()
     return read_edgar(SecFilingQuery(issuer=IssuerRef(ticker=symbol), fromDate=str(today-timedelta(days=120)),
-        toDate=str(today), formTypes=["8-K","10-Q","10-K","6-K","20-F"], limit=8))
+        toDate=str(today), formTypes=["8-K","8-K/A","10-Q","10-Q/A","10-K","10-K/A","6-K","20-F","4","4/A","425","S-1","S-1/A","DEFA14A"], limit=20))
 
 
 def news_evidence(subject: str, section: str):

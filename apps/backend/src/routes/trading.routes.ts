@@ -281,8 +281,9 @@ export function createTradingRouter(deps: Dependencies = {
         const value = req.query[field];
         if (typeof value === 'string') params.set(field, value);
       }
+      const section = params.get('section');
       return res.json(await deps.requestRails('/trading/analyst-evidence?' + params, { method: 'GET' }, {
-        timeoutMs: params.get('section') === 'sentiment' ? 55000 : 30000,
+        timeoutMs: section === 'sentiment' || section === 'instruments' ? 90000 : 30000,
       }));
     } catch (error) {
       return res.status(error instanceof PythonRailsHttpError ? error.status : inputStatus(error))

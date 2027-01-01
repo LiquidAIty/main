@@ -50,11 +50,27 @@ _market_cache_lock = Lock()
 _market_cache: dict[tuple[str, str], tuple[float, dict[str, Any]]] = {}
 
 
-def lumibot_readiness() -> dict[str, Any]:
+def lumibot_readiness(automation: dict[str, Any] | None = None, active_assignments: int | None = None) -> dict[str, Any]:
     """Read installed Lumibot identity without instantiating a broker or strategy."""
-    from os import environ
+    from app.python_models.adaptive_trade_forecasts import automation_status
+    from app.python_models.workbench_bots import paper_rsi_running
 
-
+    local = automation is None
+    automation = automation_status() if local else automation
+    available = automation.get('available') is True
+    scheduler_running = automation.get('schedulerRunning') is True
+    enabled = automation.get('running') is True
+    status = automation.get('status') or (
+        'unavailable' if not available else 'stopped' if not scheduler_running else 'running' if enabled else 'paused'
+    )
+    lifecycle = {
+        'status': status,
+        'activeStrategies': active_assignments,
+        'scheduler': ('running' if scheduler_running else 'stopped') if available else status,
+        'observedAt': automation.get('observedAt'),
+        'jobs': automation.get('jobs', []),
+        'paperRsiRunning': paper_rsi_running() if local else None,
+    }
     try:
         version = metadata.version("lumibot")
         from lumibot.strategies.strategy import Strategy  # noqa: PLC0415
@@ -68,16 +84,8 @@ def lumibot_readiness() -> dict[str, Any]:
             "paperOnly": True,
             "orderSubmission": "not_exposed",
             "diagnostics": type(error).__name__,
-            "lifecycle": {
-                "status": "dependency_unavailable",
-                "activeStrategies": 0,
-                "scheduler": "not_started",
-                "diagnostics": type(error).__name__,
-            },
+            "lifecycle": lifecycle,
         }
-    from app.python_models.workbench_bots import paper_rsi_running
-    running = paper_rsi_running()
-    enabled = environ.get('LUMIBOT_PAPER_RSI_ENABLED') == '1'
     return {
         "status": "available",
         "version": version,
@@ -86,14 +94,7 @@ def lumibot_readiness() -> dict[str, Any]:
         "paperOnly": True,
         "orderSubmission": "owner_authorized_paper",
         "diagnostics": None,
-        "lifecycle": {
-            "status": "running" if running else "not_started" if enabled else "paused",
-            "activeStrategies": int(running),
-            "scheduler": "lumibot" if running else "not_started",
-            "diagnostics": ("Daily RSI observes approved paper plans." if running else
-                            "The daily paper schedule is paused." if not enabled else
-                            "The enabled daily paper schedule has not started."),
-        },
+        "lifecycle": lifecycle,
     }
 
 

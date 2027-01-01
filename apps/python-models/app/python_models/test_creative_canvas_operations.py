@@ -21,8 +21,17 @@ def test_starters_require_authorized_read_and_fixed_name(monkeypatch):
         read(starter="AgentView.tsx")
     with pytest.raises(ApplicationToolError, match="starter_invalid"):
         read(starter="../private")
+    with pytest.raises(ApplicationToolError, match="main_read_options_unavailable"):
+        asyncio.run(canvas.creative_canvas_read(
+            projectId="p", deckId="d", _callerCardId="main", starter="AgentView.tsx",
+        ))
+    with pytest.raises(ApplicationToolError, match="denied"):
+        asyncio.run(canvas.creative_canvas_read(projectId="p", deckId="d", _callerCardId="card_main_chat"))
     with pytest.raises(ApplicationToolError, match="builder_context"):
-        asyncio.run(canvas.creative_canvas_read(projectId="p", deckId="d", _callerCardId="main"))
+        asyncio.run(canvas.creative_canvas_edit(
+            projectId="p", deckId="d", _callerCardId="main", action="delete",
+            expectedRevision=1, type="frame", id="frame",
+        ))
 
 
 def test_starters_and_project_source_groups(monkeypatch):
@@ -79,3 +88,7 @@ def test_canvas_read_exposes_preview_asset_and_page_discovery(monkeypatch):
     operation, = [op for op in canvas.creative_canvas_operation_definitions(frozenset({"external-mcp"}))
                   if op.canonical_id == "creative_canvas.read"]
     assert operation.parameters_schema["properties"]["preview"]["type"] == "boolean"
+    assert operation.grant_profiles == frozenset({"builder", "main"})
+    writes = {op.canonical_id: op for op in canvas.creative_canvas_operation_definitions(
+        frozenset({"external-mcp"})) if op.access == "write"}
+    assert all(op.grant_profiles == frozenset({"builder"}) for op in writes.values())

@@ -61,10 +61,22 @@ describe('Trading Team', () => {
       trading:{paperOnly:true,executionApproved:false,paperBudgetUsd:0,allocationPerJobPercent:0,maxOpenPositions:0}});
     expect(nodes.find(c=>c.title==='Quant')?.runtimeOptions?.tools).toContain('trading.backtest');
     expect(nodes.find(c=>c.title==='Hedger')?.runtimeOptions?.tools).toContain('trading.pick_stocks');
+    for (const title of ['Quant', 'Trader', 'Analyst', 'Designer']) {
+      expect(nodes.find(card => card.title === title)?.runtimeOptions?.tools)
+        .toEqual(expect.arrayContaining(['trading.chart_inspect', 'trading.chart_candles', 'trading.chart_image']));
+    }
+    for (const title of ['WorldView', 'Hedger', 'Learner']) {
+      expect(nodes.find(card => card.title === title)?.runtimeOptions?.tools)
+        .not.toEqual(expect.arrayContaining(['trading.chart_inspect']));
+    }
     expect(nodes.find(c=>c.title==='Learner')?.runtimeOptions?.tools).toEqual([
       'project.retrieve','agentgraph.inspect','trading.read_closed_trade','trading.read_evidence',
       'agentgraph.publish','agentgraph.submit_work','worker.read','worker.write',
     ]);
+    expect(nodes.filter(card => card.runtimeOptions?.toolsets?.includes('learner-learning')).map(card => card.title))
+      .toEqual(['Learner']);
+    expect(nodes.find(card => card.title === 'Learner')?.runtimeOptions?.toolsets)
+      .toContain('session_search');
   });
 
   it('isolates nested edits and accepts only the wire set created for this request', () => {

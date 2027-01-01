@@ -7,6 +7,30 @@ import AgentGraphWorkInspector from './AgentGraphWorkInspector';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
+it('shows Learner skill references from the selected Entity and opens their original Works', async () => {
+  const projectId = 'project';
+  const subject = { authority: 'thinkgraph' as const, id: 'subject' };
+  const refs = ['hermes-skill:agent-xvhztm/review-agent-output'];
+  const works = [
+    { card_id: 'card_assist_xvhztm', record_id: 'real-ref', title: 'Review procedure', source_references: refs },
+    { card_id: 'different-card', record_id: 'other-ref', title: 'Unrelated procedure',
+      source_references: ['hermes-skill:agent-xvhztm/other-procedure'] },
+  ].map(work => ({ ...work, project_id: projectId, author: work.card_id, content: 'Applicability and provenance.' }));
+  vi.stubGlobal('fetch', vi.fn(async (input: string) => Response.json({
+    projectId, subject, records: [], works: String(input).includes('subject-publications') ? works : [],
+  })));
+  const props = { projectId, subject, renderText: (text: string) => text };
+  const { rerender } = render(<AgentGraphWorkInspector {...props} />);
+  expect(await screen.findByRole('button', { name: 'review-agent-output' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'other-procedure' })).toBeNull();
+  rerender(<AgentGraphWorkInspector {...props} showLearnedSkills={false} />);
+  expect(screen.queryByRole('button', { name: 'review-agent-output' })).toBeNull();
+  rerender(<AgentGraphWorkInspector {...props} />);
+  fireEvent.click(screen.getByRole('button', { name: 'review-agent-output' }));
+  expect(screen.getByRole('heading', { name: 'Review procedure' })).toBeTruthy();
+  expect(screen.getByText(refs[0])).toBeTruthy();
+});
+
 it.each([true, false])('opens the same Quant Work from either subject (bot view %s)', async byBot => {
   const ticker = { authority:'knowgraph' as const, id:'ticker' };
   const bot = { authority:'thinkgraph' as const, id:'strategy' };

@@ -1,6 +1,6 @@
 /**
  * Entity: AgentGraph
- * Relationship: Reopens Project-scoped originals, Quant backtest Works and verified reports on the Entity and Card Inspector.
+ * Relationship: Reopens Project-scoped originals, published Hermes skill references, Quant backtest Works and verified reports on the Entity and Card Inspector.
  */
 
 import { useEffect, useState, type ReactNode } from 'react';
@@ -81,7 +81,8 @@ function uniqueWorks(works: Work[]): Work[] {
 }
 
 export default function AgentGraphWorkInspector({ projectId, cardId, author, runs = [], subjectsByRun, focusedWork,
-  renderText, onSubject, onTeamReport, contributorAction, through = null, subject, resolveSubject, cardName, files, readFile }: {
+  renderText, onSubject, onTeamReport, contributorAction, through = null, subject, resolveSubject, cardName, files, readFile,
+  showLearnedSkills = true }: {
   projectId: string;
   focusedWork?: Work;
   cardId?: string;
@@ -97,6 +98,7 @@ export default function AgentGraphWorkInspector({ projectId, cardId, author, run
   resolveSubject?: (member: RecordSubject) => { title: string; open: () => void } | undefined;
   cardName?: (id: string) => string | undefined;
   files?: { path: string; authors: string[] }[];
+  showLearnedSkills?: boolean;
   readFile?: (path: string) => Promise<{ content: string; truncated: boolean } | null>;
 }) {
   const [published, setPublished] = useState<Work[]>([]);
@@ -246,6 +248,16 @@ export default function AgentGraphWorkInspector({ projectId, cardId, author, run
   }, [author, cardId, projectId, runKey, page]);
 
   const works = uniqueWorks([...subjectWorks, ...originals, ...published].filter(work => graphEvidenceWasAvailable(work, through)));
+  const skillWorks = new Map<string, Work>();
+  if (subject && showLearnedSkills) {
+    for (const work of works) {
+      if (work.cardId !== 'card_assist_xvhztm') continue;
+      for (const source of work.sources ?? []) {
+        const name = /^hermes-skill:agent-xvhztm\/([a-z0-9][a-z0-9._-]{0,63})$/.exec(source)?.[1];
+        if (name && !skillWorks.has(name)) skillWorks.set(name, work);
+      }
+    }
+  }
   const active = focusedWork || works.find(work => work.id === activeId);
   const owningEntity = active?.referenceOnly && active.ownerSubject ? resolveSubject?.(active.ownerSubject) : undefined;
   const wikiParts = active?.parts && (active.parts.length ? active.parts : [{ anchor: 'work', title: 'Original contribution' }]);
@@ -296,6 +308,12 @@ export default function AgentGraphWorkInspector({ projectId, cardId, author, run
       {active.rootTaskId && onTeamReport ? <button type="button" onClick={() => onTeamReport(active.rootTaskId!)}>Open Magnetic report</button> : null}
     </> : <>
       <h4>Works</h4>
+      {skillWorks.size > 0 && <section aria-label="Learned skills">
+        <h5>Learned skills</h5>
+        <ul className="graph-work-list">{[...skillWorks].map(([name, work]) => <li key={name}>
+          <button type="button" onClick={() => setActiveId(work.id)}>{name}</button>
+        </li>)}</ul>
+      </section>}
       {subject && backtests > 0 && <QuantSubjectWorks key={JSON.stringify([projectId, subject, through])}
         {...{projectId, subject, through, resolveSubject, readFile}} />}
       {files?.length && readFile ? <ul aria-label="Implementation references">{files.map(file => <li key={file.path}>

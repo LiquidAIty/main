@@ -64,6 +64,7 @@ CATALOG_SOURCE_PATHS = (
     os.path.join(_APP_ROOT, "python_models", "daily_strategy_rules.py"),
     os.path.join(_APP_ROOT, "python_models", "indicator_bot_rules.py"),
     os.path.join(_APP_ROOT, "python_models", "trading_backtest.py"),
+    os.path.join(_APP_ROOT, "python_models", "trading_chart_operations.py"),
     os.path.join(_APP_ROOT, "python_models", "trading_tool_operations.py"),
     os.path.join(_APP_ROOT, "python_models", "trading_lumibot_tools.py"),
     os.path.join(_APP_ROOT, "python_models", "trading_proposals.py"),

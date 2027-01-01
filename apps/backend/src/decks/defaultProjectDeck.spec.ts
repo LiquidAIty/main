@@ -173,6 +173,7 @@ describe('backend-owned default Project deck', () => {
       modelKey: 'deepseek/deepseek-v4.1-flash-1017',
       tools: [
         'project.retrieve',
+        'creative_canvas.read',
         'canvas.inspect',
         'engraphis_recall_context',
         'engraphis_get_memory',

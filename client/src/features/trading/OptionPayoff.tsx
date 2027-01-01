@@ -2,7 +2,7 @@
  * Entity: Trading
  * Relationship: Displays the calculated dollar payoff and interactive price-by-date scenarios for the active Options draft.
  */
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { Forecast } from './KronosForecastPanel';
 
 type Bounds = { netPremium: number; entryCost: number; maxLoss: number | null; maxProfit: number | null; breakevens: number[] };
@@ -49,10 +49,11 @@ export function payoffAt(curve: Point[], price: number, field: 'idea' | 'combine
 
 type Handle = {strike:number; right:'call'|'put';side:'buy'|'sell';quantity:number};
 export type Comparison={name:string;data:Scenarios;color:string;visible:boolean};
-export default function OptionPayoff({data,spot,handles,price,onPrice,onStrike,focus,onFocus,selected,comparisons}:{
+export default function OptionPayoff({data,spot,handles,price,onPrice,onStrike,focus,onFocus,selected,comparisons,onPin}:{
   data:Scenarios;spot?:number;handles:Handle[];price:number;onPrice:(value:number)=>void;
   focus:number;onFocus:(index:number)=>void;onStrike:(index:number,strike:number)=>void;
   selected?:ModeledCell;comparisons:Comparison[];
+  onPin?:()=>void;
 }){
   const svg=useRef<SVGSVGElement>(null);
   const [w,setWidth]=useState(760);
@@ -102,8 +103,17 @@ export default function OptionPayoff({data,spot,handles,price,onPrice,onStrike,f
   return <section className="studio-plot" aria-label="Strategy payoff">
     <div className="studio-tools"><b>{data.frontExpiry?'Front expiry estimate':'Expiration P/L'}</b>
       <output>{short(probe)} · {optionMoney(payoffAt(data.curve,probe,field(data)))}</output>
+      <span className="studio-metrics-inline" aria-label="Strategy metrics">
+        <span>{risk.entryCost<0?'Credit ':'Debit '}{optionMoney(Math.abs(risk.entryCost))}</span>
+        {risk.netPremium!==risk.entryCost&&<span>Net {optionMoney(risk.netPremium)}</span>}
+        <span>Max loss {risk.maxLoss==null?(data.frontExpiry?'Modeled':'Unbounded'):optionMoney(risk.maxLoss)}</span>
+        <span>Max gain {risk.maxProfit==null?(data.frontExpiry?'Modeled':'Unbounded'):optionMoney(risk.maxProfit)}</span>
+        <span>Breakeven {risk.breakevens.map(optionMoney).join(' / ')||'—'}</span>
+      </span>
+      {onPin&&<button aria-label="Pin current curve" title="Pin current curve" onClick={onPin}>Pin</button>}
       {early.length>0&&<span className="studio-date">{selected?.date}</span>}
-      <div className="studio-spacer"/><button onClick={()=>zoom(undefined)}>Fit strategy</button>
+      <div className="studio-spacer"/><button aria-label="Fit strategy" title="Fit strategy" onClick={()=>zoom(undefined)}>
+        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.25 5.25V2.25h3M8.75 2.25h3v3M11.75 8.75v3h-3M5.25 11.75h-3v-3" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
       {!!paths.length&&<button onClick={()=>zoom([Math.max(0,Math.min(a,...paths)-pad),Math.max(b,...paths)+pad])}>Fit forecast</button>}
       <button aria-label="Zoom out" onClick={()=>resize(1.3)}>−</button><button aria-label="Zoom in" onClick={()=>resize(.74)}>+</button></div>
     <svg ref={svg} viewBox={'0 0 '+w+' '+height} aria-label="Expiration P/L by underlying price"
@@ -161,8 +171,8 @@ export function OptionRiskComparison({ data, spot, allocation, portfolio, ration
   data: Scenarios; spot?: number; allocation?: number; portfolio?: number; rationale?: string;
   relatedPlans?: OptionSizingImpact['relatedPlans'];
 }) {
-  const rows: [string, Bounds | null][] = [['Idea', data.idea]];
-  if (data.combined) rows.push(['Idea + hedge', data.combined]);
+  const rows: [string, Bounds | null][] = [['Current strategy', data.idea]];
+  if (data.combined) rows.push(['Current strategy + hedge', data.combined]);
   const entry = (data.combined ?? data.idea).entryCost;
   const shares = spot && entry > 0 ? Math.floor(entry / spot) : 0;
   if (spot && shares > 0) rows.push(['Underlying · ' + shares + ' shares', {
@@ -224,8 +234,8 @@ function OptionSizingDetails({ impact, rationale, relatedPlans }: {
 }
 
 export type ModeledCell = { date: string; price: number; pnl: number };
-export function OptionHeatmap({data,selected,onSelect,spot,ivLabel}:{
-  data?:Scenarios;selected?:ModeledCell;onSelect:(cell:ModeledCell)=>void;spot?:number;ivLabel:string;
+export function OptionHeatmap({data,selected,onSelect,spot,ivLabel,tabs,meta}:{
+  data?:Scenarios;selected?:ModeledCell;onSelect:(cell:ModeledCell)=>void;spot?:number;ivLabel:string;tabs?:ReactNode;meta?:ReactNode;
 }){
   const [expiryOnly,setExpiryOnly]=useState(false);
   const [returns,showReturns]=useState(false);
@@ -248,11 +258,12 @@ export function OptionHeatmap({data,selected,onSelect,spot,ivLabel}:{
     ' left · Value '+optionMoney(v+risk.entryCost)+' · P/L '+optionMoney(v)+' · '+ivLabel;
   const forecast=dates.map(({date})=>paths.flatMap(path=>path.filter(point=>point.date===date&&point.close>=map.rows.at(-1)!.price&&point.close<=map.rows[0].price).map(point=>closest(point.close))));
   return <section className="studio-matrix" aria-label="Price by date">
-    <div className="studio-tools"><b>Price × date</b>
+    <div className="studio-tools studio-sheetbar">{tabs??<b>Price × date</b>}
       <button aria-pressed={!returns} onClick={()=>showReturns(false)}>$</button>
       <button title="Return on maximum risk" aria-pressed={returns} disabled={!atRisk} onClick={()=>showReturns(true)}>% risk</button>
       <label><input type="checkbox" checked={expiryOnly} onChange={e=>setExpiryOnly(e.target.checked)}/> Expiry only</label>
-      <output>{detail?description(detail.date,detail.price,detail.pnl):'Theoretical · '+ivLabel}</output></div>
+      <output>{detail?description(detail.date,detail.price,detail.pnl):'Theoretical · '+ivLabel}</output>
+      {meta&&<><div className="studio-spacer"/>{meta}</>}</div>
     <div className="studio-matrix-scroll"><table aria-label="Modeled price by date P/L" onMouseLeave={()=>hoverCell(undefined)}><thead><tr><th>Price</th>
       {shown.map(({date})=><th key={date} data-active={selected?.date===date}>{timeLabel(date)}</th>)}</tr></thead>
       <tbody>{map.rows.map((row,i)=><tr key={row.price} data-spot={row.price===spotRow}>

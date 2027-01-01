@@ -470,6 +470,8 @@ def bounded_graph_snapshot(
             "truncated": False, "incomplete": False,
             "limits": {
                 "edge_limit": edge_limit, "think_limit": think_limit,
+                "edge_result_limit_hit": False,
+                "think_result_limit_hit": False,
                 "edge_source_limit_hit": False,
                 "think_source_limit_hit": False,
             },
@@ -503,6 +505,8 @@ def bounded_graph_snapshot(
         "limits": {
             "edge_limit": edge_limit,
             "think_limit": think_limit,
+            "edge_result_limit_hit": edge_result_limit_hit,
+            "think_result_limit_hit": think_result_limit_hit,
             "edge_source_limit_hit": edge_source_limit_hit,
             "think_source_limit_hit": think_source_limit_hit,
         },

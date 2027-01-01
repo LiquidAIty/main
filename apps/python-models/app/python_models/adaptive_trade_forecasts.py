@@ -26,7 +26,23 @@ _automation_scheduler = None
 
 def automation_status():
     with _automation_lock:
-        return {'running': _automation_enabled.is_set(), 'available': _automation_scheduler is not None}
+        scheduler = _automation_scheduler
+        jobs = []
+        if scheduler is not None:
+            for job in scheduler.get_jobs():
+                next_run = getattr(job, 'next_run_time', None)
+                jobs.append({
+                    'id': str(job.id),
+                    'nextRunAt': next_run.isoformat() if hasattr(next_run, 'isoformat') else next_run,
+                    'paused': next_run is None,
+                    'pending': bool(getattr(job, 'pending', False)),
+                })
+        return {
+            'running': _automation_enabled.is_set(),
+            'available': scheduler is not None,
+            'schedulerRunning': bool(scheduler is not None and getattr(scheduler, 'running', False)),
+            'jobs': sorted(jobs, key=lambda job: job['id']),
+        }
 
 @contextmanager
 def automation_entry():

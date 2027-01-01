@@ -66,6 +66,7 @@ import CompanionSurfaceHost from '../features/agentbuilder/core/CompanionSurface
 import KnowledgeGraphFramework from '../components/knowledge/KnowledgeGraphFramework';
 import type { GraphViewContext } from '../components/knowledge/knowledgeGraphProjection';
 import AgentTerminalPanel, { type BuilderTerminalConnection } from '../features/agentbuilder/console/AgentTerminalPanel';
+import AgentTeamInspector, { type AgentTeamMember } from '../features/agentbuilder/console/AgentTeamInspector';
 import useCodeForestActivity from '../features/agentbuilder/core/useCodeForestActivity';
 import MainBuilderSplitPanel from '../features/agentbuilder/console/MainBuilderSplitPanel';
 import useHermesMainChat from '../features/hermes/useHermesMainChat';
@@ -85,7 +86,7 @@ import { WorkspaceFilm } from '../components/graph/LiquidFilmSettings';
 import useAgentBuilderSelection from '../features/agentbuilder/state/useAgentBuilderSelection';
 import useAgentBuilderKnowledgeGraphs from '../features/agentbuilder/state/useAgentBuilderKnowledgeGraphs';
 import TradingUI from './tradingui';
-import { HedgerScreener, type BookSelection } from '../features/trading/AnalystPicks';
+import type { BookSelection } from '../features/trading/AnalystPicks';
 import { AnalystResearch } from '../features/trading/AnalystResearch';
 import TradingUiInspectorPanel from '../features/trading/TradingUiInspectorPanel';
 import type { KnowledgeGraphAgents } from '../components/knowledge/MagneticGraphActivity';
@@ -401,10 +402,7 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
     currentDeckRef.current = deck;
   }, [deck]);
   const visibleRailItems = useMemo(
-    () =>
-      deriveVisibleRailItems({
-        deck,
-      }),
+    () => ({ ...deriveVisibleRailItems({ deck }), showHedger: false }),
     [deck],
   );
   useEffect(() => {
@@ -440,6 +438,7 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
   } = useAgentBuilderSelection({
     deck,
   });
+  const [tradingOptionsActive,setTradingOptionsActive]=useState(false);
   useEffect(() => {
     if (!canvasProjectId && projectsError) setOpenDrawer('navigation');
   }, [canvasProjectId, projectsError, setOpenDrawer]);
@@ -1371,13 +1370,31 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
     return <div className="space-y-3">{renderEditorContent()}</div>;
   };
 
-  const inspectorDrawerRole = useMemo<'agent' | 'trading' | 'worldview' | 'nrgsim' | null>(() => {
+  const inspectorDrawerRole = useMemo<'agent' | 'agent-team' | 'trading' | 'worldview' | 'nrgsim' | null>(() => {
     if (workspaceView === 'nrgsim') return 'nrgsim';
     if (workspaceView === 'canvas' && canonicalDeckReady && selectedCard) return 'agent';
+    if (workspaceView === 'canvas' && canonicalDeckReady) return 'agent-team';
     if (workspaceView === 'worldview' && worldViewCard) return 'worldview';
-    if (workspaceView === 'trading' && tradingCard) return 'trading';
+    if (workspaceView === 'trading' && tradingCard && !tradingOptionsActive) return 'trading';
     return null;
-  }, [canonicalDeckReady, selectedCard, tradingCard, worldViewCard, workspaceView]);
+  }, [canonicalDeckReady, selectedCard, tradingCard, tradingOptionsActive, worldViewCard, workspaceView]);
+  useEffect(() => { if (tradingOptionsActive) setInspectorDrawerOpen(false); }, [setInspectorDrawerOpen, tradingOptionsActive]);
+  const agentTeamMembers = useMemo<AgentTeamMember[]>(() => deck.nodes
+    .filter(node => node.enabled !== false && node.runtime?.kind === 'hermes' && node.runtime?.profile)
+    .map(node => {
+      const snapshot = cardRuntimeSnapshots[node.id];
+      return {
+        cardId: node.id,
+        title: safeText(node.title || node.id),
+        profile: String(node.runtime.profile),
+        icon: professionalIcon(node),
+        runtime: {
+          available: snapshot?.available === true,
+          running: canvasActivity.cards.includes(node.id) || snapshot?.running === true,
+        },
+      };
+    }),
+    [deck.nodes, cardRuntimeSnapshots, canvasActivity]);
   const isInspectorDrawerVisible =
     inspectorDrawerRole === 'nrgsim'
       ? modelingInspectorOpen
@@ -1703,13 +1720,14 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
     window.history.replaceState({}, '', `${window.location.pathname}?${params.toString()}`);
   }
 
-  const showQuantWorkspace = useCallback(async () => {
+  const showQuantWorkspace = useCallback(async (optionsView?: 'options') => {
     if (cardLeaveRef.current && !(await cardLeaveRef.current())) return;
     if (!quantCard?.id) return setDeckStatusMessage('Quant forecast Card is unavailable.');
     setInspectorDrawerOpen(false);
     setWorkspaceView('quant');
     const params = new URLSearchParams(window.location.search);
     params.set('workspace', 'quant');
+    if (optionsView === 'options') params.set('quantView', 'options');
     window.history.replaceState({}, '', `${window.location.pathname}?${params.toString()}`);
   }, [quantCard?.id, setDeckStatusMessage, setInspectorDrawerOpen]);
 
@@ -1717,11 +1735,23 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
     if (cardLeaveRef.current && !(await cardLeaveRef.current())) return;
     if (!analystCard?.id || !visibleRailItems.showAnalyst) return;
     setInspectorDrawerOpen(false);
+    setBookVisit(undefined);
     setWorkspaceView('analyst');
     const params = new URLSearchParams(window.location.search);
     params.set('workspace', 'analyst');
     window.history.replaceState({}, '', `${window.location.pathname}?${params.toString()}`);
   }, [analystCard?.id, visibleRailItems.showAnalyst, setInspectorDrawerOpen]);
+
+  const showAnalystScreener = useCallback(async (target?: BookSelection) => {
+    if (cardLeaveRef.current && !(await cardLeaveRef.current())) return;
+    if (!canvasProjectId || !analystCard?.id || !visibleRailItems.showAnalyst) return;
+    setInspectorDrawerOpen(false);
+    setBookVisit(target ? { ...target, projectId: canvasProjectId } : undefined);
+    setWorkspaceView('analyst');
+    const params = new URLSearchParams(window.location.search);
+    params.set('workspace', 'analyst');
+    window.history.replaceState({}, '', `${window.location.pathname}?${params.toString()}`);
+  }, [analystCard?.id, canvasProjectId, setInspectorDrawerOpen, visibleRailItems.showAnalyst]);
 
   const showWorldviewWorkspace = useCallback(async () => {
     if (!(await closeInspectorDrawer())) return;
@@ -1799,6 +1829,10 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
       }
       analystSurface={canvasProjectId && analystCard ? <AnalystResearch
         key={canvasProjectId + ':' + analystCard.id} projectId={canvasProjectId} deckId={BUILDER_DECK_ID} cardId={analystCard.id}
+        tradingCardId={tradingCard?.id}
+        visit={bookVisit?.projectId===canvasProjectId ? bookVisit : undefined}
+        onReturn={showHomeWorkspace}
+        onPlace={(target,latest)=>{setChartPlacement({...target,latest,projectId:canvasProjectId});showHomeWorkspace()}}
         directory={isCanonicalEntityDirectory(knowledgeGraphs.projections.thinkgraph.canonicalEntityDirectory)
           ? knowledgeGraphs.projections.thinkgraph.canonicalEntityDirectory : undefined}
         projections={knowledgeGraphs.projections}
@@ -1811,12 +1845,6 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
               ...(evidence?.authority==='thinkgraph' ? {engraphisMemoryId:evidence.id}
                 : evidence?.authority==='knowgraph' ? {graphitiEpisodeId:evidence.id} : {}) });
         }} /> : null}
-      hedgerSurface={canvasProjectId && hedgerCard ? <div className="h-full overflow-auto p-3">
-        <HedgerScreener key={canvasProjectId + ':' + hedgerCard.id} projectId={canvasProjectId}
-          visit={bookVisit?.projectId===canvasProjectId ? bookVisit : undefined} onReturn={showHomeWorkspace}
-          onPlace={(target,latest)=>{setChartPlacement({...target,latest,projectId:canvasProjectId});showHomeWorkspace()}}
-          deckId={BUILDER_DECK_ID} cardId={hedgerCard.id} />
-      </div> : null}
       tradingSurface={
         <TradingUI
           key={`${canvasProjectId}:${workspaceView}:${workspaceView === 'quant' ? quantCard?.id : workspaceView === 'designer' ? designerCard?.id : tradingCard?.id}`}
@@ -1828,6 +1856,8 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
           forecastCard={workspaceView === 'quant' ? quantCard : forecastCard ?? quantCard}
           onSaveConfiguration={tradingCard ? configuration => handleSaveCardConfiguration(tradingCard.id, configuration) : undefined}
           onOpenTradingInspector={() => setInspectorDrawerOpen(true)}
+          onOptionsViewChange={setTradingOptionsActive}
+          onOpenQuantOptions={() => void showQuantWorkspace('options')}
         />
       }
       worldviewSurface={
@@ -1850,6 +1880,8 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
               ? ''
             : inspectorDrawerRole === 'trading'
               ? 'Trading settings'
+            : inspectorDrawerRole === 'agent-team'
+              ? 'Hermes Controller'
             : safeText(selectedCard?.title || 'Agent')
         }
         onClose={
@@ -1861,18 +1893,21 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
         }
         onOpen={inspectorDrawerRole === 'nrgsim' ? () => setModelingInspectorOpen(true) : inspectorDrawerRole === 'worldview'
             ? () => setWorldViewInspectorOpen(true)
-            : inspectorDrawerRole === 'trading' || inspectorDrawerRole === 'agent'
+            : inspectorDrawerRole === 'trading' || inspectorDrawerRole === 'agent' || inspectorDrawerRole === 'agent-team'
               ? () => setInspectorDrawerOpen(true)
               : undefined}
         collapsedLabel={null}
         openAriaLabel={inspectorDrawerRole === 'nrgsim' ? 'Open modeling Inspector' : inspectorDrawerRole === 'worldview'
             ? 'Open WorldView controls'
+            : inspectorDrawerRole === 'agent-team'
+              ? 'Open Hermes Controller'
             : inspectorDrawerRole === 'agent'
               ? 'Open Card editor'
               : 'Open Trading Inspector'}
         defaultWidth={inspectorDrawerDefaultWidth}
         minWidth={300}
         maxWidth={560}
+        fillHeight={inspectorDrawerRole === 'agent-team'}
         storageKey={
           inspectorDrawerRole === 'nrgsim' ? 'building.inspector.width' : inspectorDrawerRole === 'worldview'
               ? 'liquidaity.drawer.inspector.worldview.v1.width'
@@ -1940,6 +1975,7 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
             {renderAgentBuilderPanel()}
           </div>
         ) : null}
+        {inspectorDrawerRole === 'agent-team' ? <AgentTeamInspector agents={agentTeamMembers} open={isInspectorDrawerVisible} /> : null}
       </RightGlassDrawer>
     ) : null;
 
@@ -1965,8 +2001,8 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
           onToggleChat={toggleChat}
           home={canvasProjectId&&(workspaceView==='home'||visitedHome===canvasProjectId)
             ? <HomeCanvas key={canvasProjectId} projectId={canvasProjectId} active={workspaceView==='home'} homeVisit={homeVisit}
-                bookReader={hedgerCard && visibleRailItems.showHedger ? {projectId:canvasProjectId,
-                  deckId:BUILDER_DECK_ID,cardId:hedgerCard.id,open:target=>void showHedgerWorkspace(target)} : undefined}
+                bookReader={analystCard ? {projectId:canvasProjectId,
+                  deckId:BUILDER_DECK_ID,cardId:analystCard.id,open:target=>void showAnalystScreener(target)} : undefined}
                 placement={chartPlacement?.projectId===canvasProjectId ? chartPlacement : undefined}
                 onPlaced={()=>setChartPlacement(undefined)}
               /> : null}

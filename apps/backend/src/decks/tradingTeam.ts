@@ -17,6 +17,7 @@ const prices = ['get_market_snapshot', 'get_historical_bars'];
 const options = ['trading.options_get_chain', 'trading.options_get_strikes', 'trading.options_get_greeks',
   'trading.options_evaluate_market', 'trading.options_calculate_multileg_price'];
 const records = ['project.retrieve', 'agentgraph.read'];
+const charts = ['trading.chart_inspect', 'trading.chart_candles', 'trading.chart_image'];
 
 // These pairs are the stable Card/profile bindings used by the actual Trading
 // workspaces and storage owners. Each Project receives its own revisions and AGE vertices.
@@ -24,7 +25,7 @@ const specialists = [
   {
     id: 'card_trading_workbench', profile: 'trading', title: 'Trader', subtitle: 'Portfolio review',
     position: { x: 255, y: 497 }, socket: 'bus-out-6', skills: ['trading', 'hermes-agent'],
-    tools: [...prices, ...records, 'trading.get_state', 'trading.read_evidence', 'trading.read_bot_contracts',
+    tools: [...prices, ...records, ...charts, 'trading.get_state', 'trading.read_evidence', 'trading.read_bot_contracts',
       'trading.list_bots', 'trading.options_candidates', 'trading.ticker_status', 'agentgraph.publish',
       'agentgraph.submit_work'],
   },
@@ -37,14 +38,15 @@ const specialists = [
   {
     id: 'card_13fba035c83b4823', profile: 'signal-analyst', title: 'Analyst', subtitle: 'Investment research',
     position: { x: 472, y: 114 }, socket: 'bus-out-1', skills: ['signal-analyst', 'hermes-agent'],
-    tools: [...records, ...sources, ...documents, ...prices, 'engraphis_get_memory', 'worldview.read',
+    tools: [...records, ...sources, ...documents, ...prices, ...charts, 'engraphis_get_memory', 'worldview.read',
       'trading.list_bots', 'trading.read_evidence', 'trading.event_markets', 'trading.options_candidates',
-      'trading.ticker_status', 'agentgraph.publish', 'agentgraph.submit_work'],
+      'trading.ticker_status', 'trading.discover_stocks', 'trading.pick_stocks',
+      'agentgraph.publish', 'agentgraph.submit_work'],
   },
   {
     id: 'card_da2591b04e8e41e7', profile: 'quant-analyst', title: 'Quant', subtitle: 'Models and backtests',
     position: { x: 405, y: 375 }, socket: 'bus-out-5', skills: ['quant-analyst', 'hermes-agent'],
-    tools: [...records, ...prices, ...options, 'calculator', 'trading.list_bots', 'trading.backtest',
+    tools: [...records, ...prices, ...options, ...charts, 'calculator', 'trading.list_bots', 'trading.backtest',
       'trading.get_backtest', 'trading.compare_proposals', 'trading.read_evidence', 'trading.calibrain_evaluate',
       'portfolio.risk_distribution', 'backtest_market_bars', 'trading.forecast_candles', 'trading.forecast_price_path',
       'trading.forecast_return', 'trading.forecast_direction', 'trading.forecast_volatility',
@@ -63,13 +65,14 @@ const specialists = [
   {
     id: 'card_assist_gjt2ed', profile: 'agent-gjt2ed', title: 'Designer', subtitle: 'Strategy design',
     position: { x: 278, y: 132 }, socket: 'bus-out-2',
-    tools: [...records, ...sources, ...prices, ...options, ...documents, 'trading.market_quote',
+    tools: [...records, ...sources, ...prices, ...options, ...documents, ...charts, 'trading.market_quote',
       'trading.market_last_price', 'trading.market_historical_prices', 'trading.read_evidence',
       'current_datetime', 'calculator'],
   },
   {
     id: 'card_assist_xvhztm', profile: 'agent-xvhztm', title: 'Learner', subtitle: 'Outcome review',
     position: { x: -68, y: 357 }, socket: 'bus-in-4',
+    additionalToolsets: ['session_search', 'learner-learning'],
     tools: ['project.retrieve', 'agentgraph.inspect', 'trading.read_closed_trade', 'trading.read_evidence',
       'agentgraph.publish', 'agentgraph.submit_work', 'worker.read', 'worker.write'],
   },
@@ -106,7 +109,8 @@ export function createTradingTeamDeck(): DeckDocument {
       runtimeOptions: {
         ...DEFAULT_SUBAGENT_MODEL, subagentModel: { ...DEFAULT_SUBAGENT_MODEL }, subagentType: 'none',
         tools: [...role.tools], skills: [...(role.skills ?? [])],
-        toolsets: role.profile === 'signal-analyst' ? ['skills', 'memory', 'web'] : ['skills', 'memory'],
+        toolsets: ['skills', 'memory', ...(role.profile === 'signal-analyst' ? ['web'] : []),
+          ...(role.additionalToolsets ?? [])],
         ...(trader ? { configuration: structuredClone(paperSettings) } : {}),
       },
     });

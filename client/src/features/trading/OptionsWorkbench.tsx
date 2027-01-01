@@ -2,7 +2,9 @@
  * Entity: Trading
  * Relationship: Edits actual option contracts and keeps quotes, forecast evidence, comparisons and Portfolio drafts tied to the selected legs.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import RightGlassDrawer from '../../components/graph/RightGlassDrawer';
+import { TradingPullTab } from './TradingPullTab';
 import { applicationFetch } from '../../lib/applicationApi';
 import { ContractGrid, StrategyLibrary } from './OptionLibrary';
 import './optionsStudio.css';
@@ -58,6 +60,7 @@ type Props = {
   initialDraftId?:string;
   forecastEvidence?: {id:string;targets:string[]};
   onForecastEvidence?:(id:string)=>void;
+  onOpenQuantOptions?: () => void;
 };
 const templates = {
   call: { label: 'Long call', right: 'call', vertical: false },
@@ -99,7 +102,7 @@ function shareDeliverable(row: Contract, symbol: string) {
 
 export default function OptionsWorkbench({
   active, projectId, deckId, cardId, symbol, symbolDraft, onSymbolDraft, onLoadSymbol, expiry, onExpiry,
-  role = 'trader', portfolioValue, portfolioCardId, optionsBuyingPower, initialIdea, initialDraftId, forecastEvidence, onForecastEvidence,
+  role = 'trader', portfolioValue, portfolioCardId, optionsBuyingPower, initialIdea, initialDraftId, forecastEvidence, onForecastEvidence, onOpenQuantOptions,
 }: Props) {
   const saved = initialIdea;
   const [demo,setDemo]=useState(()=>role==='quant'&&!saved&&new URLSearchParams(window.location.search).get('optionsDemo')==='reversion');
@@ -132,7 +135,12 @@ export default function OptionsWorkbench({
   const [asOf, setAsOf] = useState(saved?.quote ? localDate(saved.quote.observed_at) : localDate(new Date().toISOString()));
   const [iv, setIv] = useState<Record<number, string>>({});
   const [focusLeg, setFocusLeg] = useState(0);
-  const [panel,open]=useState<'Library'|'Chain'|'Risk'|'Forecast'|'Compare'|'Save'|'Evaluate'|null>(null);
+  const [panel,open]=useState<'Library'|'Risk'|'Forecast'|'Compare'|'Save'|'Evaluate'|null>(null);
+  const [lastPanel,setLastPanel]=useState<Exclude<typeof panel,null>>('Library');
+  const scroller=useRef<HTMLElement>(null);
+  const [scrollWindow,setScrollWindow]=useState({top:0,room:0});
+  const [saveOpen,setSaveOpen]=useState(false);
+  const [lowerView,setLowerView]=useState<'price'|'chain'>('chain');
   const [group,link]=useState('Single');
   const [shock,setShock]=useState(0);
   const [back,setBack]=useState<Chain>();
@@ -339,8 +347,8 @@ export default function OptionsWorkbench({
   const planContent={template,expiry:selectedExpiry,legs:legs.map((l,i)=>matched[i]?contractLeg(matched[i]!,l.side,l.quantity):l),
     ...(hedge?{hedge}:{}),fees,asOf,rate,dividend,iv,basis:quoteBasis,spot,forecastId:overlay?forecastEvidence?.id:undefined,
     quoteRows:matched,shock};
-  async function action(kind:'save'|'evaluate'){
-    if(!key||!valuation||saving)return;
+  async function action(kind:'save'|'evaluate'):Promise<boolean>{
+    if(!key||!valuation||saving)return false;
     setSaving(true);setNotice('');
     try{
       const extra=kind==='save'?{saveDraft:{...planContent,title:title.trim()||symbol+' · '+activeName,id:plan?.id,expected:plan?.revision??0}}:
@@ -356,7 +364,8 @@ export default function OptionsWorkbench({
         if(!value.front)throw Error('No evaluation was returned.');
         setFront({key,symbol,rows:value.front,evaluated:value.evaluated});
       }
-    }catch(e){setNotice(e instanceof Error?e.message:'Unavailable.');}
+      return true;
+    }catch(e){setNotice(e instanceof Error?e.message:'Unavailable.');return false;}
     finally{setSaving(false);}
   }
   function loadPlan(v:Plan){
@@ -391,8 +400,37 @@ export default function OptionsWorkbench({
   const gcd=(a:number,b:number):number=>b?gcd(b,a%b):a;
   const lots=sizes.every(Number.isInteger)?sizes.reduce(gcd,0)||1:1;
   const remaining=selectedExpiry?Math.round((Date.parse(selectedExpiry)-Date.parse(localDate(new Date().toISOString())))/86400000):null;
-  const toggle=(next:typeof panel)=>open(panel===next?null:next);
+  const toggle=(next:typeof panel)=>{if(next)setLastPanel(next);open(panel===next?null:next);};
+  function measureScroll(){
+    const element=scroller.current;
+    if(!element)return;
+    const top=element.scrollTop,room=Math.max(0,element.scrollHeight-element.clientHeight);
+    setScrollWindow(current=>current.top===top&&current.room===room?current:{top,room});
+  }
+  useLayoutEffect(measureScroll);
+  function scrollWorkbook(size:number){
+    const element=scroller.current;
+    if(!element)return;
+    element.scrollTop=Math.max(0,Math.min(scrollWindow.room,size));
+  }
+  function toggleWorkbookScroll(){
+    const element=scroller.current;
+    if(!element)return;
+    element.scrollTop=element.scrollTop>24?0:element.scrollHeight;
+  }
   const comparisonName=activeName||'Custom';
+  function pinCurrent(){
+    if(!valuation)return;
+    if(comparisons.length>=4){open('Compare');return;}
+    compare(items=>[...items,{name:comparisonName+' · '+selectedExpiry,data:valuation,
+      color:['#b699ef','#f1ba61','#86bcff','#f29acb'][items.length],visible:true}]);
+    open('Compare');
+  }
+  async function saveNow(){if(await action('save'))setSaveOpen(false);}
+  function evaluateNow(){
+    if(role==='quant'){void action('evaluate').then(ok=>{if(ok)open('Evaluate');});return;}
+    onOpenQuantOptions?.();
+  }
   const readout=matched.map(c=>c?.latestQuoteAt??'').filter(Boolean).sort()[0];
   const fpoints=(chain?.forecastIndicators??[]).filter(p=>p.timestamp.slice(0,10)<=selectedExpiry);
   const observed=chain?.underlyingIndicators;
@@ -418,36 +456,53 @@ export default function OptionsWorkbench({
   useEffect(()=>{
     if(active&&demo&&!expiry&&shortest)onExpiry(shortest);
   },[active,demo,expiry,shortest,onExpiry]);
+  const lowerTabs=<><button aria-pressed={lowerView==='price'} onClick={()=>setLowerView('price')}>Price × date</button>
+    <button aria-pressed={lowerView==='chain'} onClick={()=>setLowerView('chain')}>Chain</button></>;
+  const quoteMeta=<span className="studio-sheet-meta"
+    title={`${chain?.provider??'—'} · ${chain?.quoteFeed??'No quote'} · ${timestamp(readout)}${chain?.limited?' · nearest 100':''}`}>
+    {chain?.quoteFeed??'No quote'} · {timestamp(readout)}</span>;
   return <section className="options-workbench studio" aria-label="Options strategy workbench" hidden={!active}>
     <header className="studio-header">
-      <div className="studio-tools">
+      <div className="studio-tools studio-mainbar">
         <form onSubmit={e=>{e.preventDefault();onLoadSymbol();}}><input aria-label="Options ticker" value={symbolDraft} placeholder="Ticker" maxLength={32}
-          onChange={e=>onSymbolDraft(e.target.value.toUpperCase())}/><button type="submit" aria-label="Load">↵</button></form>
-        <strong title={'Underlying close · '+timestamp(chain?.underlyingAsOf)}>{symbol} {money(spot)}</strong>
+          onChange={e=>onSymbolDraft(e.target.value.toUpperCase())}/></form>
         <button aria-label="Refresh chain" title={'Refresh chain · '+timestamp(readout)} onClick={()=>refresh(v=>v+1)}>↻</button>
-        <span title={timestamp(readout)}>{frozen||quoteBasis==='saved'?'Saved quote':chain?.marketStatus??'Last close'} · {chain?.quoteFeed??'No quote'}</span>
-        <button className="studio-name" onClick={()=>toggle('Library')}>{activeName} ▾</button>
-        <select aria-label="Expiration" value={selectedExpiry} disabled={!chain?.expirations.length} onChange={e=>{
+        <span className="studio-quote-indicator" title={`${frozen||quoteBasis==='saved'?'Saved':chain?.marketStatus??'Last close'} · ${chain?.quoteFeed??'No quote'} · ${timestamp(readout)}`}>
+          {(frozen||quoteBasis==='saved'?'Saved':chain?.marketStatus??'Last close').split(' · ')[0]} · {chain?.quoteFeed??'No quote'}</span>
+        <select aria-label="Expiration" title={selectedExpiry?selectedExpiry+(remaining!==null?' · '+remaining+'d':''):'Expiration'} value={selectedExpiry} disabled={!chain?.expirations.length} onChange={e=>{
           remember();setDraft(undefined);setHedge(undefined);setLater('');setFocusLeg(0);setIv({});setFrozen(false);setQuoteBasis('market');
           if(!strategy)setTemplate('call');onExpiry(e.target.value);
         }}>
-          {(!selectedExpiry||!chain?.expirations.includes(selectedExpiry))&&<option value={selectedExpiry}>{selectedExpiry||'Expiry'}</option>}
-          {chain?.expirations.map(d=><option key={d}>{d}</option>)}
+          {(!selectedExpiry||!chain?.expirations.includes(selectedExpiry))&&<option value={selectedExpiry}>{selectedExpiry?selectedExpiry.slice(5):'Expiry'}</option>}
+          {chain?.expirations.map(d=><option key={d}>{d.slice(5)} · {Math.max(0,Math.round((Date.parse(d)-Date.parse(localDate(new Date().toISOString())))/86400000))}d</option>)}
         </select>
-        {remaining!==null&&<span>{remaining}d</span>}
         <label>×<input aria-label="Strategy quantity" type="number" min="1" max="10000" value={lots}
           onChange={e=>{const n=Number(e.target.value);if(Number.isInteger(n)&&n>0&&n<=10000)apply(allLegs.map(l=>({...l,quantity:l.quantity*n/lots})),0,true);}}/></label>
         <div className="studio-spacer"/>
-        <strong>{risk?(risk.entryCost<0?'Credit ':'Debit ')+money(Math.abs(risk.entryCost)):'—'}</strong>
-      </div>
-      <div className="studio-tools studio-tabs">
         {role==='quant'&&!saved&&<a style={{color:'#7adcdc'}} href={demoUrl.href}>QQQ Reversion</a>}
-        {(['Library','Chain','Risk','Forecast','Compare','Save','Evaluate'] as const).map(p=>
-          <button key={p} aria-pressed={panel===p} onClick={()=>toggle(p)}>{p==='Library'?'Strategies':p}{p==='Forecast'&&overlay?' •':''}</button>)}
+        {(['Library','Risk','Forecast'] as const).map(p=>
+          <button key={p} aria-label={p==='Library'?'Strategies':undefined} aria-pressed={panel===p} onClick={()=>toggle(p)}>
+            {p==='Library'?<>Strategies <small>{activeName}</small></>:p}{p==='Forecast'&&overlay?' •':''}</button>)}
         <div className="studio-spacer"/>
+        <button aria-label="Save strategy" title="Save strategy" disabled={!valuation||saving||quoteBasis==='saved'}
+          onClick={()=>{if(!title.trim())rename(symbol+' · '+activeName);setSaveOpen(value=>!value);}}>
+          <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2zM17 21v-8H7v8M7 3v5h8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/></svg></button>
+        <button title={role==='quant'?'Evaluate strikes':'Open in Quant'} disabled={role==='quant'?!valuation||saving:!onOpenQuantOptions}
+          onClick={evaluateNow}>Evaluate</button>
+        <span className="studio-undo-actions">
         <button title="Undo" aria-label="Undo" disabled={!past.length} onClick={()=>{redo(f=>[...f,snapshot()]);recall(past.at(-1)!);undo(p=>p.slice(0,-1));}}>↶</button>
         <button title="Redo" aria-label="Redo" disabled={!future.length} onClick={()=>{undo(p=>[...p,snapshot()]);recall(future.at(-1)!);redo(f=>f.slice(0,-1));}}>↷</button>
+        </span>
       </div>
+      {saveOpen&&<form className="studio-tools studio-save" onSubmit={e=>{e.preventDefault();void saveNow();}}>
+        <input aria-label="Strategy name" value={title} placeholder={symbol+' · '+comparisonName} maxLength={90}
+          onChange={e=>rename(e.target.value)}/>
+        <button disabled={!valuation||saving||quoteBasis==='saved'}>Save</button>
+        {plan&&<button type="button" onClick={()=>{setPlan(undefined);setFrozen(false);rename(plan.title+' copy');}}>Duplicate</button>}
+        {!!history.length&&<details><summary>Saved</summary>
+          {history.map(v=><button type="button" key={v.runId} onClick={()=>loadPlan(v)}>{v.title} · r{v.revision}</button>)}
+        </details>}
+      </form>}
       {demo&&<div className="studio-tools">
         {['reversion_credit','count_reversion','count_reversion_harvest'].map((id,i)=><button key={id} aria-pressed={template===id}
           onClick={()=>{setTemplate(id);setDraft(undefined);setHedge(undefined);setFocusLeg(0);setFrozen(false);}}>{['Original','Count','Count + Harvest'][i]}</button>)}
@@ -464,24 +519,21 @@ export default function OptionsWorkbench({
     {(notice||chainError||current?.error||chain?.reason)&&<div role="status" className="studio-note">{notice||chainError||chain?.reason||'Chain unavailable.'}
       {notice&&<button aria-label="Dismiss" onClick={()=>setNotice('')}>×</button>}</div>}
     <div className="studio-space">
-      <main className="studio-canvas">
+      <main ref={scroller} className="studio-canvas" onScroll={measureScroll}>
         {strategy?.conditions&&<div className="studio-note">{strategy.conditions.join(' · ')||'Setup met · research only'}
           {strategy.capture&&' · Premium capture '+strategy.capture*100+'%'}
           {!!strategy.assessment?.samples&&' · '+strategy.assessment.aligned+'/'+strategy.assessment.samples+' paths aligned'}</div>}
         {valuation&&selectedPrice!=null?<OptionPayoff data={valuation} price={selectedPrice} spot={spot}
           handles={allLegs.map((l,i)=>({...l,strike:priced[i]!.strike}))} selected={selectedCell}
-          comparisons={comparisons} focus={selected} onFocus={setFocusLeg} onStrike={moveStrike} onPrice={p=>{setProbePrice(p);setModeledCell(undefined);}}/>
+          comparisons={comparisons} onPin={pinCurrent} focus={selected} onFocus={setFocusLeg} onStrike={moveStrike} onPrice={p=>{setProbePrice(p);setModeledCell(undefined);}}/>
           :<div className="studio-placeholder" role={chain&&invalid||result?.error?'alert':'status'}>{!current?'Reading option chain…':result?.error||invalid||(key?'Pricing strategy…':'Select a listed expiration.')}</div>}
-        <div className="studio-legs" aria-label="Strategy legs">
-          {allLegs.map((l,i)=><button key={i} data-side={l.side} aria-pressed={selected===i} onClick={()=>setFocusLeg(i)}>
+        <div className="studio-tools studio-editbar" aria-label="Strategy legs">
+          {allLegs.length>1&&allLegs.map((l,i)=><button key={i} className="studio-leg-chip" data-side={l.side} aria-pressed={selected===i} onClick={()=>setFocusLeg(i)}>
             <b>{l.side.toUpperCase()} {l.quantity} {l.right.toUpperCase()} {matched[i]?.strike??l.strike??'—'}</b>
             <small>{(l.expiry||selectedExpiry).slice(5)} · {money(priced[i]?.premium)} {i===legs.length?'hedge':''}</small>
           </button>)}
           {strategy?.stockLeg&&<span>{strategy.stockLeg.quantity*lots} shares · {money(strategy.stockLeg.entryPrice)}</span>}
-          <button aria-label="Add leg" disabled={!!hedge||legs.length>=4||!!strategy?.stockLeg} onClick={()=>{const c=contracts.filter(r=>available(r)&&!chosen.includes(r.contract))
-            .sort((a,b)=>Math.abs(a.strike-(spot??0))-Math.abs(b.strike-(spot??0)))[0];if(c)apply([...legs,contractLeg(c,'buy')],legs.length);}}>＋</button>
-        </div>
-        {leg&&<div className="studio-tools studio-leg-edit">
+          {leg&&<>
           <select aria-label={name+' side'} value={leg.side} onChange={e=>updateLeg(selected,{side:e.target.value as Leg['side']})}>
             <option value="buy">Buy</option><option value="sell">Sell</option></select>
           <select aria-label={name+' type'} value={leg.right} onChange={e=>{const target=match({...leg,right:e.target.value as Right},leg.strike??spot??0);
@@ -490,25 +542,48 @@ export default function OptionsWorkbench({
           <select className="studio-contract" title={row?.contract} aria-label={name+' contract'} value={row?.contract??''} onChange={e=>{
             const c=allRows.find(r=>r.contract===e.target.value);if(c)selectContract(selected,c);}}>
             <option value="" disabled>Contract</option>
-            {allRows.filter(r=>r.right===leg.right).map(c=><option key={c.contract} value={c.contract}>{c.strike} · {c.contract}</option>)}
+            {allRows.filter(r=>r.right===leg.right).map(c=><option key={c.contract} value={c.contract} title={c.contract}
+              aria-label={c.strike+' · '+c.contract}>{c.strike}</option>)}
           </select>
           <label>×<input type="number" min="1" step="1" aria-label={name+' quantity'} value={leg.quantity||''} onChange={e=>updateLeg(selected,{quantity:Number(e.target.value)})}/></label>
-          <button aria-label="Remove leg" disabled={allLegs.length===1||!!strategy?.stockLeg} onClick={()=>{
+          <span title={timestamp(row?.latestQuoteAt)}>{money(row?.bid)} / {money(row?.ask)}</span>
+          </>}
+          <button className="studio-leg-remove" aria-label="Remove leg" title="Remove selected leg" disabled={allLegs.length===1||!!strategy?.stockLeg} onClick={()=>{
             remember();if(selected===legs.length)setHedge(undefined);else setDraft(legs.filter((_,i)=>i!==selected));
             setTemplate('custom');setFocusLeg(0);setIv({});setFrozen(false);
-          }}>×</button>
-          <span title={timestamp(row?.latestQuoteAt)}>{money(row?.bid)} / {money(row?.ask)}</span>
-          <div className="studio-spacer"/>
-          <label>Drag<select aria-label="Move linked strikes" value={group} onChange={e=>link(e.target.value)}>{['Single','All','Centers','Wings'].map(s=><option key={s}>{s}</option>)}</select></label>
-          <label>IV<input type="range" min="-25" max="25" step="1" aria-label="Volatility shift" value={shock} onChange={e=>ivChange(Number(e.target.value))}/>{shock>0?'+':''}{shock} pts</label>
-        </div>}
+          }}>−</button>
+          <button className="studio-leg-add" aria-label="Add leg" disabled={!!hedge||legs.length>=4||!!strategy?.stockLeg} onClick={()=>{const c=contracts.filter(r=>available(r)&&!chosen.includes(r.contract))
+            .sort((a,b)=>Math.abs(a.strike-(spot??0))-Math.abs(b.strike-(spot??0)))[0];if(c)apply([...legs,contractLeg(c,'buy')],legs.length);}}>＋</button>
+          {leg&&<><div className="studio-spacer"/>
+            <label>Drag<select aria-label="Move linked strikes" value={group} onChange={e=>link(e.target.value)}>{['Single','All','Centers','Wings'].map(s=><option key={s}>{s}</option>)}</select></label>
+            <label>IV<input type="range" min="-25" max="25" step="1" aria-label="Volatility shift" value={shock} onChange={e=>ivChange(Number(e.target.value))}/>{shock>0?'+':''}{shock} pts</label></>}
+        </div>
         {row&&(!hasUsableQuote(row)||!shareDeliverable(row,symbol))&&<p role="alert">{!shareDeliverable(row,symbol)?'share deliverable unverified':'quote unavailable for pricing'}</p>}
-        {valuation&&<OptionHeatmap key={key} data={valuation} selected={selectedCell} spot={spot} ivLabel={ivLabel}
-          onSelect={cell=>{setModeledCell({key,cell});setProbePrice(cell.price);}}/>}
-        {valuation&&<OptionRiskComparison data={valuation} spot={spot} allocation={saved?.strategyAllocationUsd??0} portfolio={portfolioValue??undefined}/>}
+        <TradingPullTab label="Scroll payoff and lower Options workspace"
+          hint="Drag to scroll between payoff and the lower workbook section. Click to jump to the other section."
+          size={scrollWindow.top} room={scrollWindow.room} grab
+          onResize={size=>scrollWorkbook(size)} onRestore={toggleWorkbookScroll}/>
+        {lowerView==='price'?<>
+          {valuation?<OptionHeatmap key={key} data={valuation} selected={selectedCell} spot={spot} ivLabel={ivLabel} tabs={lowerTabs} meta={quoteMeta}
+            onSelect={cell=>{setModeledCell({key,cell});setProbePrice(cell.price);}}/>:
+            <div className="studio-tools studio-sheetbar" role="group" aria-label="Options lower workspace">{lowerTabs}</div>}
+          {valuation&&<OptionRiskComparison data={valuation} spot={spot} allocation={saved?.strategyAllocationUsd??0} portfolio={portfolioValue??undefined}/>}
+        </>:<>
+          <div className="studio-lower-chain">
+          <ContractGrid rows={contracts} chosen={chosen} spot={spot} leading={lowerTabs} meta={quoteMeta} pick={(c,side,append)=>{
+            if(!append&&leg)selectContract(selected,c,side);
+            else if(legs.length<4&&!hedge&&!strategy?.stockLeg)apply([...legs,contractLeg(c,side)],legs.length);
+            else setNotice('This draft cannot add another leg.');
+          }}/>
+          </div>
+        </>}
       </main>
-      {panel&&<aside className={'studio-panel studio-'+panel} aria-label={panel}>
-        <div className="studio-tools"><b>{panel==='Library'?'Strategies':panel}</b><div className="studio-spacer"/><button aria-label="Close panel" onClick={closePanel}>×</button></div>
+      <RightGlassDrawer isOpen={active&&panel!==null} title={panel==='Library'?'Strategies':panel??'Strategies'}
+        onOpen={()=>open(lastPanel)} onClose={closePanel} collapsedLabel={null}
+        openAriaLabel="Open Options inspector" storageKey={'liquidaity.options.inspector.'+role}
+        defaultWidth={420} minWidth={300} maxWidth={680} compact top={42} right={5} bottom={5}
+        dataTestId="options-context-inspector">
+        {panel&&<div className={'studio-panel studio-inspector-panel studio-'+panel} aria-label={panel}>
         {panel==='Library'&&<>
           <details><summary>Target Harvest &amp; Reversion</summary>
           <form className="studio-tools" onSubmit={e=>{
@@ -545,12 +620,6 @@ export default function OptionsWorkbench({
           </details>}
           {history.map(v=><button key={v.runId} onClick={()=>loadPlan(v)}>{v.title} · r{v.revision}</button>)}
         </>}
-        {panel==='Chain'&&<><p>{chain?.provider} · {chain?.quoteFeed} · {timestamp(readout)} {chain?.limited?' · nearest 100':''}</p>
-          <ContractGrid rows={contracts} chosen={chosen} spot={spot} pick={(c,side,append)=>{
-            if(!append&&leg)selectContract(selected,c,side);
-            else if(legs.length<4&&!hedge&&!strategy?.stockLeg)apply([...legs,contractLeg(c,side)],legs.length);
-            else setNotice('This draft cannot add another leg.');
-          }}/></>}
         {panel==='Risk'&&<>
           <p>Analysis only · Buying power {money(optionsBuyingPower)} · Broker margin unverified.</p>
           {strategy?.reason&&<p>{strategy.reason}</p>}
@@ -670,8 +739,6 @@ export default function OptionsWorkbench({
 
         </>}
         {panel==='Compare'&&<>
-          <button disabled={!valuation||comparisons.length>=4} onClick={()=>valuation&&compare(items=>[...items,{
-            name:comparisonName+' · '+selectedExpiry,data:valuation,color:['#b699ef','#f1ba61','#86bcff','#f29acb'][items.length],visible:true}])}>Pin current curve</button>
           {comparisons.map((item,i)=>{const q=item.data.combined??item.data.idea;return <div key={i}>
             <label style={{color:item.color}}><input type="checkbox" checked={item.visible} onChange={()=>compare(items=>items.map((v,j)=>i===j?{...v,visible:!v.visible}:v))}/>{item.name}</label>
             <p>Net cost {money(q.entryCost)} · Loss {item.data.frontExpiry?'Modeled':q.maxLoss===null?'Unbounded':money(q.maxLoss)}
@@ -679,16 +746,7 @@ export default function OptionsWorkbench({
           </div>})}
           {!!comparisons.length&&<button onClick={()=>compare([])}>Clear comparison</button>}
         </>}
-        {panel==='Save'&&<>
-          <label>Strategy name<input value={title} placeholder={symbol+' · '+comparisonName} maxLength={90} onChange={e=>rename(e.target.value)}/></label>
-          <button disabled={!valuation||saving||quoteBasis==='saved'} onClick={()=>void action('save')}>{plan?'Save revision':'Save draft'}</button>
-          {plan&&<button onClick={()=>{setPlan(undefined);setFrozen(false);rename(plan.title+' copy');}}>Duplicate</button>}
-          {history.map(v=><button key={v.runId} onClick={()=>loadPlan(v)}>{v.title} · r{v.revision}</button>)}
-          <p>Portfolio research drafts · No orders</p>
-        </>}
-        {panel==='Evaluate'&&<>
-          {role!=='quant'?<p>Open the draft in Quant for evaluation.</p>:<>
-            <p>Listed contracts · expiration scenarios · {selectedExpiry}</p>
+        {panel==='Evaluate'&&role==='quant'&&<>
             <div className="studio-tools">
               <select aria-label="Strategy family" value={family} onChange={e=>setFamily(e.target.value)}>
                 <option value="credit-condor">Iron condor</option><option value="broken-fly">Broken wing</option>
@@ -712,9 +770,9 @@ export default function OptionsWorkbench({
               <p>Aqua credit · Violet debit. Limits at expiry, no historical fills.</p>
               {front.rows.map(v=><button key={v.id} onClick={()=>choose({id:'custom',family:'Quant',label:v.label,legs:v.legs})}>
                 {v.label} · +{money(v.profit)} / −{money(v.loss)}</button>)}</>}
-          </>}
         </>}
-      </aside>}
+        </div>}
+      </RightGlassDrawer>
     </div>
   </section>;
 }

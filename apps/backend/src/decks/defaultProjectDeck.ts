@@ -80,6 +80,7 @@ const BUILDER_TOOLS = [
 
 const MAIN_TOOLS = [
   'project.retrieve',
+  'creative_canvas.read',
   'canvas.inspect',
   'engraphis_recall_context',
   'engraphis_get_memory',

@@ -427,8 +427,24 @@ The same scene exposes `displayObservations` to the mounted host because the ups
 command can move the camera but cannot draw a bounded observation set. The viewer owns these
 temporary Cesium entities. Switching sources, clearing or unmounting removes them. The Data
 drawer contract is covered by `WorldViewSurface.spec.tsx`. Remove the display hook when the
-upstream scene exposes the equivalent, and remove the workstation branch and its route together
-if the tileset helper gains a scoped server parameter.
+ upstream scene exposes the equivalent, and remove the workstation branch and its route together
+ if the tileset helper gains a scoped server parameter.
+
+**Local Trading chart renderer.** `integrations/tradingview-mcp/` vendors
+[moeuu/tradingview-mcp](https://github.com/moeuu/tradingview-mcp) at
+`a25367d37a930e680d752fb561e2d7ff0f0df950` (package 0.1.0, MIT; upstream notices and licence files retained).
+It is not registered as an MCP server, and no TradingView Desktop, account, market-data API or other
+external market feed is configured. The LiquidAIty-owned seam is
+[`local-render.mjs`](integrations/tradingview-mcp/local-render.mjs): it starts the pinned runtime on a loopback
+ephemeral port with a temporary data root and browser market features disabled, supplies only the requested
+LiquidAIty completed bars and our existing indicator/signal values through the runtime store, blocks the
+viewer's own analysis and cross-origin requests, and writes a PNG only on an explicit image request. The
+existing Python indicator calculations and settings remain the sole indicator authority.
+`trading.chart_inspect`, `trading.chart_candles` and `trading.chart_image` own isolated named contexts,
+bounded numerical pages and on-demand images for the Quant, Trader, Analyst and Designer Cards. Upstream
+renderer code is otherwise unmodified; re-sync from the same commit and rerun the real LiquidAIty-bar smoke
+test when updating it. Removing this adapter and root is the rollback; no saved chart data or graph is
+created by a render.
 
 The controlled `HermesLatest` baseline is [Hermes Agent v1.0.8](https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.8)
 at `a6a705983d77be85fa50121eb5f7768f4f6c321d`. The preceding release was v1.0.4 at
