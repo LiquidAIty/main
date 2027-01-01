@@ -346,7 +346,7 @@ describe('Hermes Main chat binding', () => {
     expect(host.request.mock.calls.every(([method]) => ['session.list', 'session.resume', 'session.history'].includes(method))).toBe(true);
   });
 
-  it('shows only the human text from a Hermes mixed queued-prompt and internal-notification row', async () => {
+  it('uses the canonical human submission beside a separate native background wake', async () => {
     const human = 'ALSO, IDENTIFY ANYTHING WE COULD ADD TO MAKE EVERYTHING WORK BETTER?';
     const raw = [
       '[User message]',
@@ -365,8 +365,11 @@ describe('Hermes Main chat binding', () => {
       if (method === 'session.resume') return {
         session_id: 'existing', running: false,
         messages: [{
-          role: 'user', content: raw, row_id: 2246,
+          role: 'user', content: human, row_id: 2246,
           display_metadata: { submission_id: 'queued-submission', submission_ids: ['queued-submission'] },
+        }, {
+          role: 'user', content: raw, row_id: 2247,
+          display_metadata: { gateway_input_owner: 'automation-owner' },
         }],
       };
       throw new Error(`Unexpected method ${method}`);
@@ -432,7 +435,6 @@ describe('Hermes Main chat binding', () => {
     expect(userRows).toHaveLength(1);
     expect(userRows[0]).toMatchObject({ role: 'user', text: human, submissionId, humanSubmission: true });
     expect(result.current.messages.some(message => message.role === 'system')).toBe(false);
-    expect(result.current.messages.some(message => message.displayKind === 'process_complete')).toBe(false);
     const visible = JSON.stringify(result.current.messages);
     expect(visible).not.toContain('Background Process Finished');
     expect(visible).not.toContain('[Internal notification, not user input]');
@@ -507,12 +509,15 @@ describe('Hermes Main chat binding', () => {
     expect(host.request.mock.calls.filter(([method]) => method === 'prompt.submit')).toHaveLength(1);
   });
 
-  it('projects Hermes history with the Desktop hidden, machine-notice, and agent-message rules', async () => {
+  it('admits only the human prompt and Main response from history', async () => {
     const rows = [{
       role: 'user',
       text: 'Message from 🤖 KnowGraph (@knowgraph): KnowGraph result',
       display_kind: 'internal_notification',
       display_metadata: { turn_author: { is_bot: true, name: 'KnowGraph', id: 'bot:knowgraph' } },
+    }, {
+      role: 'assistant',
+      text: 'Reply addressed to KnowGraph',
     }, {
       role: 'user',
       text: '[IMPORTANT: Background process proc_abc completed normally\nCommand: python.exe]',
@@ -531,7 +536,6 @@ describe('Hermes Main chat binding', () => {
     }, {
       role: 'assistant',
       text: 'I will check.',
-      display_kind: 'failed_turn',
     }];
     host.request.mockImplementation(async (method: string) => {
       if (method === 'session.list') return { sessions: [{ id: 'stored-main', resolved_id: 'resolved-main' }] };
@@ -546,18 +550,12 @@ describe('Hermes Main chat binding', () => {
       session_id: 'resolved-main', profile: 'main', source: 'gui', display_projection: true,
     });
     expect(result.current.messages).toEqual([
-      expect.objectContaining({ role: 'system', text: rows[0].text, displayKind: 'internal_notification' }),
-      expect.objectContaining({
-        role: 'system', displayKind: 'process_complete',
-        text: 'Background Process Finished: python.exe',
-        asyncResult: 'Background process proc_abc completed normally\nCommand: python.exe',
-      }),
-      expect.objectContaining({ role: 'user', text: rows[3].text }),
-      expect.objectContaining({ role: 'system', displayKind: 'failed_turn', text: rows[5].text, status: 'error' }),
+      expect.objectContaining({ role: 'user', text: 'Do the research.' }),
+      expect.objectContaining({ role: 'assistant', text: 'I will check.' }),
     ]);
   });
 
-  it('projects non-agent internal notifications as system timeline events, not human messages', async () => {
+  it('does not admit non-agent internal notifications', async () => {
     const payload = '[internal notification payload]\nThe kernel wake fired.';
     host.request.mockImplementation(async (method: string) => {
       if (method === 'session.list') return { sessions: [{ id: 'main-session' }] };
@@ -570,12 +568,10 @@ describe('Hermes Main chat binding', () => {
 
     const { result } = renderHook(() => useHermesMainChat('isolated-project'));
     await waitFor(() => expect(result.current.historyLoading).toBe(false));
-    expect(result.current.messages).toEqual([expect.objectContaining({
-      role: 'system', displayKind: 'internal_notification', text: 'Kernel wake', asyncResult: payload,
-    })]);
+    expect(result.current.messages).toEqual([]);
   });
 
-  it('streams and completes Hermes messages without display_kind gating and surfaces failures', async () => {
+  it('streams the Main reply to a background wake but routes terminal failure to status', async () => {
     let messages: any[] = [];
     host.request.mockImplementation(async (method: string) => {
       if (method === 'session.list') return { sessions: [{ id: 'existing' }] };
@@ -616,7 +612,7 @@ describe('Hermes Main chat binding', () => {
     });
     await waitFor(() => expect(result.current.error).toBe('Delivery failed.'));
     expect(result.current.messages.at(-1)).toEqual(expect.objectContaining({
-      role: 'assistant', text: 'Failed reply', status: 'error',
+      role: 'assistant', text: 'Native reply', status: 'complete',
     }));
   });
 
@@ -1018,12 +1014,8 @@ describe('Hermes Main chat binding', () => {
       .toEqual([prompt, 'Stored reply']);
     expect(result.current.messages.filter(message => message.role === 'user')).toHaveLength(1);
     act(() => host.handlers.get('session.replay_gap')?.({ session_id: 'main-session' }));
-    await waitFor(() => expect(result.current.messages.map(message => message.text))
-      .toEqual([prompt, 'Stored reply', 'Background Process Finished']));
-    expect(historyCalls).toBe(2);
-    expect(result.current.messages.at(-1)).toMatchObject({
-      role: 'system', displayKind: 'process_complete',
-    });
+    await waitFor(() => expect(historyCalls).toBe(2));
+    expect(result.current.messages.map(message => message.text)).toEqual([prompt, 'Stored reply']);
     expect(result.current.messages.filter(message => message.role === 'user')).toHaveLength(1);
     expect(host.request.mock.calls.filter(([method]) => method === 'prompt.submit')).toHaveLength(1);
   });
@@ -1052,7 +1044,7 @@ describe('Hermes Main chat binding', () => {
       host.handlers.get('message.complete')?.(completion);
     });
     await waitFor(() => expect(result.current.messages.map(row => row.text))
-      .toEqual(['background process finished', 'Saved follow-up']));
+      .toEqual(['Saved follow-up']));
     expect(host.request.mock.calls.filter(([method]) => method === 'session.resume')).toHaveLength(2);
   });
 
@@ -1113,7 +1105,7 @@ describe('Hermes Main chat binding', () => {
       for (const handler of host.stateHandlers) handler('closed');
       for (const handler of host.stateHandlers) handler('open');
     });
-    await waitFor(() => expect(result.current.messages.map(item => item.text)).toEqual(['Display 2']));
+    await waitFor(() => expect(result.current.messages.map(item => item.text)).toEqual(['Display 1', 'Display 2']));
   });
 
   it('restores every accepted pending prompt from a canonical Bot Chat snapshot', async () => {

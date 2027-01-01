@@ -308,6 +308,42 @@ def read_indicative_option_snapshots(contracts: list[str]):
     return dict(status='available' if rows else 'unavailable', rows=rows, feed='indicative', fetchedAt=_now_iso())
 
 
+def read_option_bars(symbols: list[str], *, start: str, end: str, page_budget: int = 4,
+                     transport: Optional[Transport] = None):
+    """Read bounded historical daily bars for explicit listed option contracts."""
+    if (not isinstance(symbols, list) or not 1 <= len(symbols) <= 100
+            or len(set(symbols)) != len(symbols)
+            or any(not isinstance(symbol, str) or not re.fullmatch(r'[A-Z0-9]{1,32}', symbol) for symbol in symbols)):
+        raise ValueError('alpaca_option_symbols_invalid')
+    start, end = _validated_timestamp(start, 'start'), _validated_timestamp(end, 'end')
+    creds, blocking = _resolve_paper_creds(None, None)
+    if blocking:
+        return dict(status=blocking, rows={}, incomplete=False)
+    rows: dict[str, list[dict[str, Any]]] = {}
+    token = None
+    for _ in range(max(1, page_budget)):
+        params = dict(symbols=','.join(symbols), timeframe='1Day', start=start, end=end,
+                      limit=1000, sort='asc')
+        if token:
+            params['page_token'] = token
+        url = f'{creds.data_url}/v1beta1/options/bars?{urllib.parse.urlencode(params)}'
+        try:
+            payload = (transport or _default_get)(url, _auth_headers(creds))
+            if not isinstance(payload, dict) or not isinstance(payload.get('bars', {}), dict):
+                return dict(status=STATUS_INVALID, rows={}, incomplete=False)
+            page = payload.get('bars') or {}
+            for symbol, bars in page.items():
+                if symbol in symbols and isinstance(bars, list):
+                    rows.setdefault(symbol, []).extend(bars)
+            token = payload.get('next_page_token')
+        except (urllib.error.URLError, TypeError, ValueError, AttributeError):
+            return dict(status=STATUS_ERROR, rows={}, incomplete=False)
+        if not token:
+            return dict(status=STATUS_AVAILABLE if any(rows.values()) else STATUS_EMPTY,
+                        rows=rows, incomplete=False, fetchedAt=_now_iso())
+    return dict(status='incomplete', rows=rows, incomplete=True, fetchedAt=_now_iso())
+
+
 def read_equity_tape(instrument: AlpacaInstrumentRef, *, start: str, end: str, feed: str,
                      transport: Optional[Transport] = None, include_quotes: bool = True):
     """Read completed-window trades and quotes with separately reported completeness."""

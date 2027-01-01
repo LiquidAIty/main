@@ -443,10 +443,15 @@ export default function HomeCanvas({ projectId, active=true, homeVisit=0, bookRe
     return()=>window.clearTimeout(timer);
   },[pages]);
   const editObject=(object:CanvasObject)=>{
-    if(!pages[object.pageKey])return;
     select({type:'object',id:object.id});
-    if(object.type==='text')setEditingText(object.id);
-    else {setSlideList(false);setInspectorOpen(true)}
+    const open=()=>{if(object.type==='text')setEditingText(object.id);else{setSlideList(false);setInspectorOpen(true)}};
+    if(pages[object.pageKey]){open();return}
+    void applicationFetch(endpoint+'/content/'+encodeURIComponent(object.pageKey)).then(async response=>{
+      if(!response.ok)throw Error('Canvas content unavailable.');
+      const page=await response.json();
+      updatePage(object.pageKey,{text:page.text,baseRevision:page.baseRevision,html:''});
+      open();
+    }).catch(()=>setError('Canvas content could not be loaded for editing.'));
   };
   const placeObject=(type:CanvasObject['type'],p:{x:number;y:number},frameId:string|null,mediaName?:string,initialSvg?:string)=>{
     const id=crypto.randomUUID(),local=positionInParent(p,frameId,layout.frames);const obj:CanvasObject={id,type,pageKey:id,frameId,x:local.x,y:local.y,width:(type==='text'?320:240)*unit,height:(type==='text'?160:180)*unit,rotation:0,font:'Inter',fontSize:18*unit,color:'#f1eee7',bold:false,italic:false,align:'left',...(mediaName?{mediaName}:{})};
@@ -559,6 +564,7 @@ export default function HomeCanvas({ projectId, active=true, homeVisit=0, bookRe
     else if(wand==='svg'||wand==='shape')placeObject('svg',p,frame,undefined,wand==='shape'?SHAPE_SVGS[shapeKind]:undefined);
     else if(wand==='diagram')placeObject('diagram',p,frame);
   };
+  const removeSelection=()=>{if(!selection)return;if(selection.type==='wire')changed({...layout,wires:layout.wires.filter(w=>w.id!==selection.id)});else if(selection.type==='object')changed({...layout,objects:layout.objects.filter(o=>o.id!==selection.id),wires:layout.wires.filter(w=>w.source!==selection.id&&w.target!==selection.id)});else{const ids=new Set([selection.id]);let found=true;while(found){found=false;for(const f of layout.frames)if(f.parentId&&ids.has(f.parentId)&&!ids.has(f.id)){ids.add(f.id);found=true}}for(const o of layout.objects)if(o.frameId&&ids.has(o.frameId))ids.add(o.id);changed({...layout,frames:layout.frames.filter(f=>!ids.has(f.id)),objects:layout.objects.filter(o=>!o.frameId||!ids.has(o.frameId)),wires:layout.wires.filter(w=>!ids.has(w.source)&&!ids.has(w.target))})}select(null)};
   const setObject=(id:string,update:Partial<CanvasObject>)=>{const objects=layout.objects.map(o=>o.id===id?{...o,...update}:o);changed({...layout,objects})};
   const setFrame=(id:string,update:Partial<Frame>)=>changed({...layout,frames:layout.frames.map(f=>f.id===id?{...f,...update}:f)});
   const reorderFrame=(id:string,direction:number)=>{const frames=[...layout.frames],index=frames.findIndex(frame=>frame.id===id),target=index+direction;if(index<0||target<0||target>=frames.length)return;[frames[index],frames[target]]=[frames[target],frames[index]];changed({...layout,frames})};
@@ -623,7 +629,7 @@ export default function HomeCanvas({ projectId, active=true, homeVisit=0, bookRe
     if(e.key==='Home'||e.key==='ArrowLeft'||e.key==='ArrowRight'||e.key==='f'){
       e.preventDefault();if(e.key==='Home')cameraHome();else if(e.key==='f')fitSelection();else travelSequence(e.key==='ArrowRight'?1:-1);return;
     }
-    if(selection&&e.key==='Delete'){e.preventDefault();if(selection.type==='wire')changed({...layout,wires:layout.wires.filter(w=>w.id!==selection.id)});else if(selection.type==='object')changed({...layout,objects:layout.objects.filter(o=>o.id!==selection.id),wires:layout.wires.filter(w=>w.source!==selection.id&&w.target!==selection.id)});else {const ids=new Set([selection.id]);let found=true;while(found){found=false;for(const f of layout.frames)if(f.parentId&&ids.has(f.parentId)&&!ids.has(f.id)){ids.add(f.id);found=true}}for(const o of layout.objects)if(o.frameId&&ids.has(o.frameId))ids.add(o.id);changed({...layout,frames:layout.frames.filter(f=>!ids.has(f.id)),objects:layout.objects.filter(o=>!o.frameId||!ids.has(o.frameId)),wires:layout.wires.filter(w=>!ids.has(w.source)&&!ids.has(w.target))})}select(null)}
+    if(selection&&e.key==='Delete'){e.preventDefault();removeSelection()}
   };
   const drop=async(event:DragEvent)=>{
     event.preventDefault();cancelCamera();const file=event.dataTransfer.files[0];if(!file||revision===null)return;
@@ -1228,6 +1234,7 @@ export default function HomeCanvas({ projectId, active=true, homeVisit=0, bookRe
         {editing&&<div style={{display:'flex',alignItems:'center',gap:6,paddingTop:8,borderTop:'1px solid rgba(200,208,216,.10)'}}>
           <button type="button" aria-label="Undo" title="Undo" disabled={!undo.length} style={{...propertyButtonStyle,width:30,height:28,padding:0,fontSize:16}} onClick={undoAction}>↶</button>
           <button type="button" aria-label="Redo" title="Redo" disabled={!redo.length} style={{...propertyButtonStyle,width:30,height:28,padding:0,fontSize:16}} onClick={redoAction}>↷</button>
+          {selection&&<button type="button" aria-label="Delete selection" title="Delete selection" style={propertyButtonStyle} onClick={removeSelection}>Delete</button>}
           {layoutError&&dirty&&<button type="button" style={propertyButtonStyle} disabled={saving||revision===null} onClick={()=>void saveLayout()}>Retry</button>}
           {activePage?.error&&activePage.dirty&&<button type="button" style={propertyButtonStyle} disabled={activePage.saving} onClick={()=>void saveWikiDraft()}>Retry edit</button>}
           <span role="status" aria-live="polite" style={{marginLeft:'auto',fontSize:10,color:failure?'#d9a195':saveStatus==='saving'||wikiSaving?'#c1c8cf':dirty||wikiDirty?'#c5ad76':'#94a59a'}}>

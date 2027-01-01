@@ -60,6 +60,17 @@ describe('Trading Team', () => {
     expect(trader.runtimeOptions?.configuration).toMatchObject({schemaVersion:'trading.card.v1',
       trading:{paperOnly:true,executionApproved:false,paperBudgetUsd:0,allocationPerJobPercent:0,maxOpenPositions:0}});
     expect(nodes.find(c=>c.title==='Quant')?.runtimeOptions?.tools).toContain('trading.backtest');
+    expect(nodes.find(c=>c.title==='Quant')?.runtimeOptions?.tools).toContain('trading.define_bot');
+    expect(nodes.find(c=>c.title==='Quant')?.runtimeOptions?.tools).toContain('trading.options_backtest');
+    expect(nodes.find(c=>c.title==='Trader')?.runtimeOptions?.tools)
+      .toEqual(expect.arrayContaining(['trading.options_backtest','trading.get_backtest']));
+    expect(nodes.find(c=>c.title==='Analyst')?.runtimeOptions?.tools)
+      .toEqual(expect.arrayContaining(['trading.discover_stocks','trading.pick_stocks']));
+    expect(nodes.find(c=>c.title==='WorldView')?.runtimeOptions?.tools)
+      .toEqual(expect.arrayContaining(['get_market_snapshot','get_historical_bars']));
+    expect(nodes.find(c=>c.title==='WorldView')?.runtimeOptions?.toolsets).toContain('web');
+    expect(nodes.find(c=>c.title==='Magnetic')?.runtimeOptions?.toolsets).toContain('web');
+    expect(nodes.find(c=>c.title==='Trader')?.runtimeOptions?.tools).toContain('trading.order_history');
     expect(nodes.find(c=>c.title==='Hedger')?.runtimeOptions?.tools).toContain('trading.pick_stocks');
     for (const title of ['Quant', 'Trader', 'Analyst', 'Designer']) {
       expect(nodes.find(card => card.title === title)?.runtimeOptions?.tools)

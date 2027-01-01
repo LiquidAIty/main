@@ -128,6 +128,25 @@ const KNOWGRAPH_TOOLS = [
   'graphiti.remove_know',
 ];
 
+const MAGNETIC_GRAPH_TOOLS = [
+  'project.retrieve',
+  'engraphis_recall_context',
+  'engraphis_get_memory',
+  'engraphis_read_entity',
+  'graphiti.search_nodes',
+  'graphiti.search_memory_facts',
+  'graphiti.get_entity_edge',
+  'graphiti.get_episodes',
+  'graphiti.get_episode_entities',
+  'graphiti.get_entity_knows',
+  'graphiti.get_know',
+  'graphiti.search_knows',
+  'agentgraph.read',
+  'agentgraph.search',
+  'agentgraph.inspect',
+  'canvas.inspect',
+];
+
 const TEAM_TOOLS = [
   'canvas.inspect',
   'engraphis_recall_context',
@@ -245,8 +264,9 @@ export const DEFAULT_PROJECT_DECK: DeckDocument = {
         provider: DEFAULT_CARD_PROVIDER,
         accessMode: 'openrouter-api',
         modelKey: MAGNETIC_MODEL_KEY,
+        tools: [...MAGNETIC_GRAPH_TOOLS],
         skills: ['card_magentic', 'hermes-agent'],
-        toolsets: ['card-tools'],
+        toolsets: ['card-tools', 'web'],
       },
       parentGraphId: null,
       title: 'Magnetic',

@@ -115,6 +115,7 @@ async def get_historical_bars_tool(
     feed: str = "iex",
     asset_class: str = "us_equity",
     coverage_from: str | None = None,
+    compact: bool = False,
 ) -> dict[str, Any]:
     instrument = AlpacaInstrumentRef(symbol=str(symbol or "").strip(), assetClass=asset_class)
     if coverage_from is not None:
@@ -149,7 +150,15 @@ async def get_historical_bars_tool(
         raise
     if coverage_from is not None:
         return await asyncio.to_thread(_daily_coverage, result, first, scored, stop)
-    return result.to_dict()
+    payload = result.to_dict()
+    if not compact:
+        return payload
+    bars = payload.pop("bars", [])
+    if isinstance(bars, list) and bars:
+        payload.update(firstBar=bars[0], lastBar=bars[-1], barsOmitted=len(bars))
+    else:
+        payload["barsOmitted"] = 0
+    return payload
 
 
 async def get_paper_account_readiness_tool() -> dict[str, Any]:
@@ -293,6 +302,9 @@ def market_sec_tool_operation_definitions() -> list[OperationDefinition]:
                         "For US 1Day only, pass the first scored NY date YYYY-MM-DD to return compact NYSE "
                         "session coverage instead of bars. Supply zoned NY midnight start including warmup "
                         "and exclusive end. Raw session coverage alone does not establish total returns or eligibility."},
+                    "compact": {"type": "boolean", "default": False, "description":
+                        "Return the bounded summary, first and last bar, barCount and barsOmitted without the "
+                        "full bars array. Use compact=false or a narrower start/end for explicit evidence retrieval."},
                 },
                 "required": ["symbol", "timeframe"],
             },

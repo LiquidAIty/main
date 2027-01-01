@@ -25,6 +25,7 @@ from .engraphis import (
     THINK_INCIDENCE_KIND,
     SERVICE_LOCK,
     bounded_graph_snapshot,
+    canonical_entity_id,
     exact_think_entity_ids,
     newest_think_sort_key,
     public_think_metadata,
@@ -171,14 +172,18 @@ def operation_definitions() -> list[Any]:
             description="Use the supplied Engraphis Entity ID or an exact canonical name from this Project. "
                         "Missing or ambiguous names return no Entity. Reads never create Entities. "
                         "Returns the current directed relationships, retained authored wording, and support IDs. "
+                        "relationshipHistory contains bounded historical/superseded edges with validTo or expiredAt, "
+                        "canonical endpoint names and their source memory IDs. "
                         "Coverage reports the read limits and exposes next_edge_offset / next_think_offset when "
                         "more records exist; repeat the same read with those offsets to continue. Each page keeps "
-                        "24 edges, 8 Think excerpts and 400 characters. Reopen original Think text by ID with engraphis_get_memory.",
+                        "24 edges, 8 Think excerpts, 8 historical edges and 400 characters. Reopen original Think text by ID with engraphis_get_memory.",
             parameters_schema={"type": "object", "additionalProperties": False,
                 "required": ["entity_id"], "properties": {
                     "entity_id": {"type": "string", "minLength": 1, "maxLength": 200},
                     "edge_offset": {"type": "integer", "minimum": 0, "maximum": 1000, "default": 0},
                     "think_offset": {"type": "integer", "minimum": 0, "maximum": 1000, "default": 0},
+                    "history_offset": {"type": "integer", "minimum": 0, "maximum": 1000, "default": 0},
+                    "history_limit": {"type": "integer", "minimum": 1, "maximum": 24, "default": 8},
                 }},
             handler=read_entity_operation, access="read", grant_eligible=True,
             publishers=frozenset({"internal-plugin"}),
@@ -268,16 +273,64 @@ async def remove_entity_operation(*, projectId: str, entity_id: str, confirmed: 
 
 
 async def read_entity_operation(*, projectId: str, entity_id: str,
-                                edge_offset: int = 0, think_offset: int = 0) -> dict:
+                                edge_offset: int = 0, think_offset: int = 0,
+                                history_offset: int = 0, history_limit: int = 8) -> dict:
     return await asyncio.to_thread(read_entity_neighborhood, projectId, entity_id,
-                                   edge_offset=edge_offset, think_offset=think_offset)
+                                   edge_offset=edge_offset, think_offset=think_offset,
+                                   history_offset=history_offset, history_limit=history_limit)
+
+
+def _relationship_history(store, workspace_id: str, center_id: str, offset: int, limit: int):
+    cursor = store.conn.execute("""SELECT * FROM edges WHERE workspace_id=? AND (src=? OR dst=?)
+        AND (valid_to IS NOT NULL OR expired_at IS NOT NULL)
+        ORDER BY COALESCE(expired_at,valid_to) DESC,id LIMIT ? OFFSET ?""",
+        (workspace_id, center_id, center_id, limit + 1, offset))
+    rows = cursor.fetchall() if hasattr(cursor, "fetchall") else []
+    page = rows[:limit]
+    edge_ids = [str(row["id"]) for row in page]
+    supports = {}
+    if edge_ids:
+        marks = ",".join("?" for _ in edge_ids)
+        support_rows = store.conn.execute(
+            f"SELECT edge_id,memory_id FROM edge_supports WHERE edge_id IN ({marks}) ORDER BY edge_id,memory_id",
+            edge_ids).fetchall()
+        for row in support_rows:
+            supports.setdefault(str(row["edge_id"]), []).append(str(row["memory_id"]))
+    endpoint_ids = sorted({str(value) for row in page for value in (row["src"], row["dst"])})
+    names = {}
+    if endpoint_ids:
+        marks = ",".join("?" for _ in endpoint_ids)
+        for row in store.conn.execute(
+            f"SELECT id,name FROM entities WHERE workspace_id=? AND id IN ({marks})",
+            (workspace_id, *endpoint_ids)).fetchall():
+            names[str(row["id"])] = str(row["name"] or "")
+    return {
+        "items": [{
+            "id": str(row["id"]),
+            "source_id": canonical_entity_id(store, row["src"]) or row["src"],
+            "source_name": names.get(row["src"], row["src"]),
+            "target_id": canonical_entity_id(store, row["dst"]) or row["dst"],
+            "target_name": names.get(row["dst"], row["dst"]),
+            "relation": row["relation"],
+            "validFrom": row["valid_from"],
+            "validTo": row["valid_to"],
+            "expiredAt": row["expired_at"],
+            "supportingMemoryIds": supports.get(str(row["id"]), []),
+        } for row in page],
+        "offset": offset,
+        "limit": limit,
+        "nextOffset": offset + limit if len(rows) > limit else None,
+    }
 
 
 def read_entity_neighborhood(project: str, entity_id: str, *,
-                             edge_offset: int = 0, think_offset: int = 0) -> dict:
+                             edge_offset: int = 0, think_offset: int = 0,
+                             history_offset: int = 0, history_limit: int = 8) -> dict:
     """Read the same bounded Engraphis neighborhood as the canvas, with exact support IDs."""
     if (type(edge_offset) is not int or type(think_offset) is not int
-            or not 0 <= edge_offset <= 1000 or not 0 <= think_offset <= 1000):
+            or type(history_offset) is not int or type(history_limit) is not int
+            or not 0 <= edge_offset <= 1000 or not 0 <= think_offset <= 1000
+            or not 0 <= history_offset <= 1000 or not 1 <= history_limit <= 24):
         raise ValueError("thinkgraph_entity_page_invalid")
     edge_page = 24
     think_page = 8
@@ -317,6 +370,7 @@ def read_entity_neighborhood(project: str, entity_id: str, *,
         support_rows = store.edge_supports_in_scope(
             [edge["id"] for edge in relations], flt=SearchFilter(workspace_id=workspace_id), limit=97,
         )
+        history = _relationship_history(store, workspace_id, center["id"], history_offset, history_limit)
     support: dict[str, set[str]] = {}
     for row in support_rows[:96]:
         support.setdefault(str(row["edge_id"]), set()).add(str(row["memory_id"]))
@@ -337,6 +391,7 @@ def read_entity_neighborhood(project: str, entity_id: str, *,
                        for think in thinks],
             "next_edge_offset": next_edge_offset,
             "next_think_offset": next_think_offset,
+            "relationshipHistory": history,
             "incomplete": bool(edge_more or think_more or edge_source_limit_hit
                                or think_source_limit_hit or support_limit_hit),
             "coverage": {

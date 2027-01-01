@@ -69,6 +69,49 @@ class CompactBacktestTests(unittest.TestCase):
         self.assertEqual(schema['type'], 'boolean')
         self.assertTrue(schema['default'])
 
+    def test_forecast_receipt_is_a_pointer_and_full_fields_are_labelled_omitted(self):
+        from app.python_models.trading_tool_operations import _compact_forecast
+        summary = _compact_forecast({'forecastId': 'f' * 36, 'status': 'complete', 'component': 'jev.direction',
+                                     'symbol': 'SPY', 'timeframe': '1Day', 'history': [{'close': 1}],
+                                     'targets': [{'quantile': .5}]})
+        self.assertEqual(summary['forecastId'], 'f' * 36)
+        self.assertEqual(summary['status'], 'complete')
+        self.assertEqual(summary['detailOmitted'], ['history', 'targets'])
+        self.assertTrue(summary['detailAvailable'])
+
+    def test_order_history_is_a_read_only_registered_operation(self):
+        from app.python_models.trading_tool_operations import trading_tool_operation_definitions
+        ops = {op.canonical_id: op for op in trading_tool_operation_definitions()}
+        history = ops['trading.order_history']
+        self.assertEqual(history.access, 'read')
+        self.assertTrue(history.annotations['readOnlyHint'])
+        self.assertEqual(history.parameters_schema['properties']['limit']['maximum'], 50)
+
+    def test_options_backtest_is_registered_for_quant_and_trader(self):
+        from app.python_models.trading_tool_operations import trading_tool_operation_definitions
+        ops = {op.canonical_id: op for op in trading_tool_operation_definitions()}
+        option = ops['trading.options_backtest']
+        self.assertEqual(set(option.grant_profiles), {'quant-analyst', 'trading'})
+        self.assertIn('expiry', option.parameters_schema['required'])
+
+    def test_option_structure_pnl_is_the_sum_of_its_legs(self):
+        from datetime import date
+        from app.python_models.options_backtest import _simulate
+        chain = {'symbol': 'SPY', 'contracts': [
+            {'contract': 'C', 'multiplier': 100}, {'contract': 'P', 'multiplier': 100}]}
+        context = {'first': date(2026, 12, 1), 'last': date(2027, 1, 1), 'expiry': '2027-01-08',
+                   'prices': {'C': {'entry': 10.0, 'exit': 12.0, 'entryAt': 'a', 'exitAt': 'b'},
+                              'P': {'entry': 11.0, 'exit': 14.0, 'entryAt': 'a', 'exitAt': 'b'}}}
+        strategy = {'id': 'straddle', 'family': 'Time and volatility', 'label': 'Long straddle',
+                    'legs': [{'contract': 'C', 'right': 'call', 'strike': 100, 'side': 'buy', 'quantity': 1},
+                             {'contract': 'P', 'right': 'put', 'strike': 100, 'side': 'buy', 'quantity': 1}],
+                    'available': [{'id': 'straddle'}]}
+        result = _simulate(chain, context, strategy, 100000.0, 0.0)
+        self.assertEqual(result['metrics']['pnl'], 500.0)
+        self.assertEqual(result['metrics']['legs'], 2)
+        self.assertEqual(len(result['fills']), 2)
+        self.assertEqual(result['endingPortfolioValue'], 100500.0)
+
 
 if __name__ == '__main__':
     unittest.main()

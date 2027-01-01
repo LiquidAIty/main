@@ -434,6 +434,46 @@ def _booked_orders(api, key):
     return [entry, *additions], closes
 
 
+def read_order_history(project, deck, card, *, limit=25, offset=0, status=None):
+    """Return a paged broker view of this Card's retained paper executions."""
+    if type(limit) is not int or not 1 <= limit <= 50 or type(offset) is not int or offset < 0:
+        raise TradingBoundaryError("paper_order_history_page_invalid")
+    if status is not None and status not in {"new", "partially_filled", "filled", "canceled",
+                                              "cancelled", "expired", "rejected", "replaced", "done_for_day"}:
+        raise TradingBoundaryError("paper_order_history_status_invalid")
+    with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
+        authority = require_evidence_card(cursor, project, deck, card, "trading.order_history")
+        if authority["runtime_profile"] != "trading":
+            raise TradingBoundaryError("paper_order_history_trader_required")
+        cursor.execute("""SELECT lifecycle_run_id, idempotency_key
+            FROM ag_catalog.trading_lifecycle_runs
+            WHERE project_id=%s AND deck_id=%s AND card_id=%s AND mode='broker_paper'
+            ORDER BY created_at DESC""", (project, deck, card))
+        runs = cursor.fetchall()
+    keys = {row["idempotency_key"]: str(row["lifecycle_run_id"]) for row in runs}
+    if not keys:
+        return {"mode": "paper", "orders": [], "total": 0, "offset": offset,
+                "limit": limit, "nextOffset": None, "readOnly": True}
+    api = _observer().broker.api
+    rows = []
+    for order in _recent(api, "all", limit=500):
+        client_id = order.client_order_id or ""
+        run_id = next((value for key, value in keys.items()
+                       if client_id == key or client_id.startswith(key + "-") or client_id.startswith(key + "p")), None)
+        if run_id is None:
+            continue
+        receipt = _receipt(order)
+        if status is not None and receipt.get("status") != status:
+            continue
+        receipt["executionId"] = run_id
+        rows.append(receipt)
+    rows.sort(key=lambda row: (str(row.get("submittedAt") or ""), str(row.get("orderId") or "")), reverse=True)
+    page = rows[offset:offset + limit]
+    return {"mode": "paper", "orders": page, "total": len(rows), "offset": offset,
+            "limit": limit, "nextOffset": offset + len(page) if offset + len(page) < len(rows) else None,
+            "readOnly": True}
+
+
 def _executed_trade(cursor, project, deck, card, execution_id):
     try:
         execution_id = str(UUID(execution_id))

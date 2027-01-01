@@ -92,6 +92,7 @@ def strategy_registry(project=None, deck=None):
         NATIVE_INTRADAY_BOTS, REGISTERED_ORB_NAMES, SOURCE_NATIVE_SCALP_BOTS, SESSION_RESEARCH_BOTS,
     )
     from app.python_models.daily_strategy_rules import DAILY_RULES
+    from app.python_models.options_backtest import OPTION_BACKTEST_STRUCTURES
 
     registry = {}
     executable_bots = card_backtest_bots(project, deck)
@@ -145,10 +146,11 @@ def strategy_registry(project=None, deck=None):
     for key, label in [('call','Long call'),('put','Long put'),('bull','Bull-call debit spread'),('bear','Bear-put debit spread')]:
         names.setdefault(key,dict(id=key,label=label,family='Single options and verticals'))
     for key,row in names.items():
+        compatible = key in OPTION_BACKTEST_STRUCTURES
         registry['option/'+key] = dict(id='option/'+key,name=row['label'],family='options',
             group=row['family'],timeframe='listed expiration',holdingDuration='Until plan exit or contract expiration',
-            status='disabled' if row['family']=='Disabled' else 'requires_option_chain',
-            cardBacktest=False,definitionStatus=row.get('reason'),candidateId=key)
+            status='disabled' if row['family']=='Disabled' else ('available' if compatible else 'requires_option_chain'),
+            cardBacktest=compatible,definitionStatus=row.get('reason'),candidateId=key)
     return registry
 
 
@@ -170,6 +172,8 @@ async def trading_list_bots(bot=None, family=None, symbol=None, *, compact=False
             return {'status':'unavailable','id':bot,'reason':'Unknown Workbench strategy.'}
         return {'status':registry[bot]['status'],'definition':registry[bot]}
     entries = [row for row in registry.values() if family is None or row['family']==family]
+    from app.python_models.options_backtest import OPTION_BACKTEST_STRUCTURES
+    options_backtest_compatible = ['option/' + key for key in sorted(OPTION_BACKTEST_STRUCTURES)]
     if compact:
         # Group identifiers instead of repeating long descriptions or simulation results.
         groups = {}
@@ -180,7 +184,8 @@ async def trading_list_bots(bot=None, family=None, symbol=None, *, compact=False
                 symbols = '2-5' if key == 'momentum_rotation' else '2' if key in TWO_SYMBOL_BOTS else '1'
             group = (row['family'], row['timeframe'], row['status'], row['cardBacktest'], symbols)
             groups.setdefault(group, []).append(key)
-        return {'total': len(entries), 'orderSubmission': 'disabled', 'groups': [
+        return {'total': len(entries), 'orderSubmission': 'disabled',
+                'optionsBacktestCompatible': options_backtest_compatible, 'groups': [
             dict(family=f, timeframe=tf, status=status, cardBacktest=enabled,
                  requiredSymbols=count, ids=ids)
             for (f, tf, status, enabled, count), ids in groups.items()
@@ -188,6 +193,7 @@ async def trading_list_bots(bot=None, family=None, symbol=None, *, compact=False
     from .quant_pine import PACKAGE
     return {'engine':'PineWASM','version':json.loads((PACKAGE/'package.json').read_text())['version'],'mode':'research',
             'engineScope':'Supported daily strategies. Specialist execution paths are identified by their saved receipts.',
+            'optionsBacktestCompatible': options_backtest_compatible,
             'bots':entries,'total':len(entries),'timeframes':sorted({row['timeframe'] for row in entries}),
             'intradayResearchBots':[row for row in entries if row['family'] in ('intraday','opening','scalping')],
             'orderSubmission':'disabled',

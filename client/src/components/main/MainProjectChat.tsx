@@ -4,7 +4,7 @@
  * Entity: Trading Workbench
  * Relationship: Renders assistant-authored analytical view links against the current Project's existing workspace routes.
  * Entity: Agent Messaging
- * Relationship: Offers @agent completion from the current authorized roster and renders Hermes's attributed agent-message notices without rewriting text.
+ * Relationship: Offers @agent completion from the current authorized roster and renders references in Main replies.
  * Entity: Main Attachments
  * Relationship: Submits validated composer attachments through the conversation callback and renders saved images through authenticated Hermes media.
  * Entity: Voice
@@ -28,11 +28,6 @@ import { marked, type Token, type Tokens } from 'marked';
 import { inlineReferences, typedReference } from '../builder/ProjectReferences';
 import type { HermesChatMessage } from '../../features/hermes/useHermesMainChat';
 import { hermesWebappHost } from '../../features/hermes/hermesHost';
-import {
-  HERMES_MACHINE_NOTICE_DISPLAY_KINDS,
-  parseHermesAgentMessage,
-  parseHermesProcessNotification,
-} from '../../features/hermes/hermesChatPresentation';
 import type { HermesMentionTarget } from '../../features/hermes/hermesMentions';
 
 import UploadAttachment from "../knowledge/UploadAttachment";
@@ -108,15 +103,25 @@ export function safeText(value: unknown): string {
 export type MainProjectChatMessage = HermesChatMessage;
 
 function shouldRenderMessage(message: MainProjectChatMessage): boolean {
-  return Boolean(safeText(message.text).trim() || message.images?.length);
+  return (message.role === 'user' || message.role === 'assistant')
+    && Boolean(safeText(message.text).trim() || message.images?.length);
 }
 
-function messageItemKey(index: number, message: MainProjectChatMessage): string {
+const legacyMessageKeys = new WeakMap<MainProjectChatMessage, string>();
+let legacyMessageKey = 0;
+
+function messageItemKey(_index: number, message: MainProjectChatMessage): string {
+  if (message.messageUid) return `message:${message.messageUid}`;
   if (message.rowId !== undefined) return `row:${message.rowId}`;
   if (message.committedRowId !== undefined) return `committed:${message.committedRowId}`;
   if (message.submissionId) return `submission:${message.submissionId}:${message.role}`;
   if (message.admissionId) return `admission:${message.admissionId}:${message.role}`;
-  return `local:${index}:${message.role}`;
+  if (message.liveId) return message.liveId;
+  const previous = legacyMessageKeys.get(message);
+  if (previous) return previous;
+  const key = `legacy:${++legacyMessageKey}`;
+  legacyMessageKeys.set(message, key);
+  return key;
 }
 
 function ChatImage({ image }: { image: NonNullable<HermesChatMessage['images']>[number] }) {
@@ -505,9 +510,6 @@ function MainProjectChatMessageBubble({
 }) {
   const text = safeText(message.text);
   const isUser = message.role === "user";
-  const agentMessage = isUser || message.displayKind === 'internal_notification'
-    ? parseHermesAgentMessage(text) : null;
-  const processNotification = isUser ? parseHermesProcessNotification(text) : null;
   // Long messages share the same pane-relative edges. Pretext shrink-wraps
   // compact bubbles, where the text itself should determine the width.
   const fullLane = text.length > 160;
@@ -535,36 +537,6 @@ function MainProjectChatMessageBubble({
   const measuredBubbleWidth = measuredContentWidth == null
     ? null
     : Math.ceil(measuredContentWidth + horizontalPadding);
-  if (agentMessage) {
-    return (
-      <MainProjectChatAgentMessageNote
-        colors={colors}
-        message={agentMessage}
-        entityMatcher={entityMatcher}
-        onEntityFocus={onEntityFocus}
-      />
-    );
-  }
-  if (message.displayKind && HERMES_MACHINE_NOTICE_DISPLAY_KINDS.has(message.displayKind)) {
-    return (
-      <MainProjectChatTimelineNotice
-        colors={colors}
-        headline={text}
-        detail={message.asyncResult}
-        kind={message.displayKind}
-      />
-    );
-  }
-  if (processNotification) {
-    return (
-      <MainProjectChatTimelineNotice
-        colors={colors}
-        headline={processNotification.headline}
-        detail={processNotification.detail || undefined}
-        kind="process_notification"
-      />
-    );
-  }
   return (
     <div
       style={{
@@ -636,115 +608,6 @@ function MainProjectChatMessageBubble({
           ) : null}
         </div>
       </div>
-    </div>
-  );
-}
-
-function MainProjectChatTimelineNotice({
-  colors,
-  headline,
-  detail,
-  kind,
-}: {
-  colors: MainProjectChatColors;
-  headline: string;
-  detail?: string;
-  kind: string;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div
-      data-testid="main-chat-timeline-notice"
-      data-display-kind={kind}
-      style={{
-        boxSizing: "border-box",
-        width: "100%",
-        color: colors.neutral,
-        fontSize: 12,
-        lineHeight: 1.45,
-        padding: "3px 4px",
-        overflowWrap: "break-word",
-      }}
-    >
-      <button
-        type="button"
-        disabled={!detail}
-        aria-expanded={detail ? open : undefined}
-        onClick={() => detail && setOpen((value) => !value)}
-        style={{
-          background: "transparent",
-          border: 0,
-          color: "inherit",
-          cursor: detail ? "pointer" : "default",
-          font: "inherit",
-          padding: 0,
-          textAlign: "left",
-        }}
-      >{headline}</button>
-      {open && detail ? (
-        <pre
-          data-testid="main-chat-timeline-detail"
-          style={{
-            margin: "6px 0 0",
-            padding: "8px 10px",
-            maxHeight: 260,
-            overflow: "auto",
-            whiteSpace: "pre-wrap",
-            overflowWrap: "anywhere",
-            border: `1px solid ${colors.border}`,
-            borderRadius: 8,
-            color: colors.text,
-            background: "rgba(20,22,26,.42)",
-            font: "inherit",
-            fontSize: 11.5,
-          }}
-        >{detail}</pre>
-      ) : null}
-    </div>
-  );
-}
-
-function MainProjectChatAgentMessageNote({
-  colors,
-  message,
-  entityMatcher,
-  onEntityFocus,
-}: {
-  colors: MainProjectChatColors;
-  message: { sender: string; handle: string; body: string };
-  entityMatcher?: CanonicalEntityMatcher | null;
-  onEntityFocus?: (target: CanonicalEntityFocusTarget) => void;
-}) {
-  return (
-    <div
-      data-testid="main-chat-agent-message-note"
-      style={{
-        boxSizing: "border-box",
-        width: "100%",
-        color: colors.neutral,
-        fontSize: 11.5,
-        lineHeight: 1.45,
-        padding: "3px 4px",
-        overflowWrap: "break-word",
-      }}
-    >
-      <div style={{ textAlign: "center" }}>Message from {message.sender}</div>
-      {message.body ? (
-        <details style={{ marginTop: 2, textAlign: "center" }}>
-          <summary style={{ cursor: "pointer", userSelect: "none" }}>show message</summary>
-          <div
-            style={{
-              marginTop: 5,
-              padding: "8px 10px",
-              border: `1px solid ${colors.border}`,
-              borderRadius: 8,
-              textAlign: "left",
-              color: colors.text,
-              background: "rgba(20,22,26,.42)",
-            }}
-          >{renderChatMarkdown(message.body, 'assistant', entityMatcher, onEntityFocus)}</div>
-        </details>
-      ) : null}
     </div>
   );
 }

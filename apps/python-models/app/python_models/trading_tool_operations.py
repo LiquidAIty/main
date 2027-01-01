@@ -252,6 +252,22 @@ async def quant_result(*, projectId, deckId, _callerCardId, mode='', offset=0, l
                                       compact=compact,offset=offset,section=section,**selection)
 
 
+async def options_backtest_operation(*, symbol, start, end, expiry, bot=None, capital=100000.0,
+                                      fee_bps=0.0, projectId, deckId, _callerCardId, _sourceExecution):
+    from app.python_models.options_backtest import available_option_strategies, run_option_backtest
+    try:
+        if not bot:
+            return await asyncio.to_thread(available_option_strategies, symbol, start, end, expiry)
+        return await asyncio.to_thread(
+            run_option_backtest, projectId, deckId, _callerCardId, _sourceExecution,
+            symbol, start, end, expiry, bot, capital, fee_bps,
+        )
+    except (TradingBoundaryError, ApplicationToolError, OSError, ValueError, psycopg.Error) as error:
+        return quant_diagnostic("trading.options_backtest", error,
+                                {"symbol": symbol, "start": start, "end": end, "expiry": expiry, "bot": bot},
+                                "Use a complete strategy id from the discovery result with historical option bars for every leg.")
+
+
 async def quant_backtest_operation(*, projectId, deckId, _callerCardId, _sourceExecution, study=None, **inputs):
     if study is None:
         if not {'bot','symbols','start','end','capital'}.issubset(inputs):
@@ -319,12 +335,25 @@ async def _model_result(tool, **arguments):
     return result
 
 
+def _compact_forecast(payload):
+    """Return the receipt identity and status; the complete saved forecast is read on demand."""
+    fields = ("forecastId", "status", "component", "symbol", "timeframe", "horizon", "cutoff",
+              "requestedCutoff", "issuedAt", "generatedAt", "asOf", "phase", "kind", "savedAt",
+              "reason", "diagnostic")
+    summary = {key: payload[key] for key in fields if key in payload}
+    omitted = sorted(key for key, value in payload.items() if key not in summary and value not in (None, [], {}))
+    summary["detailOmitted"] = omitted
+    summary["detailAvailable"] = bool(payload.get("forecastId"))
+    return summary
+
+
 async def trading_model_tool(tool, variants, *, model=None, **arguments):
     if model is None and len(variants) == 1:
         model = variants[0]
     if model not in variants:
         raise ApplicationToolError(f"Select a model in {tool}: {', '.join(variants)}.")
-    return await _model_result(tool, component=model, operation='current', **arguments)
+    result = await _model_result(tool, component=model, operation='current', **arguments)
+    return _compact_forecast(result) if isinstance(result, dict) else result
 
 
 async def trading_backtest_model_tool(model=None, offset=1, qualificationPlan=None, forwardConfigurationId=None,
@@ -541,6 +570,12 @@ async def trading_read_execution_tool(executionId, *, projectId, deckId, _caller
         execution_id=executionId))
 
 
+async def trading_order_history_tool(limit=25, offset=0, status=None, *, projectId, deckId, _callerCardId):
+    from app.python_models.trading_paper_orders import read_order_history
+    return await _evidence_call(read_order_history, dict(
+        project=projectId, deck=deckId, card=_callerCardId, limit=limit, offset=offset, status=status))
+
+
 async def trading_close_execution_tool(quantity, requestId, executionId=None, limitPrice=None, timeInForce="day", symbol=None, orderType="limit", *, projectId, deckId, _callerCardId,
                                        _sourceExecution):
     from app.python_models.trading_paper_orders import manage_execution, close_unassigned_stock
@@ -602,6 +637,14 @@ def _evidence_definitions():
         ("read_execution", trading_read_execution_tool, True,
          "Read one submitted paper execution and its broker state. When Quant attached tested configurations, returns them and Trader's latest refresh results.",
          {"executionId": uuid}, ["executionId"]),
+        ("order_history", trading_order_history_tool, True,
+         "Read a page of this Project and Trader Card's own paper orders by execution. Returns compact broker receipts "
+         "with executionId, status, symbol, side, quantities, prices and timestamps. No orders are submitted, changed or canceled.",
+         {"limit": {"type": "integer", "minimum": 1, "maximum": 50, "default": 25},
+          "offset": {"type": "integer", "minimum": 0, "default": 0},
+          "status": {"type": "string", "enum": ["new", "partially_filled", "filled", "canceled", "cancelled",
+                                                  "expired", "rejected", "replaced", "done_for_day"]}},
+         []),
         ("close_execution", trading_close_execution_tool, False,
          "Reduce or exit an existing paper execution using its recorded position and exact close request ID. "
          "For a managed limit provide executionId and limitPrice. Set timeInForce=opg for opening auction only. "
@@ -1073,6 +1116,28 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
             access="write", namespace="trading", grant_eligible=True, grant_profiles=frozenset({"quant-analyst"}), external_source_id="python_runtime",
             dispatcher_context_arguments=frozenset({"projectId", "deckId", "_callerCardId", "_sourceExecution"}),
             annotations=_annotations(read_only=False, destructive=False, idempotent=False, open_world=True),
+        ),
+        OperationDefinition(
+            canonical_id="trading.options_backtest", title="Run historical option-structure backtests",
+            description="Uses the existing Alpaca option-contract and historical option-bars data path. Omit bot to "
+                        "discover the option structures whose complete quoted legs are available for this entry date, "
+                        "expiry and symbol. Supply a returned strategy id as bot to simulate that structure from the "
+                        "first session to the exclusive end date and retain the exact leg marks as backtest evidence. "
+                        "Daily option-bar closes are used as bid/ask marks; no historical NBBO spread or Greeks are invented. "
+                        "No option order is submitted. Quant uses this for testing; Trader uses saved results for bots.",
+            parameters_schema={"type":"object","additionalProperties":False,"properties":{
+                "symbol":{"type":"string","minLength":1,"maxLength":15},
+                "start":{"type":"string","format":"date"},"end":{"type":"string","format":"date"},
+                "expiry":{"type":"string","format":"date"},
+                "bot":{"type":"string","minLength":1,"maxLength":140},
+                "capital":{"type":"number","default":100000,"exclusiveMinimum":0,"maximum":1000000},
+                "fee_bps":{"type":"number","default":0,"minimum":0,"maximum":1000},
+            },"required":["symbol","start","end","expiry"]},
+            output_schema={"type":"object"}, handler=options_backtest_operation, available=True,
+            publishers=internal, access="write", namespace="trading", grant_eligible=True,
+            grant_profiles=frozenset({"quant-analyst","trading"}), external_source_id="python_runtime",
+            dispatcher_context_arguments=frozenset({"projectId","deckId","_callerCardId","_sourceExecution"}),
+            annotations=_annotations(read_only=False, destructive=False, idempotent=True, open_world=True),
         ),
         OperationDefinition(
             canonical_id="trading.get_backtest", title="Read saved Quant comparisons, studies and backtests",

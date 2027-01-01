@@ -92,7 +92,7 @@ describe('backend-owned default Project deck', () => {
 
   it('keeps Magnetic taskgraph-only and enables memory on the other source-default Cards', () => {
     for (const card of createDefaultProjectDeck().nodes) {
-      if (card.id === 'card_magentic') expect(card.runtimeOptions?.toolsets).toEqual(['card-tools']);
+      if (card.id === 'card_magentic') expect(card.runtimeOptions?.toolsets).toEqual(['card-tools', 'web']);
       else expect(card.runtimeOptions?.toolsets, card.title).toContain('memory');
     }
   });
@@ -302,7 +302,7 @@ describe('backend-owned default Project deck', () => {
     });
     expect(byId.get('card_magentic')?.runtimeOptions).toMatchObject({
       modelKey: 'deepseek/deepseek-v4.1-flash-1017',
-      toolsets: ['card-tools'],
+      toolsets: ['card-tools', 'web'],
     });
     expect(byId.get('card_knowgraph')?.runtimeOptions).toMatchObject({
       modelKey: 'deepseek/deepseek-v4.1-flash-1017',

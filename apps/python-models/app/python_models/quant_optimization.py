@@ -109,6 +109,28 @@ def _comparison_member(definition):
                                                    'parameterAlternatives','parameterValues')))
 
 
+def _bot_summary(rows):
+    """Aggregate the comparison's already recorded scalar results without another query."""
+    from collections import defaultdict
+    from statistics import median
+    groups = defaultdict(list)
+    for row in rows:
+        if row.get("bot"):
+            groups[row["bot"]].append(row)
+    result = []
+    for bot, items in groups.items():
+        pnl = [row["pnl"] for row in items if isinstance(row.get("pnl"), (int, float)) and isfinite(row["pnl"])]
+        draw = [row["drawdown"] for row in items if isinstance(row.get("drawdown"), (int, float)) and isfinite(row["drawdown"])]
+        trades = [row["trades"] for row in items if isinstance(row.get("trades"), (int, float)) and isfinite(row["trades"])]
+        result.append({"bot": bot, "completed": len(items), "measuredPnl": len(pnl),
+                       "profitable": sum(value > 0 for value in pnl),
+                       "medianPnl": median(pnl) if pnl else None,
+                       "medianDrawdown": median(draw) if draw else None,
+                       "medianTrades": median(trades) if trades else None})
+    result.sort(key=lambda row: (row["medianPnl"] is None, -(row["medianPnl"] or 0), row["bot"]))
+    return result
+
+
 def _comparison_page(studies, events, timeframe, period, offset, limit, bot):
     """Project only recorded scalar results. Newest study first, first receipt wins within it."""
     unique = {}
@@ -147,7 +169,8 @@ def _comparison_page(studies, events, timeframe, period, offset, limit, bot):
     return dict(source='Quant Run All', timeframe=timeframe, period=list(period), studies=len(studies),
                 tickers=len(tickers), bots=len(names), completedPairs=len(ordered), duplicatesExcluded=duplicates,
                 profitablePairs=sum(measured(r) and r['pnl'] > 0 for r in ordered),
-                byTicker=by_ticker, ranking=page,sessionCounts={str(k):v for k,v in coverage.items()},coverageNote=coverage_note,
+                botSummary=_bot_summary(ordered), byTicker=by_ticker, ranking=page,
+                sessionCounts={str(k):v for k,v in coverage.items()},coverageNote=coverage_note,
                 nextOffset=offset+len(page) if offset+len(page)<len(ordered) else None,
                 basis='Independent historical simulations. USD pnl is ending marked P&L after costs. '
                       'Realized P&L is separate. Drawdown is a fraction. Includes losses and zero trades. '
