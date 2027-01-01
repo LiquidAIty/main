@@ -500,16 +500,19 @@ function MainProjectChatMessageBubble({
   const agentMessage = isUser || message.displayKind === 'internal_notification'
     ? parseHermesAgentMessage(text) : null;
   const processNotification = isUser ? parseHermesProcessNotification(text) : null;
+  // Long messages share the same pane-relative edges. Pretext shrink-wraps
+  // compact bubbles, where the text itself should determine the width.
+  const fullLane = text.length > 160;
   const horizontalPadding = isUser ? 30 : 32;
   const maximumShare = isUser ? 0.82 : 0.92;
   const maximumBubbleWidth = laneWidth == null
     ? null
     : Math.max(
         horizontalPadding + 1,
-        isUser ? Math.min(560, laneWidth * maximumShare) : laneWidth * maximumShare,
+        laneWidth * maximumShare,
       );
   // The browser wraps streaming text as it arrives. Measure once it settles.
-  const measurementEnabled = laneWidth != null && message.status !== 'pending' && !message.images?.length;
+  const measurementEnabled = !fullLane && laneWidth != null && message.status !== 'pending' && !message.images?.length;
   const prepared = useMemo(
     () => measurementEnabled ? prepareChatBubbleText(text) : null,
     [measurementEnabled, text],
@@ -565,8 +568,8 @@ function MainProjectChatMessageBubble({
       <div
         data-testid="main-chat-message-frame"
         style={{
-          maxWidth: isUser ? "min(82%, 560px)" : "92%",
-          width: measuredBubbleWidth == null ? "fit-content" : measuredBubbleWidth,
+          maxWidth: fullLane ? "100%" : `${Math.round(maximumShare * 100)}%`,
+          width: fullLane ? "100%" : measuredBubbleWidth ?? "fit-content",
         }}
       >
         <div

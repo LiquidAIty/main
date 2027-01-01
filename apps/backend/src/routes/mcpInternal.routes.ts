@@ -28,7 +28,7 @@ import { assertCardProfileOwner, getOwnedProjectByReference } from '../services/
 import { materializeCardEditor } from './builderIdd.routes';
 import { configureCodeCategories, notifyGraphServiceReady, notifyThinkGraphChanged, requestWorldViewAction } from './thinkGraph.routes';
 import { pool } from '../db/pool';
-import { mediaWikiEditPage, mediaWikiReadMedia, mediaWikiReadPage, mediaWikiUpload } from '../services/mediaWikiClient';
+import { mediaWikiEditPage, mediaWikiParseText, mediaWikiReadMedia, mediaWikiReadPage, mediaWikiUpload } from '../services/mediaWikiClient';
 import {
   deleteCreativeCanvasItem,
   isProjectCanvasMedia,
@@ -241,10 +241,14 @@ mcpInternalRoutes.post('/creative-canvas', async (req, res) => {
     if(!grants.includes(operation))return res.status(403).json({ok:false,error:'creative_canvas_tool_not_granted'});
     if(operation==='creative_canvas.read'){
       const stored=await pool.query('SELECT revision,layout FROM ag_catalog.project_creative_canvas WHERE project_id=$1',[projectId]);
-      const row=stored.rows[0];let content:any=null;const contentKey=String(args.pageKey||'');
-      if(contentKey){const layout=row?.layout??{frames:[],objects:[],wires:[]};const referenced=[...(layout.objects||[]),...(layout.wires||[])].some((part:any)=>part.pageKey===contentKey||part.relationshipPageKey===contentKey);
+      const row=stored.rows[0];const layout=row?.layout??{frames:[],objects:[],wires:[]};let content:any=null;const contentKey=String(args.pageKey||'');
+      const preview=args.preview===true;if(preview&&!contentKey)return res.status(400).json({ok:false,error:'creative_canvas_preview_page_required'});
+      if(contentKey){const referenced=[...(layout.objects||[]),...(layout.wires||[])].some((part:any)=>part.pageKey===contentKey||part.relationshipPageKey===contentKey);
         if(!referenced)return res.status(404).json({ok:false,error:'canvas_content_reference_missing'});content=await mediaWikiReadPage(`Project_Canvas_${require('node:crypto').createHash('sha256').update(projectId).digest('hex').slice(0,16)}_${contentKey}`)}
-      return res.json({ok:true,projectId,revision:row?Number(row.revision):0,layout:row?.layout??{frames:[],objects:[],wires:[]},...(contentKey?{content}:{})});
+      const assets=(layout.objects||[]).filter((part:any)=>typeof part.mediaName==='string').map((part:any)=>({objectId:part.id,mediaName:part.mediaName,frameId:part.frameId??null}));
+      const pages=[...new Set([...(layout.objects||[]).map((part:any)=>part.pageKey),...(layout.wires||[]).map((part:any)=>part.relationshipPageKey)].filter((key:any)=>typeof key==='string'&&key))];
+      const previewHtml=preview&&content&&!content.missing&&content.text?await mediaWikiParseText(content.text):null;
+      return res.json({ok:true,projectId,revision:row?Number(row.revision):0,layout,assets,pages,...(contentKey?{content}:{}),...(previewHtml!==null?{previewHtml}: {})});
     }
     if(operation==='creative_canvas.write_content'){
       const pageKey=String(args.pageKey||''),text=args.text,baseRevision=args.baseRevision;

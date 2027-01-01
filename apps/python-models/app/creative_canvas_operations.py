@@ -113,9 +113,12 @@ def creative_canvas_operation_definitions(external: frozenset[str]) -> list[Oper
                          "Use includeCodeSets for the Project's CodeGraph source groups (references only, no edit rights). "
                          "Request starter market_story.py for stock reports, SVG, diagrams and video slides, research.py for "
                          "offline forecasts and backtests or AgentView.tsx for an agent interface. Adapt source to Project data. "
-                         "Supply pageKey to read that referenced object's authored MediaWiki content. Does not read or change Agent Canvas Cards."),
+                         "Supply pageKey to read that referenced object's authored MediaWiki content. Set preview=true with "
+                         "pageKey to also render that text through the existing MediaWiki parser and inspect previewHtml. "
+                         "The response lists referenced media and authored page keys so existing assets can be reused. "
+                         "Does not read or change Agent Canvas Cards."),
             parameters_schema={"type":"object","properties":{"projectId":{"type":"string"},"deckId":{"type":"string"},"pageKey":{"type":"string","pattern":r"^[A-Za-z0-9-]{1,80}$"},
-                "includeCodeSets":{"type":"boolean"}, "starter":{"type":"string","enum":list(_STARTERS)}},"additionalProperties":False},
+                "preview":{"type":"boolean"}, "includeCodeSets":{"type":"boolean"}, "starter":{"type":"string","enum":list(_STARTERS)}},"additionalProperties":False},
             handler=creative_canvas_read, available=True, publishers=external, access="read", namespace="main",
             grant_eligible=True, grant_profiles=frozenset({"builder"}),
             annotations={"readOnlyHint":True,"destructiveHint":False,"idempotentHint":True,"openWorldHint":False},

@@ -58,3 +58,24 @@ def test_builder_edit_schema_exposes_slide_reorder_delete_and_text_restyling():
     assert {"transform", "reorder_frame", "delete"} <= set(properties["action"]["enum"])
     assert set(properties["type"]["enum"]) == {"frame", "object", "wire"}
     assert properties["index"]["type"] == "integer"
+
+
+def test_canvas_read_exposes_preview_asset_and_page_discovery(monkeypatch):
+    captured = {}
+
+    def backend(method, path, payload, **kwargs):
+        captured.update(method=method, path=path, payload=payload, kwargs=kwargs)
+        return {"ok": True, "revision": 4, "layout": {"frames": [], "objects": [], "wires": []},
+                "assets": [{"objectId": "logo", "mediaName": "Canvas-a-logo.png", "frameId": "cover"}],
+                "pages": ["cover"], "content": {"text": "Hello", "baseRevision": 2},
+                "previewHtml": "<p>Hello</p>"}
+
+    monkeypatch.setattr(canvas, "request_backend_json", backend)
+    reply = read(pageKey="cover", preview=True)
+    assert reply["previewHtml"] == "<p>Hello</p>"
+    assert reply["assets"][0]["mediaName"] == "Canvas-a-logo.png"
+    assert captured["payload"]["operation"] == "creative_canvas.read"
+    assert captured["payload"]["arguments"] == {"pageKey": "cover", "preview": True}
+    operation, = [op for op in canvas.creative_canvas_operation_definitions(frozenset({"external-mcp"}))
+                  if op.canonical_id == "creative_canvas.read"]
+    assert operation.parameters_schema["properties"]["preview"]["type"] == "boolean"

@@ -1006,7 +1006,7 @@ describe('MainProjectChat', () => {
     await waitFor(() => expect(scroller.scrollTop).toBe(readerPosition));
   });
 
-  it('reflows Pretext bubble width when the continuously resizable Main lane changes', async () => {
+  it.each(['assistant', 'user'] as const)('fills the Main lane for long %s messages and sizes short bubbles to their text', async (role) => {
     let viewportWidth = 1520;
     let notifyResize: () => void = () => undefined;
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => viewportWidth);
@@ -1021,12 +1021,12 @@ describe('MainProjectChat', () => {
       return { observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn() };
     }));
 
-    const chat = (status: 'pending' | 'complete') => (
+    const chat = (status: 'pending' | 'complete', text?: string) => (
       <VirtuosoMockContext.Provider value={{ viewportHeight: 300, itemHeight: 96 }}>
         <MainProjectChat
           messages={[{
-            role: 'assistant',
-            text: 'This variable-height answer reflows through Pretext as Main changes width without replacing the conversation. A long reply can use the expanded workspace while the same text wraps again when you drag Main back into a split view.',
+            role,
+            text: text ?? 'This variable-height message reflows through Pretext as Main changes width without replacing the conversation. A long message can use the expanded workspace while the same text wraps again when you drag Main back into a split view.',
             status,
           }]}
           onSend={vi.fn()}
@@ -1039,20 +1039,22 @@ describe('MainProjectChat', () => {
     scrollVirtualViewportToBottom(1, 96, 300);
 
     const frame = await screen.findByTestId('main-chat-message-frame');
-    expect(Number.parseFloat(frame.style.width)).toBeNaN();
+    expect(frame.parentElement?.style.justifyContent).toBe(role === 'user' ? 'flex-end' : 'flex-start');
+    expect(frame.style.width).toBe('100%');
+    expect(screen.getByTestId('main-chat-message-row').style.width).toBe('100%');
     rerender(chat('complete'));
-    const wideWidth = Number.parseFloat(frame.style.width);
-    expect(wideWidth).toBeGreaterThan(900);
+    expect(frame.style.width).toBe('100%');
     const scroller = screen.getByTestId('main-chat-message-list');
     scroller.scrollTop = 37;
     const readerPosition = scroller.scrollTop;
     viewportWidth = 300;
     await act(async () => notifyResize());
-    const narrowWidth = Number.parseFloat(frame.style.width);
-
-    expect(wideWidth).toBeGreaterThan(narrowWidth);
-    expect(narrowWidth).toBeLessThanOrEqual((300 - 40) * 0.92 + 1);
+    expect(frame.style.width).toBe('100%');
     expect(scroller.scrollTop).toBe(readerPosition);
+    viewportWidth = 1520;
+    await act(async () => notifyResize());
+    rerender(chat('complete', 'Short text.'));
+    expect(Number.parseFloat(frame.style.width)).toBeLessThan(160);
   });
 
   it('shows a runtime transport failure as status instead of assistant speech', () => {
