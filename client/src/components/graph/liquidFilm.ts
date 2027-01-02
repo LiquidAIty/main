@@ -205,7 +205,7 @@ export function themeTokens(
   const optics = deriveOpticalTokens(position, daylight, illumination);
   // Canvas is the ONLY surface that receives the atmosphere hue. Keep it a
   // 3-8% mix over the original charcoal. Every other surface stays neutral.
-  const canvasTint = clamp01((0.03 + 0.05 * optics.lunarIllumination) * (film.atmosphereIntensity / 100));
+  const canvasTint = clamp01((0.03 + 0.03 * optics.night + 0.05 * optics.lunarIllumination) * (film.atmosphereIntensity / 100));
   const canvasBackground = interpolateOKLab(BASE_CHARCOAL, sample.atmosphere, canvasTint);
   const gridHex = interpolateOKLab('#a7b0ba', sample.atmosphere, 0.10 + 0.05 * optics.night);
   const neutralLineAlpha = clamp01(0.18 + optics.illuminationOpacity * 0.28);
