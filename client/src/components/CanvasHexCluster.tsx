@@ -10,61 +10,73 @@ export type CanvasHexPalette = Readonly<Record<CanvasHexState, string>>;
 
 type CanvasHexCell = {
   canvas: string;
-  points: string;
+  outline: string;
   glyph: string;
   box: { left: number; top: number; width: number; height: number };
 };
 
-/** Tight viewBox: the supplied 31×31 art minus its internal whitespace, stroke extents included. */
-export const CANVAS_HEX_VIEWBOX = { x: 4.627, y: 0.05, width: 21.746, height: 30.9 } as const;
+/** Supplied LiquidAIty Crown viewBox. */
+export const CANVAS_HEX_VIEWBOX = { x: 38, y: 8, width: 84, height: 137 } as const;
 /** 51px wide — the 53px rail interior with 1px clearance against each vertical edge. */
 export const CANVAS_HEX_CLUSTER_WIDTH = 51;
-/** One thin stroke weight for every hexagon edge and glyph. */
-export const CANVAS_HEX_STROKE_WIDTH = 0.8;
+export const CANVAS_HEX_OUTLINE_STROKE_WIDTH = 2.3;
+export const CANVAS_HEX_GLYPH_STROKE_WIDTH = 2.8;
 
 const CANVAS_HEX_CLIP = 'polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%)';
-const CANVAS_HEX_EDGES = 'M15.5 0.6L20.6615 3.58 M20.6615 3.58L20.6615 9.54 M15.5 12.52L20.6615 9.54 M10.3385 9.54L15.5 12.52 M10.3385 9.54L10.3385 3.58 M10.3385 3.58L15.5 0.6 M15.5 18.48L15.5 12.52 M10.3385 21.46L15.5 18.48 M10.3385 21.46L5.177 18.48 M5.177 18.48L5.177 12.52 M5.177 12.52L10.3385 9.54 M20.6615 9.54L25.823 12.52 M25.823 12.52L25.823 18.48 M25.823 18.48L20.6615 21.46 M15.5 18.48L20.6615 21.46 M20.6615 21.46L20.6615 27.42 M20.6615 27.42L15.5 30.4 M15.5 30.4L10.3385 27.42 M10.3385 27.42L10.3385 21.46';
 
-function canvasHexBox(points: string): CanvasHexCell['box'] {
-  const pairs = points.trim().split(/\s+/).map(pair => pair.split(',').map(Number));
-  const left = Math.min(...pairs.map(([x]) => x));
-  const top = Math.min(...pairs.map(([, y]) => y));
-  return {
-    left,
-    top,
-    width: Math.max(...pairs.map(([x]) => x)) - left,
-    height: Math.max(...pairs.map(([, y]) => y)) - top,
+function canvasHexBox(outline: string): CanvasHexCell['box'] {
+  const tokens = outline.match(/[MLHVZ]|-?\d*\.?\d+/g) ?? [];
+  let index = 0, command = '', x = 0, y = 0;
+  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+  const read = () => Number(tokens[index++]);
+  const include = (nextX: number, nextY: number) => {
+    x = nextX; y = nextY;
+    left = Math.min(left, x); right = Math.max(right, x);
+    top = Math.min(top, y); bottom = Math.max(bottom, y);
   };
+  while (index < tokens.length) {
+    if (/^[MLHVZ]$/.test(tokens[index])) command = tokens[index++];
+    if (command === 'M' || command === 'L') {
+      include(read(), read());
+      if (command === 'M') command = 'L';
+    } else if (command === 'V') {
+      include(x, read());
+    } else if (command === 'H') {
+      include(read(), y);
+    }
+  }
+  return { left, top, width: right - left, height: bottom - top };
 }
 
-function canvasHexCell(canvas: string, points: string, glyph: string): CanvasHexCell {
-  return { canvas, points, glyph, box: canvasHexBox(points) };
+function canvasHexCell(canvas: string, outline: string, glyph: string): CanvasHexCell {
+  return { canvas, outline, glyph, box: canvasHexBox(outline) };
 }
 
 export const CANVAS_HEX_CELLS: Record<CanvasHexCellKey, CanvasHexCell> = {
   graphs: canvasHexCell(
     'combined-graph',
-    '15.5,0.6 20.6615,3.58 20.6615,9.54 15.5,12.52 10.3385,9.54 10.3385,3.58',
-    'M13.35 6.56L17.65 6.56 M15.5 4.41L15.5 8.71',
+    'M80 10 107.7128 26V58L80 74 52.2872 58V26Z',
+    'M68 42h24M80 30v24',
   ),
   agents: canvasHexCell(
     'agent-canvas',
-    '10.3385,9.54 15.5,12.52 15.5,18.48 10.3385,21.46 5.177,18.48 5.177,12.52',
-    'M8.6385 13.8L12.0385 17.2 M8.6385 17.2L12.0385 13.8',
+    'M60.0814 62.5 80 74V97L60.0814 108.5 40.1628 97V74Z',
+    'm54.0814 79.5 12 12m0-12-12 12',
   ),
   home: canvasHexCell(
     'presentation',
-    '20.6615,9.54 25.823,12.52 25.823,18.48 20.6615,21.46 15.5,18.48 15.5,12.52',
-    'M18.6615 14.4L22.6615 14.4 M18.6615 16.6L22.6615 16.6',
+    'M99.9186 62.5 119.8372 74V97L99.9186 108.5 80 97V74Z',
+    'M92.9186 81h14m-14 9h14',
   ),
   codeforest: canvasHexCell(
     'codeforest',
-    '15.5,18.48 20.6615,21.46 20.6615,27.42 15.5,30.4 10.3385,27.42 10.3385,21.46',
-    'M14.7 22.14L13.85 26.74 M17.15 22.14L16.3 26.74 M13.25 23.54L17.75 23.54 M13.25 25.34L17.75 25.34',
+    'M80 97 99.9186 108.5V131.5L80 143 60.0814 131.5V108.5Z',
+    'm76 111-4 18m16-18-4 18M69 117h22m-24 7h22',
   ),
 };
 
 export const CANVAS_HEX_ORDER: CanvasHexCellKey[] = ['graphs', 'agents', 'home', 'codeforest'];
+const CANVAS_HEX_EDGES = CANVAS_HEX_ORDER.map(key => CANVAS_HEX_CELLS[key].outline).join(' ');
 
 export function CanvasHexCluster({ states, palette, cellColors, width = CANVAS_HEX_CLUSTER_WIDTH, style, children }: {
   states: Readonly<Record<CanvasHexCellKey, CanvasHexState>>;
@@ -81,7 +93,7 @@ export function CanvasHexCluster({ states, palette, cellColors, width = CANVAS_H
       style={{ position: 'relative', width, height, flex: 'none', ...style }}>
       <svg width={width} height={height} viewBox={viewBox}
         aria-hidden="true" focusable="false" style={{ display: 'block', overflow: 'visible' }}>
-        <g fill="none" stroke={palette.inactive} strokeWidth={CANVAS_HEX_STROKE_WIDTH} strokeLinecap="round" strokeLinejoin="round">
+        <g fill="none" stroke={palette.inactive} strokeWidth={CANVAS_HEX_OUTLINE_STROKE_WIDTH} strokeLinejoin="round">
           <path d={CANVAS_HEX_EDGES} />
         </g>
         {CANVAS_HEX_ORDER.map(key => {
@@ -92,12 +104,12 @@ export function CanvasHexCluster({ states, palette, cellColors, width = CANVAS_H
           return (
             <g key={key} className="canvas-cell" data-canvas={cell.canvas} data-icon-state={state}
               style={{ color }}>
-              <polygon points={cell.points} fill="transparent" />
               {active && (
-                <polygon points={cell.points} fill="none" stroke="currentColor" strokeWidth={CANVAS_HEX_STROKE_WIDTH}
-                  strokeLinecap="round" strokeLinejoin="round" />
+                <path className="canvas-cell-outline" d={cell.outline} fill="none" stroke="currentColor"
+                  strokeWidth={CANVAS_HEX_OUTLINE_STROKE_WIDTH} strokeLinejoin="round" />
               )}
-              <path d={cell.glyph} fill="none" stroke="currentColor" strokeWidth={CANVAS_HEX_STROKE_WIDTH}
+              <path className="canvas-cell-glyph" d={cell.glyph} fill="none" stroke="currentColor"
+                strokeWidth={CANVAS_HEX_GLYPH_STROKE_WIDTH}
                 strokeLinecap="round" strokeLinejoin="round" />
             </g>
           );

@@ -75,8 +75,10 @@ describe('AgentBuilderRail Add Agent control', () => {
     const cell=host.querySelector('[data-canvas="codeforest"]')!;
     expect(cell.getAttribute('data-icon-state')).toBe('selected');
     expect(button.style.color).toBe('rgb(96, 217, 149)');
-    expect(cell.querySelector('path')?.getAttribute('d'))
-      .toBe('M14.7 22.14L13.85 26.74 M17.15 22.14L16.3 26.74 M13.25 23.54L17.75 23.54 M13.25 25.34L17.75 25.34');
+    expect(cell.querySelector('.canvas-cell-outline')?.getAttribute('d'))
+      .toBe('M80 97 99.9186 108.5V131.5L80 143 60.0814 131.5V108.5Z');
+    expect(cell.querySelector('.canvas-cell-glyph')?.getAttribute('d'))
+      .toBe('m76 111-4 18m16-18-4 18M69 117h22m-24 7h22');
     act(()=>button.click());
     expect(open).toHaveBeenCalledOnce();
   });
@@ -98,8 +100,8 @@ describe('AgentBuilderRail Add Agent control', () => {
     const host = render(<AgentBuilderRail {...props}/>);
     const home = host.querySelector<HTMLButtonElement>('[aria-label="Project Home"]')!;
     expect(home.style.color).toBe('rgb(208, 208, 208)');
-    expect(host.querySelector('[data-canvas="presentation"] path')?.getAttribute('d'))
-      .toBe('M18.6615 14.4L22.6615 14.4 M18.6615 16.6L22.6615 16.6');
+    expect(host.querySelector('[data-canvas="presentation"] .canvas-cell-glyph')?.getAttribute('d'))
+      .toBe('M92.9186 81h14m-14 9h14');
     act(() => home.click());
     expect(onShowHomeWorkspace).toHaveBeenCalledOnce();
     act(() => mountedRoot?.render(<AgentBuilderRail {...props} workspaceView="home"/>));
@@ -117,7 +119,7 @@ describe('AgentBuilderRail Add Agent control', () => {
     const presenter = host.querySelector('svg[data-professional-icon="presenter"][width="20"]');
     expect(presenter?.querySelector('circle')?.getAttribute('r')).toBe('14');
     expect(presenter?.querySelector('path')?.getAttribute('d')).toBe('M9.5 13h13 M9.5 19h13');
-    expect(rail?.getAttribute('viewBox')).toBe('4.627 0.05 21.746 30.9');
+    expect(rail?.getAttribute('viewBox')).toBe('38 8 84 137');
     expect(host.querySelector('[data-professional-icon="home"] circle')).toBeNull();
   });
   it('keeps Agent Canvas but hides disconnected optional icons even in an open workspace', () => {
@@ -142,8 +144,8 @@ describe('AgentBuilderRail Add Agent control', () => {
     const button = host.querySelector('[data-testid="rail-plus-button"]') as HTMLButtonElement;
     expect(button).not.toBeNull();
     expect(button.getAttribute('aria-label')).toBe('Agents');
-    expect(host.querySelector('[data-canvas="agent-canvas"] path')?.getAttribute('d'))
-      .toBe('M8.6385 13.8L12.0385 17.2 M8.6385 17.2L12.0385 13.8');
+    expect(host.querySelector('[data-canvas="agent-canvas"] .canvas-cell-glyph')?.getAttribute('d'))
+      .toBe('m54.0814 79.5 12 12m0-12-12 12');
     expect(button.dataset.iconState).toBe('inactive');
     expect(button.style.color).toBe('rgb(208, 208, 208)');
 
@@ -378,16 +380,18 @@ describe('AgentBuilderRail product destinations', () => {
     const button = host.querySelector('[data-testid="rail-graphs-button"]') as HTMLButtonElement;
     expect(button).not.toBeNull();
     expect(button.getAttribute('aria-label')).toBe('Graphs');
-    expect(button.getAttribute('title')).toBe('Graphs');
+    expect(button.getAttribute('title')).toBe('Knowledge');
     expect(button.dataset.iconState).toBe('selected');
     expect(button.style.color).toBe('rgb(221, 167, 125)');
     const glyph = host.querySelector('[data-testid="rail-canvas-cluster"] svg');
     expect(glyph?.getAttribute('width')).toBe('40.5');
-    expect(parseFloat(glyph?.getAttribute('height') || '0')).toBeCloseTo(57.55, 1);
+    expect(parseFloat(glyph?.getAttribute('height') || '0')).toBeCloseTo(40.5 * 137 / 84, 4);
     const graphs = host.querySelector('[data-canvas="combined-graph"]')!;
     expect(graphs.getAttribute('data-icon-state')).toBe('selected');
-    expect(graphs.querySelector('path')?.getAttribute('stroke')).toBe('currentColor');
-    expect(graphs.querySelector('path')?.getAttribute('d')).toBe('M13.35 6.56L17.65 6.56 M15.5 4.41L15.5 8.71');
+    expect(graphs.querySelector('.canvas-cell-outline')?.getAttribute('stroke')).toBe('currentColor');
+    expect(graphs.querySelector('.canvas-cell-outline')?.getAttribute('d'))
+      .toBe('M80 10 107.7128 26V58L80 74 52.2872 58V26Z');
+    expect(graphs.querySelector('.canvas-cell-glyph')?.getAttribute('d')).toBe('M68 42h24M80 30v24');
     act(() => button.click());
     expect(onOpen).toHaveBeenCalledOnce();
 
@@ -405,17 +409,17 @@ describe('AgentBuilderRail product destinations', () => {
     const cluster = rail.firstElementChild as HTMLElement;
     expect(cluster.getAttribute('data-testid')).toBe('rail-canvas-cluster');
     expect(cluster.style.width).toBe('40.5px');
-    expect(parseFloat(cluster.style.height)).toBeCloseTo(57.55, 1);
+    expect(parseFloat(cluster.style.height)).toBeCloseTo(40.5 * 137 / 84, 4);
     expect(cluster.style.marginTop).toBe('');
     expect(cluster.style.marginBottom).toBe('');
     expect(rail.style.paddingTop).toBe('16px');
     const svg = cluster.querySelector('svg')!;
-    expect(svg.getAttribute('viewBox')).toBe('4.627 0.05 21.746 30.9');
+    expect(svg.getAttribute('viewBox')).toBe('38 8 84 137');
     expect(svg.getAttribute('width')).toBe('40.5');
     expect(Number(cluster.style.width.replace('px', ''))).toBeCloseTo(parseFloat(rail.style.width) * 0.75, 2);
-    expect(svg.querySelector('path')?.getAttribute('d')?.startsWith('M15.5 0.6L20.6615 3.58')).toBe(true);
-    expect(svg.querySelector('g')?.getAttribute('stroke-width')).toBe('0.8');
-    expect(cluster.querySelector('[data-canvas="codeforest"] path')?.getAttribute('stroke-width')).toBe('0.8');
+    expect(svg.querySelector('path')?.getAttribute('d')?.startsWith('M80 10 107.7128 26V58L80 74')).toBe(true);
+    expect(svg.querySelector('g')?.getAttribute('stroke-width')).toBe('2.3');
+    expect(cluster.querySelector('[data-canvas="codeforest"] .canvas-cell-glyph')?.getAttribute('stroke-width')).toBe('2.8');
     expect(host.innerHTML).not.toContain('drop-shadow');
     expect(Array.from(cluster.querySelectorAll('[data-canvas]')).map(cell => cell.getAttribute('data-canvas')))
       .toEqual(['combined-graph', 'agent-canvas', 'presentation', 'codeforest']);
