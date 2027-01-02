@@ -13,6 +13,8 @@ import { applicationFetch } from '../../../lib/applicationApi';
 import { signOutOfWorkspace } from '../../../lib/workspaceSession';
 import { safeText } from '../deck/deckPrimitives';
 import { BUILDER_DECK_ID } from '../deck/newProjectDeck';
+import { useLiquidFilmAppearance } from '../../../components/graph/LiquidFilmSettings';
+import { validFilm } from '../../../components/graph/liquidFilm';
 
 type ProjectSummary = {
   id: string;
@@ -71,6 +73,8 @@ export default function AgentBuilderProjectDrawer({
   const [template, setTemplate] = useState<'core' | 'trading'>('core');
   const [creating, setCreating] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const appearance = useLiquidFilmAppearance();
+  const glasses = appearance?.film.optical ?? false;
 
   if (!open) return null;
 
@@ -198,6 +202,30 @@ export default function AgentBuilderProjectDrawer({
             New Project
           </button>
         </div>
+
+        {appearance ? (
+          <button
+            type="button"
+            aria-pressed={glasses}
+            data-testid="glasses-mode-button"
+            title="Experimental transparent Optical Film. Voice stays on the existing Main mic; gestures are not wired yet."
+            onClick={() => {
+              appearance.update(validFilm({ ...appearance.film, optical: !glasses }));
+              if (!glasses) onClose();
+            }}
+            className="w-full text-left px-3 py-2 rounded"
+            style={{
+              background: glasses ? 'rgba(79,162,173,0.18)' : 'transparent',
+              border: `1px solid ${glasses ? colors.primary : colors.border}`,
+              color: colors.text,
+            }}
+          >
+            <span className="font-medium">Glasses mode</span>
+            <span className="block text-xs" style={{ color: colors.neutral }}>
+              {glasses ? 'Transparent film on' : 'Transparent film · use the Main mic for voice'}
+            </span>
+          </button>
+        ) : null}
 
         {showCreateProjectForm ? (
           <form
