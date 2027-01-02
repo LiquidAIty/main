@@ -509,15 +509,12 @@ describe('Hermes Main chat binding', () => {
     expect(host.request.mock.calls.filter(([method]) => method === 'prompt.submit')).toHaveLength(1);
   });
 
-  it('admits only the human prompt and Main response from history', async () => {
+  it('projects Hermes history with the Desktop hidden, machine-notice, and agent-message rules', async () => {
     const rows = [{
       role: 'user',
       text: 'Message from 🤖 KnowGraph (@knowgraph): KnowGraph result',
       display_kind: 'internal_notification',
       display_metadata: { turn_author: { is_bot: true, name: 'KnowGraph', id: 'bot:knowgraph' } },
-    }, {
-      role: 'assistant',
-      text: 'Reply addressed to KnowGraph',
     }, {
       role: 'user',
       text: '[IMPORTANT: Background process proc_abc completed normally\nCommand: python.exe]',
@@ -536,6 +533,7 @@ describe('Hermes Main chat binding', () => {
     }, {
       role: 'assistant',
       text: 'I will check.',
+      display_kind: 'failed_turn',
     }];
     host.request.mockImplementation(async (method: string) => {
       if (method === 'session.list') return { sessions: [{ id: 'stored-main', resolved_id: 'resolved-main' }] };
@@ -550,12 +548,18 @@ describe('Hermes Main chat binding', () => {
       session_id: 'resolved-main', profile: 'main', source: 'gui', display_projection: true,
     });
     expect(result.current.messages).toEqual([
+      expect.objectContaining({ role: 'system', text: rows[0].text, displayKind: 'internal_notification' }),
+      expect.objectContaining({
+        role: 'system', displayKind: 'process_complete',
+        text: 'Background Process Finished: python.exe',
+        asyncResult: 'Background process proc_abc completed normally\nCommand: python.exe',
+      }),
       expect.objectContaining({ role: 'user', text: 'Do the research.' }),
-      expect.objectContaining({ role: 'assistant', text: 'I will check.' }),
+      expect.objectContaining({ role: 'system', displayKind: 'failed_turn', text: rows[5].text, status: 'error' }),
     ]);
   });
 
-  it('does not admit non-agent internal notifications', async () => {
+  it('projects non-agent internal notifications as system timeline events, not human messages', async () => {
     const payload = '[internal notification payload]\nThe kernel wake fired.';
     host.request.mockImplementation(async (method: string) => {
       if (method === 'session.list') return { sessions: [{ id: 'main-session' }] };
@@ -568,7 +572,9 @@ describe('Hermes Main chat binding', () => {
 
     const { result } = renderHook(() => useHermesMainChat('isolated-project'));
     await waitFor(() => expect(result.current.historyLoading).toBe(false));
-    expect(result.current.messages).toEqual([]);
+    expect(result.current.messages).toEqual([expect.objectContaining({
+      role: 'system', displayKind: 'internal_notification', text: 'Kernel wake', asyncResult: payload,
+    })]);
   });
 
   it('streams the Main reply to a background wake but routes terminal failure to status', async () => {

@@ -10,28 +10,35 @@ import type { CSSProperties } from 'react';
 import { GRAPH_WORKSPACE, getGraphMajorGridGap } from './graphWorkspaceContract';
 import { GRAPH_THEME, graphControlButtonStyle, graphControlStackStyle } from './graphVisualTokens';
 
-export function GraphPaperBackground({ zIndex = 0, viewport = { x: 0, y: 0, zoom: 1 } }: {
+export function GraphPaperBackground({ zIndex = 0, viewport = { x: 0, y: 0, zoom: 1 },
+  background = GRAPH_THEME.surface.base, intensity = 100 }: {
   zIndex?: number;
   viewport?: { x: number; y: number; zoom: number };
+  background?: string;
+  intensity?: number;
 }) {
   const majorGap = getGraphMajorGridGap() * viewport.zoom;
   const minorGap = GRAPH_WORKSPACE.worldGridGap * viewport.zoom;
   const lineWidth = GRAPH_THEME.graphPaper.lineWidth * viewport.zoom;
+  const strength = Math.max(0, Math.min(100, intensity)) / 100;
+  const minor = `rgba(167, 176, 186, ${GRAPH_THEME.graphPaper.minorOpacity * strength})`;
+  const major = `rgba(167, 176, 186, ${GRAPH_THEME.graphPaper.majorOpacity * strength})`;
   return (
     <div
       aria-hidden="true"
+      className="graph-paper-background"
       style={{
         position: 'absolute',
         inset: 0,
         zIndex,
         pointerEvents: 'none',
-        backgroundColor: GRAPH_THEME.surface.base,
+        backgroundColor: background,
         backgroundImage: [
-          `linear-gradient(to right, ${GRAPH_THEME.background.gridMinor} ${lineWidth}px, transparent ${lineWidth}px)`,
-          `linear-gradient(to bottom, ${GRAPH_THEME.background.gridMinor} ${lineWidth}px, transparent ${lineWidth}px)`,
-          `linear-gradient(to right, ${GRAPH_THEME.background.gridMajor} ${lineWidth}px, transparent ${lineWidth}px)`,
-          `linear-gradient(to bottom, ${GRAPH_THEME.background.gridMajor} ${lineWidth}px, transparent ${lineWidth}px)`,
-          `var(--workspace-paper, ${GRAPH_THEME.background.agentSurface})`,
+          `linear-gradient(to right, ${minor} ${lineWidth}px, transparent ${lineWidth}px)`,
+          `linear-gradient(to bottom, ${minor} ${lineWidth}px, transparent ${lineWidth}px)`,
+          `linear-gradient(to right, ${major} ${lineWidth}px, transparent ${lineWidth}px)`,
+          `linear-gradient(to bottom, ${major} ${lineWidth}px, transparent ${lineWidth}px)`,
+          GRAPH_THEME.background.agentSurface,
         ].join(','),
         backgroundSize: [
           `${minorGap}px ${minorGap}px`,

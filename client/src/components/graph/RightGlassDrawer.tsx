@@ -1,9 +1,9 @@
 /**
  * Entity: Application Shell
- * Relationship: Keeps each glass Inspector mounted above its workspace, restores its free position and size, and handles dismissal and accessible resizing.
+ * Relationship: Keeps each glass Inspector mounted above its workspace, restores its docked width and free geometry, and handles dismissal and accessible resizing.
  */
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { GRAPH_THEME, graphInspectorPanelStyle } from './graphVisualTokens';
+import { graphInspectorPanelStyle } from './graphVisualTokens';
 import { WallGrip } from './WallGrip';
 
 type RightGlassDrawerProps = {
@@ -21,10 +21,16 @@ type RightGlassDrawerProps = {
   right?: number;
   bottom?: number;
   zIndex?: number;
+  /** Initial height ceiling; a user-resized height then becomes authoritative. */
+  maxHeight?: number;
   collapsedLabel?: string | null;
   openAriaLabel?: string;
   compact?: boolean;
+  wide?:boolean;
+  toggleWide?:()=>void;
   fillHeight?: boolean;
+  gripSide?: 'left' | 'right';
+  gripPlacement?: 'side' | 'top';
 };
 
 type Rect = { left: number; top: number; width: number; height: number };
@@ -74,9 +80,9 @@ function availableRoom(panel: HTMLElement): Room {
   const x1 = Math.min(width, window.innerWidth - left, clip?.width ? clip.right - left : width);
   const y1 = Math.min(height, window.innerHeight - top, clip?.height ? clip.bottom - top : height);
   return {
-    left: parent.scrollLeft + x0 + 5, top: parent.scrollTop + y0 + 5,
+    left: parent.scrollLeft + x0 + 5, top: parent.scrollTop + y0 + (parent.hasAttribute('data-inspector-canvas')?37:5),
     right: parent.scrollLeft + Math.max(x0 + 11, x1) - 5,
-    bottom: parent.scrollTop + Math.max(y0 + 11, y1) - 5,
+    bottom: parent.scrollTop + Math.max(y0 + 11, y1 - (parent.hasAttribute('data-inspector-canvas') && width<380 ? 74 : 0)) - 5,
   };
 }
 
@@ -99,7 +105,7 @@ function handleStyle(edge: Handle): React.CSSProperties {
 export default function RightGlassDrawer({
   isOpen, title, onClose, onOpen, children, dataTestId, defaultWidth = 420,
   minWidth = 320, maxWidth = 720, storageKey, top = 48, right = 12, bottom = 12,
-  zIndex = 30, collapsedLabel, openAriaLabel, compact = false, fillHeight = false,
+  zIndex = 30, maxHeight, collapsedLabel, openAriaLabel, wide=false, toggleWide, compact = false, fillHeight = false, gripSide = 'right', gripPlacement = 'side',
 }: RightGlassDrawerProps): React.ReactElement {
   const panelRef = useRef<HTMLElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -125,6 +131,15 @@ export default function RightGlassDrawer({
   useLayoutEffect(() => {
     if (bodyRef.current) bodyRef.current.scrollTop = 0;
   }, [title, storageKey]);
+
+  // Reopening the hex returns to a slim panel. Expansion never changes saved geometry.
+  useLayoutEffect(()=>{
+    if(!isOpen||!compact)return;
+    place(previous=>{
+      if((previous.width??defaultWidth)<=defaultWidth)return previous;
+      return {height:previous.height,top:previous.top,width:defaultWidth};
+    });
+  },[isOpen,compact,defaultWidth]);
 
   // Keep saved dimensions independent of temporary changes in available space.
   useLayoutEffect(() => {
@@ -196,7 +211,7 @@ export default function RightGlassDrawer({
   const width = clamp(placement.width ?? (fillHeight ? defaultWidth : natural.width),minW,maxW);
   const availableHeight = Math.max(minH,roomHeight-Math.max(0,top-5)-Math.max(0,bottom-5));
   const height = clamp(placement.height ?? (fillHeight ? availableHeight : natural.height),minH,roomHeight);
-  const rect: Rect = {
+  const rect: Rect = wide?{left:room.left,top:Math.max(35,room.top),width:roomWidth,height:Math.max(minH,roomHeight)}:{
     width, height,
     left: clamp(placement.left ?? room.right-width-Math.max(0,right-5),room.left,room.right-width),
     top: clamp(placement.top ?? Math.max(room.top,top),room.top,room.bottom-height),
@@ -229,6 +244,7 @@ export default function RightGlassDrawer({
   }
 
   function start(event:React.PointerEvent<HTMLElement>,action:Gesture){
+    if(wide&&action==='move')return;
     if(event.button!==0 || event.isPrimary===false || drag.current)return;
     event.preventDefault();
     event.stopPropagation();
@@ -247,6 +263,7 @@ export default function RightGlassDrawer({
       return;
     }
     if(finished)drag.current=null;
+    if(wide&&d.action!=='move')toggleWide?.();
     const next=adjust(d.rect,d.action,dx,dy);
     if(finished)commit(next);else place(next);
   }
@@ -257,13 +274,14 @@ export default function RightGlassDrawer({
     if(!dx&&!dy)return;
     event.preventDefault();
     event.stopPropagation();
+    if(wide&&action!=='move')toggleWide?.();
     commit(adjust(rect,action,dx,dy));
   }
 
   return (
     <>
       {!isOpen && onOpen ? (
-        <WallGrip side="right" label={openAriaLabel || `Open ${title}`}
+        <WallGrip side={gripSide} placement={gripPlacement} label={openAriaLabel || `Open ${title}`}
           caption={collapsedLabel === null ? null : collapsedLabel ?? title}
           onToggle={onOpen} onPull={setPull} pull={Math.max(-width,pull)} zIndex={zIndex}/>
       ) : null}
@@ -272,7 +290,7 @@ export default function RightGlassDrawer({
         onPointerMove={e=>track(e,false)} onPointerUp={e=>track(e,true)}
         onPointerCancel={e=>cancelDrag(e.pointerId)} onLostPointerCapture={e=>cancelDrag(e.pointerId)}
         onKeyDown={event=>{
-          if(event.key!=='Escape'||event.defaultPrevented||event.nativeEvent.isComposing)return;
+          if((event.target instanceof Element&&event.target.closest('.cf-editor,.cf-wiki'))||event.key!=='Escape'||event.defaultPrevented||event.nativeEvent.isComposing)return;
           event.preventDefault();event.stopPropagation();
           focusTab.current=true;
           cancelDrag();
@@ -284,30 +302,33 @@ export default function RightGlassDrawer({
           width:placement.width==null && !fillHeight?'auto':width,
           minWidth:minW,maxWidth:placement.width==null?clamp(defaultWidth,minW,maxW):maxW,
           height:placement.height==null && !fillHeight?'auto':height,
-          maxHeight:placement.height==null?availableHeight:roomHeight,
-          display:'flex',flexDirection:'column',boxSizing:'border-box',borderRadius:16,overflow:'hidden',
+          maxHeight:placement.height==null?Math.min(availableHeight,maxHeight??availableHeight):roomHeight,
+          display:'flex',flexDirection:'column',boxSizing:'border-box',borderRadius:compact?12:16,overflow:'hidden',
+          ...(compact && {border:'none',lineHeight:'16px'}),
+          ...(wide&&{left:room.left,top:Math.max(35,room.top),width:roomWidth,maxWidth:roomWidth,height:roomHeight,maxHeight:roomHeight}),
           pointerEvents:isOpen?'auto':'none',visibility:isOpen?'visible':'hidden',opacity:isOpen?1:0,
-          transition:'opacity 120ms ease-out',
+          transition:'opacity var(--app-motion-fast, 140ms) ease-out',
         })}>
-        <div aria-hidden="true" style={{height:1,flexShrink:0,
+        {!compact && <div aria-hidden="true" style={{height:1,flexShrink:0,
           background:'linear-gradient(90deg, transparent, rgba(255,255,255,.42), rgba(255,255,255,.12), transparent)',
-          boxShadow:'0 0 14px rgba(255,255,255,.08)'}}/>
+          boxShadow:'0 0 14px rgba(255,255,255,.08)'}}/>}
         <div role="button" aria-label="Move panel" aria-roledescription="movable panel header"
           tabIndex={isOpen?0:-1} title="Drag or use arrow keys to move. Escape to close."
-          onPointerDown={e=>start(e,'move')} onKeyDown={e=>keyboard(e,'move')}
+          onDoubleClick={toggleWide} onPointerDown={e=>start(e,'move')} onKeyDown={e=>keyboard(e,'move')}
           style={{
-            padding:compact?'8px 13px':'10px 16px',flexShrink:0,minHeight:compact?31:36,
+            padding:compact?'3px 10px':'10px 16px',flexShrink:0,minHeight:compact?19:36,
             cursor:'move',touchAction:'none',userSelect:'none',outlineOffset:-3,
-            borderBottom:'1px solid rgba(126,232,226,.12)',
-            background:'linear-gradient(110deg, rgba(255,255,255,.055), rgba(255,255,255,.018), transparent 68%)',
-            color:GRAPH_THEME.drawer.inputText,fontSize:compact?11:12,lineHeight:compact?'15px':undefined,
-            overflowWrap:'anywhere',fontWeight:700,letterSpacing:'0.06em',textTransform:'uppercase',
+            borderBottom:compact?'none':'1px solid rgba(126,232,226,.12)',
+            background:compact?'transparent':'linear-gradient(110deg, rgba(255,255,255,.055), rgba(255,255,255,.018), transparent 68%)',
+            display:'grid',placeItems:'center',
           }}>
-          {title || <span aria-hidden="true" style={{display:'block',margin:'5px auto',width:32,height:3,
-            background:GRAPH_THEME.drawer.inputMuted,borderRadius:2}}/>}
+          <span aria-hidden="true" style={{display:'block',margin:compact?'2px auto':'5px auto',width:32,height:3,
+            background:'var(--app-text-muted, #a7b0ba)',borderRadius:2}}/>
         </div>
-        <div ref={bodyRef} className="min-h-0 flex-auto overflow-y-auto overflow-x-hidden"
-          style={{padding:compact?'8px 10px 12px 12px':'12px',color:GRAPH_THEME.drawer.inputMuted,
+        {toggleWide&&<button className="glass-inspector-expand" aria-label={wide?'Restore Inspector':'Expand Inspector'} title={wide?'Restore width':'Expand to read or edit'}
+          onClick={toggleWide}>{wide?'↙':'↗'}</button>}
+        <div ref={bodyRef} className="dg-inspector-drawer-body"
+          style={{padding:compact?'0 5px 8px 10px':'12px',color:'var(--app-text-muted, #A7B0BA)',
             scrollbarWidth:'thin',scrollbarGutter:compact?'stable':undefined,
             scrollbarColor:'rgba(126,232,226,.28) transparent'}}>
           {children}

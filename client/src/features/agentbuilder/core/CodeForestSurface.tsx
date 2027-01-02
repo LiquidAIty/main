@@ -11,6 +11,9 @@ type MountOptions={
   repositoryId:string;
   apiBase:string;
   film?:Film&{graph:boolean};
+  filmSaved?:boolean;
+  filmTemporary?:boolean;
+  onFilmChange?:(value:Film|null)=>void;
   shareContext:(text:string)=>Promise<void>;
   draftPrompt:(text:string)=>Promise<void>;
   liveWork:BuilderActivity;
@@ -35,7 +38,10 @@ export default function CodeForestSurface({projectId,onDraft,liveWork,sessionId,
   const seenRevision=useRef(sourceRevision);
   const stage=async(text:string)=>{onDraft(text);};
   options.current={repositoryId:repositoryRoot,apiBase,
-    film:appearance?{...appearance.film,graph:false}:undefined,shareContext:stage,draftPrompt:stage,
+    film:appearance?.film,
+    filmSaved:appearance?.saved??false,filmTemporary:appearance?.temporary??false,
+    onFilmChange:appearance?value=>appearance.update(value):undefined,
+    shareContext:stage,draftPrompt:stage,
     liveWork,sessionId:sessionId||undefined,sessionTitle:'Builder',hostRevision:sourceRevision,
     onRepositoryChange};
 

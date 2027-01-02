@@ -64,6 +64,8 @@ export type HermesChatMessage = {
   deliveryUnconfirmed?: boolean;
   submissionIds?: string[];
   timestamp?: number;
+  displayKind?: string;
+  asyncResult?: string;
   messageUid?: string;
   liveId?: string;
   images?: HermesDisplayProjection['images'];
@@ -142,12 +144,14 @@ function transcriptMessage(row: TranscriptMessage): HermesChatMessage | null {
   return {
     role: projected.role,
     text: projected.text,
+    ...(projected.displayKind ? { displayKind: projected.displayKind } : {}),
+    ...(projected.asyncResult ? { asyncResult: projected.asyncResult } : {}),
     messageUid: text(row.message_uid) || undefined,
     ...(projected.images ? { images: projected.images } : {}),
     ...(submissionId ? { submissionId } : {}),
     ...(submissionIds?.length ? { submissionIds } : {}),
     ...(linkedEvidenceIds ? { linkedEvidenceIds } : {}),
-    status: 'complete',
+    status: projected.displayKind === 'failed_turn' ? 'error' : 'complete',
     rowId,
     timestamp,
     ...(projected.role === 'user' && submissionId ? { humanSubmission: true } : {}),
@@ -165,7 +169,6 @@ function historyMessages(
     const native = typeof rowKey === 'number' ? nativeById.get(rowKey) : undefined;
     const metadata = { ...hermesDisplayMetadata(native?.display_metadata), ...hermesDisplayMetadata(row.display_metadata) };
     if (row.role === 'user' && metadata.model_only !== true) botDelivery = isHermesBotDelivery(metadata);
-    if (row.role === 'assistant' && botDelivery) return [];
     let mapped = transcriptMessage({
       ...row, display_kind: row.display_kind || native?.display_kind,
       display_metadata: metadata, message_uid: native?.message_uid ?? row.message_uid,
@@ -177,6 +180,9 @@ function historyMessages(
       if (human) mapped = { ...human, local: false, humanSubmission: true, rowId: row.row_id ?? undefined, status: 'complete' };
     }
     if (!mapped) return [];
+    // Drop another Bot's own reply from Main's transcript, but retain machine
+    // notices such as failed_turn even when they are stored on the assistant role.
+    if (mapped.role === 'assistant' && botDelivery) return [];
     const identity = mapped.messageUid ?? mapped.rowId;
     if (identity !== undefined) {
       if (seen.has(identity)) return [];

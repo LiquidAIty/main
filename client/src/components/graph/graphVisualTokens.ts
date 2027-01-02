@@ -292,7 +292,7 @@ export const mainWallStyle: CSSProperties = {
   backdropFilter: 'var(--main-filter, blur(6px) saturate(110%))',
   WebkitBackdropFilter: 'var(--main-filter, blur(6px) saturate(110%))',
   boxShadow: 'var(--main-reflection, inset -1px 0 rgba(195,239,244,.08))',
-  fontFamily: '"Public Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif',
+  fontFamily: 'var(--app-font-sans, "Public Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif)',
   fontSize: 14, lineHeight: '20px',
 };
 
@@ -306,7 +306,7 @@ export function graphInspectorPanelStyle(
   return {
     borderRadius: 14,
     border: '1px solid transparent',
-    fontFamily: '"Public Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif',
+    fontFamily: 'var(--app-font-sans, "Public Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif)',
     fontSize: 14,
     lineHeight: '20px',
     background: `var(--inspector-material, ${GRAPH_THEME.inspector.fill} padding-box, ${GRAPH_THEME.inspector.edge} border-box)`,
