@@ -202,16 +202,18 @@ export function themeTokens(
   const { daylight, illumination } = observationValues(observation);
   const sample = sampleHarmony(position);
   const optics = deriveOpticalTokens(position, daylight, illumination);
-  const atmosphereStrength = clamp01(optics.atmosphereStrength * (film.atmosphereIntensity / 100));
+  // Keep the environment charcoal. This is one fifth of the raw lunar strength.
+  const atmosphereStrength = clamp01(optics.atmosphereStrength * (film.atmosphereIntensity / 100) * 0.20);
   const background = interpolateOKLab(BASE_CHARCOAL, sample.atmosphere, atmosphereStrength);
-  const raised = interpolateOKLab(SURFACE_STYLES.raised, sample.film, optics.filmTintStrength);
-  const panel = interpolateOKLab(SURFACE_STYLES.panel, sample.film, optics.filmTintStrength);
-  const gridHex = interpolateOKLab('#a7b0ba', sample.illumination, 0.22 + 0.10 * optics.night);
-  const brightC = clamp01(0.28 + optics.illuminationOpacity);
-  const brightEdge = clamp01(0.45 + optics.illuminationOpacity * 1.6);
+  const raised = interpolateOKLab(SURFACE_STYLES.raised, sample.atmosphere, atmosphereStrength * 0.82);
+  const panel = interpolateOKLab(SURFACE_STYLES.panel, sample.atmosphere, atmosphereStrength * 0.90);
+  const gridHex = interpolateOKLab('#a7b0ba', sample.illumination, 0.06 + 0.03 * optics.night);
+  const brightC = clamp01(0.12 + optics.illuminationOpacity * 0.55);
+  const brightEdge = clamp01(0.30 + optics.illuminationOpacity * 1.1);
   const opticalBoost = film.optical ? film.opticalBrightness / 100 : 1;
   const opacityBoost = film.optical ? 1.15 : 1;
-  const perimeterOpacity = clamp01(optics.illuminationOpacity * opacityBoost * (film.perimeterBrightness / 100) * 1.9);
+  const perimeterOpacity = clamp01(optics.illuminationOpacity * opacityBoost * (film.perimeterBrightness / 100) * 1.35);
+  const perimeterLine = clamp01(0.34 + optics.illuminationOpacity * 0.9);
   const frostOpacity = clamp01(optics.frostOpacity * opacityBoost * (film.frostIntensity / 100) * 2.2);
   return {
     '--app-atmosphere': sample.atmosphere,
@@ -227,14 +229,14 @@ export function themeTokens(
     '--app-edge': rgba(sample.illumination, brightC),
     '--app-line': rgba(sample.illumination, brightC),
     '--app-line-strong': rgba(sample.illumination, brightEdge),
-    '--app-edge-gradient': `linear-gradient(${EDGE_STYLES.gradientAngle}deg, ${rgba(sample.illumination, 0.95 * opticalBoost)}, ${rgba(sample.film, 0.20)} 40%, transparent ${film.optical ? '52%' : '58%'}, ${rgba(sample.atmosphere, 0.48)})`,
+    '--app-edge-gradient': `linear-gradient(${EDGE_STYLES.gradientAngle}deg, ${rgba(sample.illumination, brightC)}, ${rgba(sample.film, 0.06)} 45%, transparent 70%)`,
+    '--app-perimeter-line': `linear-gradient(90deg, transparent 0%, ${rgba(sample.illumination, 0)} 4%, ${rgba(sample.illumination, perimeterLine * 0.42)} 22%, ${rgba(sample.illumination, perimeterLine)} 100%)`,
     '--app-workspace-background': film.optical
-      ? `radial-gradient(ellipse at 12% 8%, ${rgba(sample.film, 0.10 * opticalBoost)}, transparent 44%), radial-gradient(ellipse at 88% 16%, ${rgba(sample.illumination, 0.07 * opticalBoost)}, transparent 42%)`
-      : `radial-gradient(ellipse at 12% 8%, ${rgba(sample.atmosphere, optics.atmosphereStrength * 1.25)}, transparent 40%), radial-gradient(ellipse at 88% 16%, ${rgba(sample.film, optics.filmTintStrength * 2.2)}, transparent 38%), linear-gradient(155deg, ${background}, ${raised})`,
-    '--app-paper-wash': film.optical ? 'none'
-      : `radial-gradient(circle at 18% 14%, ${rgba(sample.film, optics.filmTintStrength * 2.1)}, transparent 38%), radial-gradient(circle at 78% 18%, ${rgba(sample.illumination, optics.filmTintStrength * 1.3)}, transparent 38%), linear-gradient(180deg, ${rgba(sample.atmosphere, optics.atmosphereStrength * 0.45)}, transparent 64%)`,
-    '--app-illumination': rgba(sample.illumination, clamp01(0.35 + optics.illuminationOpacity * 1.8 * opticalBoost)),
-    '--app-illumination-soft': rgba(sample.illumination, clamp01(0.10 + optics.illuminationOpacity * 0.45)),
+      ? 'none'
+      : `linear-gradient(155deg, ${background}, ${raised})`,
+    '--app-paper-wash': 'none',
+    '--app-illumination': rgba(sample.illumination, clamp01(0.22 + optics.illuminationOpacity * 1.45 * opticalBoost)),
+    '--app-illumination-soft': rgba(sample.illumination, clamp01(0.06 + optics.illuminationOpacity * 0.28)),
     '--app-perimeter-opacity': perimeterOpacity.toFixed(3),
     '--app-frost-opacity': frostOpacity.toFixed(3),
     '--app-frost-color': rgba(sample.illumination, 0.36),
@@ -247,12 +249,9 @@ export function themeTokens(
 }
 
 function graphTokens(sample: HarmonySample, film: Film, inspectorAlpha: number, reflection: number): Record<string, string> {
-  const pigment = channels(sample.film);
-  const peak = Math.max(160, ...pigment);
-  const tone = pigment.map(c => Math.round(c * (film.optical ? 0.70 : 0.54) * 160 / peak));
   const coating = (strength: number) => rgba(sample.illumination, strength * reflection * (film.optical ? 1.12 : 1));
   return {
-    '--film-graph-fill': `rgb(${tone.join(' ')} / ${(inspectorAlpha * 0.53).toFixed(3)})`,
+    '--film-graph-fill': rgba(sample.atmosphere, inspectorAlpha * (film.optical ? 0.05 : 0.08)),
     '--film-graph-softness': (film.optical ? 0 : film.blur * 0.075).toFixed(2) + 'px',
     '--film-graph-glint': coating(0.065),
   };
@@ -275,12 +274,9 @@ export function filmTokens(
   const { daylight, illumination } = observationValues(observation);
   const sample = sampleHarmony(position);
   const optics = deriveOpticalTokens(position, daylight, illumination);
-  const filmHex = sample.film;
-  const atmosphereHex = sample.atmosphere;
-  const illuminationHex = sample.illumination;
   const brightness = film.optical ? film.opticalBrightness / 100 : 1;
   const reflection = clamp01((film.reflection / 100) * (optics.reflectionStrength / 0.22) * (film.optical ? 1.08 * brightness : 1));
-  const coating = (strength: number) => rgba(illuminationHex, strength * reflection);
+  const coating = (strength: number) => rgba(sample.illumination, strength * reflection);
   const variables: Record<string, string> = {
     '--film-highlight': coating(0.74),
     '--film-reflection': coating(0.16),
@@ -292,16 +288,17 @@ export function filmTokens(
   for (const category of Object.keys(MATERIAL_CATEGORIES) as MaterialCategory[]) {
     const thickness = overrides[category] ?? MATERIAL_CATEGORIES[category].thickness;
     const transmitted = film.transmission / 100 * 10 ** (-film.density * thickness / 100);
-    const alphaNumber = (1 - transmitted) * (film.optical ? (category === 'inspector' ? 0.32 : 0.26) : 0.42);
-    if (category === 'inspector') inspectorAlpha = alphaNumber;
-    const filmTone = rgba(filmHex, alphaNumber * (film.optical ? 0.88 : 1));
-    const deepTone = rgba(atmosphereHex, alphaNumber * 0.58);
-    const lightTone = rgba(illuminationHex, alphaNumber * 0.14);
-    variables['--film-' + category + '-fill'] = `linear-gradient(154deg, ${deepTone}, ${filmTone} 55%, ${lightTone})`;
+    const rawAlpha = 1 - transmitted;
+    const alphaNumber = rawAlpha * (film.optical ? (category === 'inspector' ? 0.24 : 0.20) : 0.16);
+    if (category === 'inspector') inspectorAlpha = rawAlpha;
+    // Charcoal-only material backing: hue comes from the single atmosphere
+    // surface beneath it, never from a second saturated fill.
+    const fill = (opacity: number) => rgba(BASE_CHARCOAL, Math.min(1, opacity));
+    variables['--film-' + category + '-fill'] = `linear-gradient(154deg, ${fill(alphaNumber)}, ${fill(alphaNumber * 0.55)} 55%, ${fill(alphaNumber * 0.30)})`;
     variables['--film-' + category + '-filter'] = film.optical || film.reduced
       ? 'saturate(112%)'
       : `blur(${(film.blur * thickness).toFixed(2)}px) saturate(112%)`;
     variables['--film-' + category + '-thickness'] = thickness + 'px';
   }
-  return { ...variables, ...graphTokens(sample, film, inspectorAlpha * (film.optical ? 0.45 : 1), reflection) } as CSSProperties;
+  return { ...variables, ...graphTokens(sample, film, inspectorAlpha, reflection) } as CSSProperties;
 }

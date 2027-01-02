@@ -105,7 +105,7 @@ export function WorkspaceFilm({
     <Appearance.Provider value={key ? { film, update, saved: !!override, temporary: choice.temporary,
       theme, resolvedTheme: activeTheme, observation, updateTheme,
       themeSaved: !!themeOverride, themeTemporary: colorChoice.temporary } : null}>
-      <div ref={root} {...props} data-liquid-film="" data-film-edge="application" data-agent-activity={activity}
+      <div ref={root} {...props} data-liquid-film="" data-film-edge="application" data-perimeter={perimeter ? 'on' : undefined} data-agent-activity={activity}
         data-lunar-mode={theme.mode} data-optical={film.optical ? 'on' : undefined}
         data-reduce-transparency={film.reduced || undefined}
         style={{ ...style, ...tokens, ...clock }}>
