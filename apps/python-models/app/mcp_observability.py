@@ -4,6 +4,8 @@
 # Relationship: This file records bounded MCP process, session, authorization, and request outcomes while hashing sensitive identities and redacting secrets from diagnostic details.
 # Entity: Tool Catalog
 # Relationship: This file hashes the complete code-owned catalog source boundary, composes product-plus-source catalog version metadata, and records catalog identity without exposing request arguments or credentials.
+# Entity: Hermes
+# Relationship: Includes the Hermes recovery bridge and its scope validator in the code-owned catalog source identity.
 
 from __future__ import annotations
 
@@ -42,8 +44,10 @@ CATALOG_SOURCE_PATHS = (
     os.path.join(_APP_ROOT, "mcp_cbm_provider.py"),
     os.path.join(_APP_ROOT, "python_models", "codegraph_repository.py"),
     os.path.join(_APP_ROOT, "application_operation_catalog.py"),
+    os.path.join(_APP_ROOT, "application_operation_handlers.py"),
     os.path.join(_APP_ROOT, "creative_canvas_operations.py"),
     os.path.join(_APP_ROOT, "agent_canvas_card_operations.py"),
+    os.path.join(_APP_ROOT, "hermes_kanban_recovery.py"),
     os.path.join(_APP_ROOT, "main_worldview_operations.py"),
     os.path.join(_APP_ROOT, "team_operations.py"),
     os.path.join(_APP_ROOT, "hermes_team_client.py"),
@@ -63,6 +67,7 @@ CATALOG_SOURCE_PATHS = (
     os.path.join(_APP_ROOT, "python_models", "forecast_components.py"),
     os.path.join(_APP_ROOT, "python_models", "daily_strategy_rules.py"),
     os.path.join(_APP_ROOT, "python_models", "indicator_bot_rules.py"),
+    os.path.join(_APP_ROOT, "python_models", "magnetic_recovery.py"),
     os.path.join(_APP_ROOT, "python_models", "trading_backtest.py"),
     os.path.join(_APP_ROOT, "python_models", "trading_chart_operations.py"),
     os.path.join(_APP_ROOT, "python_models", "trading_tool_operations.py"),

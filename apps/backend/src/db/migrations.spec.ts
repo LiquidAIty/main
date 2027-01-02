@@ -1,6 +1,8 @@
 /**
  * Entity: Application Startup
  * Relationship: Verifies migration integrity, read-only ledger checks on restart and independent optional-storage failure.
+ * Entity: Hermes
+ * Relationship: Verifies the Main-only Hermes recovery migration is required and scheduled with the forward schema corrections.
  */
 import { describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
@@ -108,6 +110,8 @@ describe('canonical backend migrations', () => {
       expect.objectContaining({ filename: '077_ticker_qualification_provenance.sql', applied: true }),
       expect.objectContaining({ filename: '078_creative_canvas.sql', applied: true }),
       expect.objectContaining({ filename: '079_worker_storage.sql', applied: true }),
+      expect.objectContaining({ filename: '080_trading_saved_candle_lookup.sql', applied: true }),
+      expect.objectContaining({ filename: '081_grant_main_magnetic_recovery.sql', applied: true }),
       expect.objectContaining({ filename: '065_optional_agentgraph_records.sql', applied: true }),
       expect.objectContaining({ filename: '066_optional_forecast_comparisons.sql', applied: true }),
       expect.objectContaining({ filename: '074_worker_artifact_relationships.sql', applied: true }),
@@ -441,6 +445,8 @@ describe('canonical backend migrations', () => {
       '077_ticker_qualification_provenance.sql',
       '078_creative_canvas.sql',
       '079_worker_storage.sql',
+      '080_trading_saved_candle_lookup.sql',
+      '081_grant_main_magnetic_recovery.sql',
       '065_optional_agentgraph_records.sql',
       '066_optional_forecast_comparisons.sql',
       '074_worker_artifact_relationships.sql',

@@ -1,6 +1,8 @@
 /**
  * Entity: Application Startup
  * Relationship: Applies the existing required schema ledger and independently attempts optional shared-record storage without making that optional capability a startup prerequisite.
+ * Entity: Hermes
+ * Relationship: Schedules the forward migration that grants every current saved Main Card the native agentgraph.recover operation.
  */
 
 import { createHash } from 'node:crypto';
@@ -59,6 +61,7 @@ const REQUIRED_MIGRATIONS = [
   '078_creative_canvas.sql',
   '079_worker_storage.sql',
   '080_trading_saved_candle_lookup.sql',
+  '081_grant_main_magnetic_recovery.sql',
 ] as const;
 const OPTIONAL_MIGRATIONS: readonly string[] = [
   '065_optional_agentgraph_records.sql',

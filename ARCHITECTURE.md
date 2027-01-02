@@ -637,6 +637,21 @@ restores those two hunks together without changing saved Cards or histories.
 The older overlay contract is recorded in `HermesLatest/LIQUIDAITY_PATCHES.md`. The release
 and preservation notes above supersede its version and reset-resolution details.
 
+The Agent Manager recovery extension adds two thin wrappers in
+`HermesLatest/plugins/kanban/dashboard/plugin_api.py::promote_task_endpoint,repair_board_endpoint`
+to the existing `kanban_db.promote_task` and `kanban_db_connect.repair_db` handlers. **PURPOSE:**
+expose the native operator promotion and integrity repair that already exist through the CLI,
+so the human Inspector and Main's MCP operation use the same Hermes owner. **EXTERNAL
+ALTERNATIVE CHECK:** the native dashboard had no Promote or repair route; calling CLI or SQLite
+from the browser or Python rails would create a second control path. **UPSTREAM BEHAVIOR
+PRESERVED:** all existing Kanban handlers, transitions, board scope, dashboard authentication,
+worker ownership and schema remain unchanged. **CONTRACTS:** additive
+`POST /api/plugins/kanban/tasks/:id/promote` and `POST /api/plugins/kanban/repair`.
+**TESTS:** `HermesLatest/tests/plugins/test_kanban_dashboard_plugin.py` covers both wrappers and the
+Hermes-runtime recovery bridge in a temporary home. **FORK COST:** two validation-neutral wrappers
+and their docs/tests. **ROLLBACK:** remove the routes and tests; the Inspector and MCP operation
+must then lose their Promote/repair affordances together, with no fallback.
+
 The protected Codex Card uses one further opt-in adapter seam:
 `HermesLatest/agent/codex_runtime.py::_codex_uses_native_instructions,_ensure_codex_session,_start_codex_thread`
 and `HermesLatest/agent/transports/codex_app_server_session.py::CodexAppServerSession.ensure_started`.

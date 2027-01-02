@@ -12,6 +12,9 @@
 # Relationship: This file defines the single-connection update operation for persisted orange or blue topology without executing agents.
 # Entity: TaskGraphs
 # Relationship: Describes scoped mission discovery, task status and retained outcomes on existing inspection tools.
+#
+# Entity: Hermes
+# Relationship: Defines the Main-only agentgraph.recover operation over native Hermes Kanban task, worker, run, integrity and recovery handlers.
 
 from __future__ import annotations
 
@@ -20,6 +23,7 @@ from __future__ import annotations
 
 from app.application_operation_handlers import (
     agentgraph_inspect,
+    agentgraph_recover,
     canvas_inspect_operation,
     codegraph_configure,
     canvas_upsert_wire_operation,
@@ -83,6 +87,53 @@ def agentgraph_operation_definitions(
             dispatcher_context_arguments=frozenset({
                 "projectId", "deckId", "conversationId",
             }),
+        ),
+        OperationDefinition(
+            canonical_id="agentgraph.recover",
+            title="Inspect or recover Magnetic tasks",
+            description=(
+                "Use canvas.inspect with missions or taskResult for mission discovery, dependencies and retained reports. "
+                "This Main-granted recovery operation reads active workers (action=workers, rootTaskId), one task's "
+                "diagnostics and run history (action=task, taskId), one run's process inspection (action=run, runId), "
+                "or read-only board integrity (action=integrity). Explicit recovery actions are reclaim, unblock, promote, "
+                "reassign (assignee), nudge, terminate (runId), and repair. Recovery actions call the same native Hermes "
+                "Kanban handlers as the dashboard and require confirm=true. Reassign stays within the Magnetic mission's "
+                "authorized worker roster. This never sets running, resets profiles or chats, removes history, grants another "
+                "agent access, or exposes filesystem/shell paths. Re-read task after a mutation for current state."
+            ),
+            parameters_schema={
+                "type": "object",
+                "properties": {
+                    "action": {
+                        "type": "string",
+                        "enum": ["task", "workers", "run", "integrity",
+                                 "reclaim", "unblock", "promote", "reassign",
+                                 "nudge", "terminate", "repair"],
+                    },
+                    "taskId": {"type": "string", "pattern": "^t_[a-f0-9]{8}$"},
+                    "rootTaskId": {"type": "string", "pattern": "^t_[a-f0-9]{8}$"},
+                    "runId": {"type": "integer", "minimum": 1},
+                    "assignee": {"type": "string", "minLength": 1, "maxLength": 64},
+                    "reason": {"type": "string", "maxLength": 500},
+                    "confirm": {"type": "boolean", "default": False},
+                },
+                "required": ["action"],
+                "additionalProperties": False,
+            },
+            output_schema={"type": "object"},
+            handler=agentgraph_recover,
+            available=True,
+            publishers=external,
+            access="write",
+            namespace="main",
+            grant_eligible=True,
+            annotations={
+                "readOnlyHint": False,
+                "destructiveHint": True,
+                "idempotentHint": False,
+                "openWorldHint": False,
+            },
+            dispatcher_context_arguments=frozenset({"projectId", "deckId"}),
         ),
     ]
 

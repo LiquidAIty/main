@@ -1,8 +1,10 @@
 /**
+ * Entity: Hermes
+ * Relationship: Projects Hermes Kanban task diagnostics, active workers and confirmation-gated native recovery controls into the Magnetic Inspector.
  * Entity: Magnetic Tasks
- * Relationship: Displays the selected mission’s input, attributed Hermes reports and child assignments from its authenticated task lineage.
+ * Relationship: Displays the selected mission’s input, attributed Hermes reports and child assignments from its authenticated task lineage, with recovery controls for each task's eligible native state.
  * Entity: Run Ledger
- * Relationship: This file resolves the selected profile's saved Bot Chat and reads Hermes's Kanban APIs for its exact task creator lineage without mutating work.
+ * Relationship: This file resolves the selected profile's saved Bot Chat, reads Hermes's Kanban APIs for its exact task creator lineage and projects recovery receipts without owning task transitions.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { GRAPH_THEME } from '../../../components/graph/graphVisualTokens';
@@ -31,6 +33,14 @@ type TaskAttempt = {
   status: string;
   outcome: string;
   error: string;
+  summary?: string;
+};
+
+type TaskDiagnostic = {
+  kind: string;
+  severity: string;
+  title: string;
+  detail: string;
 };
 
 export type MagneticTask = {
@@ -52,6 +62,8 @@ export type MagneticTask = {
   blockReason?: string;
   error: string;
   attempts: TaskAttempt[];
+  diagnostics: TaskDiagnostic[];
+  allowedAssignees?: string[];
 };
 
 type MagneticRunStatus = {
@@ -73,6 +85,19 @@ function text(value: unknown): string {
 function taskStatus(value: unknown): TaskStatus | null {
   const candidate = text(value).toLowerCase();
   return VALID_TASK_STATUSES.has(candidate) ? candidate as TaskStatus : null;
+}
+
+function taskDiagnostics(value: unknown): TaskDiagnostic[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry): TaskDiagnostic[] => {
+    if (!entry || typeof entry !== 'object') return [];
+    const item = entry as Record<string, unknown>;
+    const kind = text(item.kind);
+    const title = text(item.title);
+    const detail = text(item.detail);
+    if (!kind && !title && !detail) return [];
+    return [{ kind, severity: text(item.severity) || 'warning', title: title || kind || 'Diagnostic', detail }];
+  });
 }
 
 type KanbanTaskRecord = Record<string, unknown> & {
@@ -241,9 +266,16 @@ export function readKanbanTaskgraphStatus(
       error: text(task.last_failure_error),
       attempts: runs.flatMap((run) => (
         typeof run.id === 'string' || typeof run.id === 'number'
-          ? [{ runId: run.id, status: text(run.status), outcome: text(run.outcome), error: text(run.error) }]
+          ? [{
+            runId: run.id, status: text(run.status), outcome: text(run.outcome), error: text(run.error),
+            ...(text(run.summary) ? { summary: text(run.summary) } : {}),
+          }]
           : []
       )),
+      diagnostics: taskDiagnostics(task.diagnostics),
+      ...(Array.isArray(task.allowed_assignees)
+        ? { allowedAssignees: task.allowed_assignees.filter((name): name is string => typeof name === 'string' && Boolean(name)) }
+        : {}),
     }];
   });
   const rootTask = tasks.find((task) => task.taskId === rootId);
@@ -286,22 +318,375 @@ export function taskStatusLabel(status: TaskStatus): string {
   }
 }
 
+const KANBAN_API = '/api/plugins/kanban';
+const RECOVERY_REASON = 'Agent Manager Inspector';
+
+type RepairResult = {
+  ok?: boolean;
+  status?: string;
+  reindexed?: unknown;
+};
+
+type ActiveKanbanWorker = {
+  runId: number;
+  taskId: string;
+  taskTitle: string;
+  profile: string;
+  workerPid: number | null;
+};
+
+type RunInspection = {
+  alive?: boolean;
+  pid?: number | null;
+  reason?: string;
+  error?: string;
+  cpu_percent?: number | null;
+  memory_rss_bytes?: number | null;
+  num_threads?: number | null;
+  status?: string | null;
+};
+
+type DispatcherResult = {
+  spawned?: unknown[];
+  reclaimed?: number;
+  promoted?: number;
+  skipped_locked?: boolean;
+  skipped_unassigned?: unknown[];
+  skipped_per_profile_capped?: unknown[];
+  rate_limited?: unknown[];
+  memory_pressure?: string | null;
+};
+
+function recoveryError(error: unknown): string {
+  const raw = error instanceof Error ? error.message : String(error);
+  try {
+    const parsed = JSON.parse(raw) as { detail?: unknown } | null;
+    if (parsed && typeof parsed.detail === 'string') return parsed.detail;
+  } catch { /* not a JSON API error */ }
+  return raw || 'Kanban recovery failed.';
+}
+
+async function kanbanAction<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const fetchJSON = hermesWebappHost().fetchJSON;
+  if (!fetchJSON) throw new Error('Hermes Webapp fetchJSON is unavailable.');
+  const init: RequestInit = { method };
+  if (body !== undefined) {
+    init.headers = { 'Content-Type': 'application/json' };
+    init.body = JSON.stringify(body);
+  }
+  return fetchJSON<T>(`${KANBAN_API}${path}`, init);
+}
+
+function activeKanbanWorkers(value: unknown): ActiveKanbanWorker[] {
+  const rows = value && typeof value === 'object' && Array.isArray((value as { workers?: unknown }).workers)
+    ? (value as { workers: unknown[] }).workers : [];
+  return rows.flatMap((entry): ActiveKanbanWorker[] => {
+    if (!entry || typeof entry !== 'object') return [];
+    const row = entry as Record<string, unknown>;
+    const runId = Number(row.run_id);
+    const taskId = text(row.task_id);
+    if (!Number.isSafeInteger(runId) || runId < 1 || !taskId) return [];
+    return [{
+      runId,
+      taskId,
+      taskTitle: text(row.task_title) || taskId,
+      profile: text(row.profile),
+      workerPid: Number.isSafeInteger(Number(row.worker_pid)) ? Number(row.worker_pid) : null,
+    }];
+  });
+}
+
+function runInspectionText(value: RunInspection): string {
+  if (value.alive === false) {
+    return [text(value.reason) || 'Worker is not running.', value.pid ? `PID ${value.pid}` : ''].filter(Boolean).join(' · ');
+  }
+  const parts = [
+    value.pid ? `PID ${value.pid}` : '',
+    text(value.status),
+    typeof value.num_threads === 'number' ? `${value.num_threads} threads` : '',
+    typeof value.memory_rss_bytes === 'number'
+      ? `${(value.memory_rss_bytes / 1024 / 1024).toFixed(1)} MB` : '',
+    typeof value.cpu_percent === 'number' ? `${value.cpu_percent.toFixed(1)}% CPU` : '',
+    text(value.error),
+  ];
+  return parts.filter(Boolean).join(' · ') || 'Worker is alive.';
+}
+
+function repairResultText(report: RepairResult): string {
+  const status = text(report.status);
+  if (status === 'ok') return 'Integrity check passed.';
+  if (status === 'missing') return 'No Kanban database was present to check.';
+  if (status === 'repaired') {
+    const indexes = Array.isArray(report.reindexed)
+      ? report.reindexed.filter((value): value is string => typeof value === 'string' && value.trim() !== '') : [];
+    return indexes.length ? `Board indexes repaired: ${indexes.join(', ')}.` : 'Board indexes repaired.';
+  }
+  if (status === 'corrupt') return 'Integrity check found corruption the native repair did not change.';
+  return status ? `Integrity status: ${status}.` : 'Integrity check completed.';
+}
+
+function dispatcherResultText(value: unknown): string {
+  const report = value && typeof value === 'object' ? value as DispatcherResult : {};
+  const count = (list: unknown[] | undefined) => Array.isArray(list) ? list.length : 0;
+  const number = (field: unknown) => typeof field === 'number' && Number.isFinite(field) ? field : 0;
+  const parts = [
+    `${count(report.spawned)} started`,
+    `${number(report.reclaimed)} reclaimed`,
+    `${number(report.promoted)} promoted`,
+  ];
+  if (report.skipped_locked) parts.push('another dispatcher held the lock');
+  if (count(report.skipped_unassigned)) parts.push(`${count(report.skipped_unassigned)} unassigned skipped`);
+  if (count(report.skipped_per_profile_capped)) {
+    parts.push(`${count(report.skipped_per_profile_capped)} at profile capacity`);
+  }
+  if (count(report.rate_limited)) parts.push(`${count(report.rate_limited)} rate-limited`);
+  if (report.memory_pressure) parts.push(`memory pressure: ${report.memory_pressure}`);
+  return `Dispatcher pass: ${parts.join(' · ')}.`;
+}
+
+function TaskRecoveryControls({ task, profiles, onRecovered, allowedAssignees, allowReassign = true }: {
+  task: MagneticTask;
+  profiles: Readonly<Record<string, string>>;
+  onRecovered: () => void;
+  allowedAssignees?: string[];
+  allowReassign?: boolean;
+}): React.ReactElement | null {
+  const [busy, setBusy] = useState('');
+  const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
+  const [profile, setProfile] = useState('');
+  const roster = allowedAssignees && allowedAssignees.length > 0 ? new Set(allowedAssignees) : null;
+  const alternatives = [...new Set([...Object.keys(profiles), ...(allowedAssignees ?? [])])]
+    .filter(name => name && name !== task.assignee && (!roster || roster.has(name)));
+  const canReclaim = task.status === 'running';
+  const canUnblock = task.status === 'blocked' || task.status === 'scheduled';
+  const canPromote = task.status === 'todo' || task.status === 'blocked';
+  const canReassign = allowReassign && !['done', 'archived'].includes(task.status) && alternatives.length > 0;
+
+  if (!canReclaim && !canUnblock && !canPromote && !canReassign) return null;
+
+  const act = async (key: string, work: () => Promise<string>): Promise<void> => {
+    setBusy(key);
+    setNotice('');
+    setError('');
+    try {
+      setNotice(await work());
+      onRecovered();
+    } catch (reason) {
+      setError(recoveryError(reason));
+    } finally {
+      setBusy('');
+    }
+  };
+  const taskPath = `/tasks/${encodeURIComponent(task.taskId)}`;
+  const reclaim = (): void => {
+    if (!window.confirm('Reclaim this task? This stops its current worker and returns the task to the queue.')) return;
+    void act('reclaim', async () => {
+      await kanbanAction('POST', `${taskPath}/reclaim`, { reason: RECOVERY_REASON });
+      return 'Claim released.';
+    });
+  };
+  const unblock = (): void => {
+    void act('unblock', async () => {
+      await kanbanAction('PATCH', taskPath, { status: 'ready' });
+      return 'Task unblocked.';
+    });
+  };
+  const promote = (): void => {
+    if (!window.confirm('Promote this task to Ready? This bypasses its saved source phase.')) return;
+    void act('promote', async () => {
+      await kanbanAction('POST', `${taskPath}/promote`, { reason: RECOVERY_REASON });
+      return 'Task promoted to Ready.';
+    });
+  };
+  const reassign = (): void => {
+    if (!profile) return;
+    if (task.status === 'running'
+        && !window.confirm('Reclaim the current worker and reassign this task?')) return;
+    void act('reassign', async () => {
+      await kanbanAction('POST', `${taskPath}/reassign`, {
+        profile, reclaim_first: task.status === 'running', reason: RECOVERY_REASON,
+      });
+      setProfile('');
+      return `Reassigned to ${text(profiles[profile]) || profile}.`;
+    });
+  };
+
+  return (
+    <div className="magnetic-recovery-actions" aria-label={`${task.title} recovery`}>
+      {canReclaim && <button type="button" className="magnetic-recovery-button"
+        disabled={Boolean(busy)} onClick={reclaim}>Reclaim</button>}
+      {canUnblock && <button type="button" className="magnetic-recovery-button"
+        disabled={Boolean(busy)} onClick={unblock}>Unblock</button>}
+      {canPromote && <button type="button" className="magnetic-recovery-button"
+        disabled={Boolean(busy)} onClick={promote}>Promote</button>}
+      {canReassign && <>
+        <select className="magnetic-recovery-select" aria-label={`Reassign ${task.title}`}
+          value={profile} disabled={Boolean(busy)} onChange={event => setProfile(event.target.value)}>
+          <option value="">Reassign to…</option>
+          {alternatives.map(name => <option key={name} value={name}>
+            {text(profiles[name]) || name}
+          </option>)}
+        </select>
+        <button type="button" className="magnetic-recovery-button"
+          disabled={Boolean(busy) || !profile} onClick={reassign}>Reassign</button>
+      </>}
+      {notice && <span role="status" className="magnetic-recovery-notice">{notice}</span>}
+      {error && <span role="alert" className="magnetic-recovery-error">{error}</span>}
+    </div>
+  );
+}
+
+function ActiveWorkerRow({ worker, onRecovered }: {
+  worker: ActiveKanbanWorker;
+  onRecovered: () => void;
+}): React.ReactElement {
+  const [inspection, setInspection] = useState<RunInspection | null>(null);
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+  const inspect = async (): Promise<void> => {
+    setBusy('inspect');
+    setError('');
+    try {
+      setInspection(await kanbanAction<RunInspection>('GET', `/runs/${worker.runId}/inspect`));
+    } catch (reason) {
+      setInspection(null);
+      setError(recoveryError(reason));
+    } finally {
+      setBusy('');
+    }
+  };
+  const terminate = (): void => {
+    if (!window.confirm(`Terminate worker run ${worker.runId} and return its task to the queue?`)) return;
+    setBusy('terminate');
+    setError('');
+    void kanbanAction('POST', `/runs/${worker.runId}/terminate`, { reason: RECOVERY_REASON })
+      .then(() => onRecovered())
+      .catch((reason) => setError(recoveryError(reason)))
+      .finally(() => setBusy(''));
+  };
+  return (
+    <li className="magnetic-recovery-worker">
+      <div>
+        <strong>{worker.taskTitle}</strong> <code>{worker.taskId}</code>
+        {worker.profile && <span> · @{worker.profile}</span>}
+        <span className="magnetic-recovery-worker-run">
+          {' '}· run {worker.runId}{worker.workerPid ? ` · PID ${worker.workerPid}` : ''}
+        </span>
+      </div>
+      <div className="magnetic-recovery-actions">
+        <button type="button" className="magnetic-recovery-button"
+          disabled={Boolean(busy)} onClick={() => void inspect()}>Inspect</button>
+        <button type="button" className="magnetic-recovery-button"
+          disabled={Boolean(busy)} onClick={terminate}>Terminate run</button>
+      </div>
+      {inspection && <div className="magnetic-recovery-inspection">{runInspectionText(inspection)}</div>}
+      {error && <div role="alert" className="magnetic-recovery-error">{error}</div>}
+    </li>
+  );
+}
+
+export function KanbanRecoveryBody({ tasks, refreshVersion, onRecovered }: {
+  tasks: MagneticTask[];
+  refreshVersion: number;
+  onRecovered: () => void;
+}): React.ReactElement {
+  const [workers, setWorkers] = useState<ActiveKanbanWorker[] | null>(null);
+  const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState('');
+  const taskIds = new Set(tasks.map(task => task.taskId));
+  const taskKey = [...taskIds].sort().join(',');
+  const loadWorkers = useCallback(async () => {
+    try {
+      setWorkers(activeKanbanWorkers(await kanbanAction<unknown>('GET', '/workers/active')));
+    } catch (reason) {
+      setWorkers([]);
+      setError(recoveryError(reason));
+    }
+  }, []);
+  useEffect(() => { void loadWorkers(); }, [loadWorkers, refreshVersion, taskKey]);
+
+  const act = async (key: string, work: () => Promise<string>): Promise<void> => {
+    setBusy(key);
+    setNotice('');
+    setError('');
+    try {
+      setNotice(await work());
+      onRecovered();
+    } catch (reason) {
+      setError(recoveryError(reason));
+    } finally {
+      setBusy('');
+    }
+  };
+  const nudge = (): void => {
+    if (!window.confirm('Nudge the dispatcher now? This runs one dispatch pass and may start eligible work on this board.')) return;
+    void act('dispatch', async () => {
+      const report = await kanbanAction<unknown>('POST', '/dispatch?max=8');
+      return dispatcherResultText(report);
+    });
+  };
+  const repair = (): void => {
+    if (!window.confirm('Check the Kanban database and repair only supported index corruption? The native handler creates a backup before any repair.')) return;
+    void act('repair', async () => {
+      const report = await kanbanAction<RepairResult>('POST', '/repair');
+      const result = repairResultText(report);
+      if (report.ok === false) throw new Error(result);
+      return result;
+    });
+  };
+  const visibleWorkers = (workers ?? []).filter(worker => taskIds.has(worker.taskId));
+
+  return (
+    <div className="magnetic-recovery">
+      <div className="magnetic-recovery-actions">
+        <button type="button" className="magnetic-recovery-button"
+          disabled={Boolean(busy)} onClick={nudge}>Nudge dispatcher</button>
+        <button type="button" className="magnetic-recovery-button"
+          disabled={Boolean(busy)} onClick={repair}>Repair board</button>
+      </div>
+      {notice && <p role="status" className="magnetic-recovery-notice">{notice}</p>}
+      {error && <p role="alert" className="magnetic-recovery-error">{error}</p>}
+      <div className="magnetic-recovery-heading">
+        <span>Active workers{workers !== null ? ` (${visibleWorkers.length})` : ''}</span>
+        <button type="button" className="magnetic-recovery-button"
+          disabled={Boolean(busy)} onClick={() => void loadWorkers()}>Refresh workers</button>
+      </div>
+      {workers === null
+        ? <div className="magnetic-recovery-note">Loading active workers…</div>
+        : visibleWorkers.length === 0
+          ? <div className="magnetic-recovery-note">No active workers for this mission.</div>
+          : <ul className="magnetic-recovery-workers">
+            {visibleWorkers.map(worker => <ActiveWorkerRow key={worker.runId}
+              worker={worker} onRecovered={onRecovered} />)}
+          </ul>}
+    </div>
+  );
+}
+
 function TaskRows({
   rows,
   tasksById,
   childrenByCreator,
   cardTitlesByProfile,
   openTaskId,
+  rootTaskId,
   compact = false,
   renderText = content => content,
+  onRecovered,
+  recoveryControls = false,
 }: {
   rows: MagneticTask[];
   tasksById: ReadonlyMap<string, MagneticTask>;
   childrenByCreator: ReadonlyMap<string, MagneticTask[]>;
   cardTitlesByProfile: Readonly<Record<string, string>>;
   openTaskId?: string | null;
+  rootTaskId: string;
   compact?: boolean;
   renderText?: (content: string) => React.ReactNode;
+  onRecovered: () => void;
+  recoveryControls?: boolean;
 }): React.ReactElement {
   const taskTitle = (id: string) => tasksById.get(id)?.title || id;
 
@@ -319,19 +704,32 @@ function TaskRows({
           .map(id => tasksById.get(id))
           .filter((dependency): dependency is MagneticTask => Boolean(dependency && dependency.status !== 'done'
             && dependency.status !== 'archived'));
+        const recoveryAllowed = task.allowedAssignees?.length
+          ? task.allowedAssignees : tasksById.get(rootTaskId)?.allowedAssignees;
         const technicalDetails = <dl className="magnetic-task-details">
           {task.creatorId && <><dt>Parent task</dt><dd>{taskTitle(task.creatorId)}</dd></>}
           {children.length > 0 && <><dt>Child tasks</dt><dd>{children.map((child) => child.title).join(', ')}</dd></>}
           {task.dependencyIds.length > 0 && <><dt>Dependencies</dt><dd>{task.dependencyIds.map(taskTitle).join(', ')}</dd></>}
           <dt>Task ID</dt><dd><code>{task.taskId}</code></dd>
-          {task.attempts.length > 0 && <><dt>Attempt receipts</dt><dd>
+          {task.attempts.length > 0 && <><dt>Run history</dt><dd>
             <ul className="magnetic-task-attempts">
               {task.attempts.map((run) => <li key={run.runId}>
                 <code>{run.runId}</code>
                 {run.status && ` · ${run.status}`}
                 {run.outcome && run.outcome !== run.status && ` · ${run.outcome}`}
                 {run.error && <div>{run.error}</div>}
+                {run.summary && run.summary !== task.result && <div>{renderText(run.summary)}</div>}
               </li>)}
+            </ul>
+          </dd></>}
+          {task.diagnostics.length > 0 && <><dt>Diagnostics</dt><dd>
+            <ul className="magnetic-task-diagnostics">
+              {task.diagnostics.map((diagnostic, index) => (
+                <li key={`${diagnostic.kind}:${index}`} data-severity={diagnostic.severity}>
+                  <strong>{diagnostic.title}</strong>
+                  {diagnostic.detail && <span> · {renderText(diagnostic.detail)}</span>}
+                </li>
+              ))}
             </ul>
           </dd></>}
         </dl>;
@@ -359,6 +757,8 @@ function TaskRows({
             {task.instructions && <><dt>Assignment</dt><dd className="magnetic-task-instructions" tabIndex={0}>{renderText(task.instructions)}</dd></>}
           </dl>
           {compact ? <details><summary>Task details</summary>{technicalDetails}</details> : technicalDetails}
+          {recoveryControls ? <TaskRecoveryControls task={task} profiles={cardTitlesByProfile} onRecovered={onRecovered}
+            allowedAssignees={recoveryAllowed} allowReassign={task.taskId !== rootTaskId} /> : null}
         </>;
         return (
           <li key={task.taskId} data-task-id={task.taskId}>
@@ -383,8 +783,11 @@ function TaskRows({
                 childrenByCreator={childrenByCreator}
                 cardTitlesByProfile={cardTitlesByProfile}
                 openTaskId={openTaskId}
+                rootTaskId={rootTaskId}
                 compact={compact}
                 renderText={renderText}
+                recoveryControls={recoveryControls}
+                onRecovered={onRecovered}
               />
             )}
           </li>
@@ -516,18 +919,39 @@ export function useTaskgraphStatus(profile: string, selectedRootId = '', scope?:
     };
   }, [profile, refresh, through]);
 
-  return { run, roots, loading, error };
+  const reload = useCallback(async (): Promise<MagneticRunStatus | null> => {
+    try {
+      const next = await refresh();
+      setRun(next);
+      setError(null);
+      setLoading(false);
+      return next;
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'magnetic_tasks_unavailable');
+      setLoading(false);
+      return null;
+    }
+  }, [refresh]);
+
+  return { run, roots, loading, error, refresh: reload };
 }
 
-export function TaskgraphInspector({ status, label, cardTitlesByProfile, openTaskId, renderText, view }: {
+export function TaskgraphInspector({ status, label, cardTitlesByProfile, openTaskId, renderText, view, showRecoveryControls = false }: {
   status: ReturnType<typeof useTaskgraphStatus>;
   label?: string;
   cardTitlesByProfile: Readonly<Record<string, string>>;
   openTaskId?: string | null;
   renderText?: (content: string) => React.ReactNode;
   view?: 'activity' | 'mission' | 'reports';
+  showRecoveryControls?: boolean;
 }): React.ReactElement {
   const { run, loading, error } = status;
+  const [recoveryVersion, setRecoveryVersion] = useState(0);
+  const refreshStatus = status.refresh;
+  const refreshRecovery = useCallback((): void => {
+    setRecoveryVersion(value => value + 1);
+    void refreshStatus();
+  }, [refreshStatus]);
 
   if (loading) {
     return <div role="status" style={{ color: GRAPH_THEME.drawer.inputMuted, fontSize: 12 }}>Loading…</div>;
@@ -564,6 +988,9 @@ export function TaskgraphInspector({ status, label, cardTitlesByProfile, openTas
         <span>{run.tasks.length} {run.tasks.length === 1 ? 'task' : 'tasks'}</span>
         <span>{error && <span title={error}>Stale · </span>}{run.state}</span>
       </div>
+      {showRecoveryControls ? <div data-testid="magnetic-kanban-recovery">
+        <KanbanRecoveryBody tasks={run.tasks} refreshVersion={recoveryVersion} onRecovered={refreshRecovery} />
+      </div> : null}
       {view === 'activity' ? <>
         <ul className="magnetic-task-rows" aria-label="Worker tasks">
           {run.tasks.filter(task => task.taskId !== run.rootTaskId).map(task => <li key={task.taskId}>
@@ -571,9 +998,13 @@ export function TaskgraphInspector({ status, label, cardTitlesByProfile, openTas
             <div>{task.assignee ? cardTitlesByProfile[task.assignee] || task.assignee : 'Unassigned'} · {taskStatusLabel(task.status)}</div>
             {task.instructions ? <div className="magnetic-task-instructions">{renderText?.(task.instructions) ?? task.instructions}</div> : null}
             {!error ? <TaskActivityOption task={task} names={cardTitlesByProfile} inline /> : null}
+            {showRecoveryControls ? <TaskRecoveryControls task={task} profiles={cardTitlesByProfile} onRecovered={refreshRecovery}
+              allowedAssignees={task.allowedAssignees?.length ? task.allowedAssignees : root?.allowedAssignees} /> : null}
           </li>)}
         </ul>
         {!error ? <TaskActivityOption task={root} names={cardTitlesByProfile} inline /> : null}
+        {showRecoveryControls && !error && root ? <TaskRecoveryControls task={root} profiles={cardTitlesByProfile}
+          onRecovered={refreshRecovery} allowedAssignees={root.allowedAssignees} allowReassign={false} /> : null}
       </> : null}
       {!error && !view ? <TaskActivityOption key={openTaskId || run.rootTaskId} task={tasksById.get(openTaskId || run.rootTaskId)}
         names={cardTitlesByProfile} /> : null}
@@ -582,6 +1013,8 @@ export function TaskgraphInspector({ status, label, cardTitlesByProfile, openTas
         <code>{root.taskId}</code> · {taskStatusLabel(root.status)}
         {root.instructions && <div>{renderText?.(root.instructions) ?? root.instructions}</div>}
         {root.blockReason && <div>Blocked · {renderText?.(root.blockReason) ?? root.blockReason}</div>}
+        {showRecoveryControls ? <TaskRecoveryControls task={root} profiles={cardTitlesByProfile} onRecovered={refreshRecovery}
+          allowedAssignees={root.allowedAssignees} allowReassign={false} /> : null}
       </section> : null}
       {view === 'reports' ? <ul className="magnetic-task-rows" aria-label="Mission reports">
         {[...(root ? [root] : []), ...run.tasks.filter(task => task !== root)].map(task => {
@@ -597,6 +1030,9 @@ export function TaskgraphInspector({ status, label, cardTitlesByProfile, openTas
             </section>)}
             {output && !comments.some(comment => comment.body === output) &&
               <div className="magnetic-task-instructions">{renderText?.(output) ?? output}</div>}
+            {showRecoveryControls ? <TaskRecoveryControls task={task} profiles={cardTitlesByProfile} onRecovered={refreshRecovery}
+              allowedAssignees={task.allowedAssignees?.length ? task.allowedAssignees : root?.allowedAssignees}
+              allowReassign={task.taskId !== run.rootTaskId} /> : null}
           </li>;
         })}
         {!run.tasks.some(task => task.reports?.length || task.result || task.summary) && <li>No reports yet.</li>}
@@ -608,7 +1044,10 @@ export function TaskgraphInspector({ status, label, cardTitlesByProfile, openTas
         childrenByCreator={childrenByCreator}
         cardTitlesByProfile={cardTitlesByProfile}
         openTaskId={openTaskId || run.rootTaskId}
+        rootTaskId={run.rootTaskId}
         renderText={renderText}
+        onRecovered={refreshRecovery}
+        recoveryControls={showRecoveryControls}
       /> : null}
     </section>
   );

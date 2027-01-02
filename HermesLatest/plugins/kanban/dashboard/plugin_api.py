@@ -1,3 +1,5 @@
+# Entity: Hermes
+# Relationship: Exposes thin native Kanban Promote and board-integrity repair routes for the Magnetic Inspector and Main recovery operation.
 """Kanban dashboard plugin — backend API routes, mounted at /api/plugins/kanban/.
 
 Every handler is a thin wrapper around ``hermes_cli.kanban_db`` (the same code paths the CLI
@@ -963,6 +965,24 @@ def list_diagnostics(
         return {"diagnostics": out, "count": sum(len(d["diagnostics"]) for d in out)}
 
 
+@router.post("/repair")
+def repair_board_endpoint(board: Optional[str] = _BOARD_Q):
+    """Run the native Kanban integrity probe and narrow index-only repair."""
+    resolved = _resolve_board(board)
+    try:
+        report = kbc.repair_db(board=resolved)
+    except (OSError, sqlite3.OperationalError) as exc:
+        raise _conflict(f"Kanban board integrity repair could not run: {exc}")
+    return {
+        "ok": report.status in {"ok", "repaired", "missing"},
+        "status": report.status,
+        "messages": report.messages,
+        "post_repair_messages": report.post_repair_messages,
+        "backup_created": report.backup_path is not None,
+        "reindexed": report.reindexed,
+    }
+
+
 # --- Worker visibility — active-worker list, per-run inspect/terminate -------
 
 try:
@@ -1102,6 +1122,24 @@ def reassign_task_endpoint(task_id: str, payload: ReassignBody, board: Optional[
                 f"cannot reassign {task_id}: unknown id, or still "
                 "running (pass reclaim_first=true to release the claim first)")
         return {"ok": True, "task_id": task_id, "assignee": payload.profile or None}
+
+
+class PromoteBody(BaseModel):
+    reason: Optional[str] = None
+
+
+@router.post("/tasks/{task_id}/promote")
+def promote_task_endpoint(task_id: str, payload: PromoteBody, request: Request,
+                          board: Optional[str] = Query(None)):
+    """Operator promotion through the native ``promote_task`` handler."""
+    with _board_conn(board) as (board, conn):
+        _require_task(conn, task_id)
+        ok, reason = kanban_db.promote_task(
+            conn, task_id, actor=_dashboard_author(request), reason=payload.reason,
+        )
+        if not ok:
+            raise _conflict(reason or f"cannot promote {task_id}")
+        return {"ok": True, "task_id": task_id}
 
 
 # Estimate: rough token/complexity read via the auxiliary model. NOT a dollar cost.

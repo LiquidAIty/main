@@ -1,6 +1,8 @@
 /**
  * Entity: Agent Canvas
  * Relationship: Shows saved Cards' runtime status and starts a separate native session for a selected agent.
+ * Entity: Hermes
+ * Relationship: Mounts the Magnetic Kanban recovery controls in the Hermes Controller Inspector below its session controls.
  */
 import { useState } from 'react';
 import type {
@@ -12,6 +14,7 @@ import type {
 import { randomUuid } from '../../../../../HermesLatest/apps/shared/src/session-http-mutations';
 import { graphCompanionTabButtonStyle } from '../../../components/graph/graphVisualTokens';
 import { hermesGateway } from '../../hermes/hermesHost';
+import { TaskgraphInspector, useTaskgraphStatus } from '../tasks/MagneticTasksTab';
 import { ProfessionalGlyph } from '../core/AgentBuilderRail';
 import type { ProfessionalIcon } from '../rail/railVisibility';
 
@@ -23,11 +26,18 @@ export type AgentTeamMember = {
   runtime?: { available?: boolean; running?: boolean };
 };
 
-export default function AgentTeamInspector({ agents, open = true }: { agents: AgentTeamMember[]; open?: boolean }) {
+export default function AgentTeamInspector({ agents, open = true, magneticProfile = '', magneticCardId = '', projectId = '' }: {
+  agents: AgentTeamMember[]; open?: boolean; magneticProfile?: string; magneticCardId?: string; projectId?: string;
+}) {
   const [starting, setStarting] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [contexts, setContexts] = useState<Record<string, string>>({});
   const [feedback, setFeedback] = useState<{ text: string; error?: boolean } | null>(null);
+  const recoveryStatus = useTaskgraphStatus(
+    magneticProfile,
+    '',
+    magneticProfile && magneticCardId && projectId ? { projectId, cardId: magneticCardId } : undefined,
+  );
 
   async function startSessions(targets: AgentTeamMember[]) {
     if (targets.length > 1 && !window.confirm(`Start a new session for all ${targets.length} agents?`)) return;
@@ -95,6 +105,11 @@ export default function AgentTeamInspector({ agents, open = true }: { agents: Ag
       </button>
       {agents.length > 1 && <button type="button" style={buttonStyle} disabled={busy}
         onClick={() => void startSessions(agents)}>New sessions for all</button>}
+    </div>}
+    {magneticProfile && <div data-testid="agent-manager-magnetic-recovery">
+      <TaskgraphInspector status={recoveryStatus} label="Magnetic"
+        cardTitlesByProfile={Object.fromEntries(agents.map(agent => [agent.profile, agent.title]))}
+        showRecoveryControls />
     </div>}
     <ul data-testid="agent-team-list" style={{ listStyle: 'none', margin: 0, padding: 0, overflowY: 'auto', flex: 1 }}>
       {agents.map(agent => {

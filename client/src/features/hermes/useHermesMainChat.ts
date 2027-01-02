@@ -7,6 +7,8 @@
  * Relationship: Adds resolved @agent identity context only to the active prompt's Hermes agent-only api_text; Hermes owns message_agent delivery.
  * Entity: Project Knowledge Graph
  * Relationship: Requests visual attention for human Main turns and reads and changes their session-scoped automatic Think capture setting.
+ * Entity: Hermes
+ * Relationship: Keeps replayed Hermes transcript row IDs numeric so admitted human submissions retain their exact history identity.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -177,7 +179,8 @@ function historyMessages(
       // A synthetic row may name a real submission. Recover its literal admitted
       // text from the human message already in this session, never from the wake.
       const human = accepted.find(item => item.role === 'user' && item.submissionId === metadata.submission_id);
-      if (human) mapped = { ...human, local: false, humanSubmission: true, rowId: rowKey ?? undefined, status: 'complete' };
+      if (human) mapped = { ...human, local: false, humanSubmission: true,
+        rowId: typeof rowKey === 'number' ? rowKey : undefined, status: 'complete' };
     }
     if (!mapped) return [];
     // These replies belong to a worker delivery or diagnostic wake.

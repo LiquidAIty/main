@@ -11,6 +11,9 @@
 #
 # Entity: Card Topology
 # Relationship: This file dispatches exact topology inspection and single-connection updates with the authenticated caller Card identity preserved.
+#
+# Entity: Hermes
+# Relationship: Dispatches the Main-only agentgraph.recover operation to the validated Magnetic recovery delegate.
 
 from __future__ import annotations
 
@@ -38,6 +41,12 @@ async def agentgraph_inspect(**arguments: Any) -> dict[str, Any]:
         return await asyncio.to_thread(inspect_agentgraph, arguments)
     except CardDomainError as error:
         raise ApplicationToolError(str(error)) from error
+
+
+async def agentgraph_recover(**arguments: Any) -> dict[str, Any]:
+    from app.python_models.magnetic_recovery import recover_magnetic
+
+    return await recover_magnetic(**arguments)
 
 
 async def canvas_inspect_operation(**arguments: Any) -> Any:

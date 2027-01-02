@@ -23,6 +23,8 @@
  * Relationship: This file binds every source-default Card to its stable runtime mode, profile, provider, parent model, and subagent model selection.
  * Entity: Tool Catalog
  * Relationship: This file selects the source-default tool, skill, and toolset grants stored on each seeded Card.
+ * Entity: Hermes
+ * Relationship: Grants newly seeded Main Cards the native agentgraph.recover operation without granting it to another default Card.
  */
 
 import { readFileSync } from 'node:fs';
@@ -89,6 +91,7 @@ const MAIN_TOOLS = [
   'graphiti.search_knows',
   'graphiti.search_nodes',
   'graphiti.search_memory_facts',
+  'agentgraph.recover',
   'worldview.set_capability',
 ];
 

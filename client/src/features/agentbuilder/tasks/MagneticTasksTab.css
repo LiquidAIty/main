@@ -87,3 +87,114 @@ details[open] > .magnetic-task-row .magnetic-task-chevron { transform: rotate(45
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
+
+.magnetic-recovery {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.magnetic-recovery-note,
+.magnetic-recovery-heading,
+.magnetic-recovery-worker-run,
+.magnetic-recovery-inspection {
+  color: rgba(206, 215, 223, 0.72);
+}
+
+.magnetic-recovery-note {
+  margin: 0;
+  font-size: 11px;
+}
+
+.magnetic-recovery-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  margin-top: 5px;
+}
+
+.magnetic-recovery-label {
+  color: rgba(206, 215, 223, 0.78);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.magnetic-recovery-button,
+.magnetic-recovery-select {
+  min-height: 24px;
+  border: 1px solid rgba(175, 199, 205, 0.22);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.035);
+  color: rgba(239, 238, 231, 0.92);
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+.magnetic-recovery-button {
+  padding: 3px 7px;
+  cursor: pointer;
+}
+
+.magnetic-recovery-select {
+  max-width: 100%;
+  padding: 2px 4px;
+}
+
+.magnetic-recovery-button:hover:not(:disabled) {
+  border-color: rgba(160, 236, 238, 0.35);
+  background: rgba(160, 236, 238, 0.09);
+}
+
+.magnetic-recovery-button:focus-visible,
+.magnetic-recovery-select:focus-visible {
+  outline: 1px solid #93d8dd;
+  outline-offset: 1px;
+}
+
+.magnetic-recovery-button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.magnetic-recovery-notice,
+.magnetic-recovery-error {
+  font-size: 11px;
+}
+
+.magnetic-recovery-notice { color: #a0ecee; }
+.magnetic-recovery-error { color: #ffacac; }
+
+.magnetic-recovery-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.magnetic-recovery-workers,
+.magnetic-task-diagnostics {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.magnetic-recovery-worker {
+  display: grid;
+  gap: 4px;
+  padding: 7px 0;
+  border-top: 1px solid rgba(175, 199, 205, 0.14);
+  overflow-wrap: anywhere;
+}
+
+.magnetic-recovery-worker:first-child { border-top: 0; padding-top: 0; }
+.magnetic-recovery-worker .magnetic-recovery-actions { margin-top: 0; }
+.magnetic-recovery-inspection { font-size: 11px; }
+
+.magnetic-task-diagnostics li + li { margin-top: 3px; }
+.magnetic-task-diagnostics li[data-severity='critical'] strong { color: #ffacac; }
+.magnetic-task-diagnostics li[data-severity='error'] strong { color: #f0c487; }

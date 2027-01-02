@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 
 /**
+ * Entity: Hermes
+ * Relationship: Verifies the Magnetic Inspector's Hermes Kanban projections, scoped worker visibility and confirmation-gated native recovery calls.
  * Entity: Magnetic Tasks
- * Relationship: This file verifies inspect-only Magnetic status renders actual task hierarchy, concurrent statuses, and expandable receipt details.
+ * Relationship: This file verifies Magnetic status renders the actual task hierarchy, diagnostics, native recovery receipts and applicable controls.
  * Entity: Run Ledger
- * Relationship: This file verifies the task view requests status only, preserves the selected Run identity, and exposes no execute or stop mutation.
+ * Relationship: This file verifies task reads preserve the selected Run identity and that confirmation-gated recovery uses native Kanban operations.
  */
 
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
@@ -22,12 +24,22 @@ vi.mock('../../hermes/hermesHost', () => ({
 import MagneticTasksTab, {
   readKanbanTaskgraphStatus,
   taskStatusLabel,
+  TaskgraphInspector,
+  type MagneticTask,
 } from './MagneticTasksTab';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true;
 
 const mounted = new Set<{ root: Root; container: HTMLDivElement }>();
+
+function makeTask(overrides: Partial<MagneticTask> & Pick<MagneticTask, 'taskId' | 'title' | 'status'>): MagneticTask {
+  return {
+    assignee: null, executing: false, activitySessionId: null, activityEvents: [],
+    creatorId: null, dependencyIds: [], instructions: '', result: '', error: '',
+    attempts: [], diagnostics: [], ...overrides,
+  };
+}
 
 beforeEach(() => {
   hermesHost.request.mockReset().mockResolvedValue({ sessions: [{ id: 'magnetic-session' }] });
@@ -328,5 +340,185 @@ describe('MagneticTasksTab', () => {
     expect(screen.getByText('Unavailable').getAttribute('title')).toBe('timeout');
     view.unmount();
     vi.useRealTimers();
+  });
+
+  it('reads task diagnostics, run history details and the allowed Magnetic roster', () => {
+    const task = {
+      id: 't_00000001', title: 'Worker', assignee: 'worker', status: 'running',
+      session_id: 'magnetic-session', allowed_assignees: ['card_magentic', 'worker'],
+    };
+    const result = readKanbanTaskgraphStatus(
+      { columns: [{ tasks: [{
+        id: 't_00000000', title: 'Root', assignee: 'card_magentic', status: 'blocked',
+        session_id: 'magnetic-session', workflow_template_id: 'liquidaity-magnetic-v1',
+        current_step_key: 'magnetic-orchestration', created_at: 1,
+      }, task] }] },
+      [{
+        task: task as unknown as Record<string, unknown>,
+        events: [{ kind: 'created', payload: { creator_task_id: 't_00000000' } }],
+        links: { parents: [] },
+        runs: [{ id: 7, status: 'running', summary: 'Waiting for the next receipt.' }],
+        comments: [],
+      }],
+      'card_magentic', 'magnetic-session',
+    );
+    // The root task detail is required for a complete mission read.
+    expect(result).toBeNull();
+
+    const full = readKanbanTaskgraphStatus(
+      { columns: [{ tasks: [{
+        id: 't_00000000', title: 'Root', assignee: 'card_magentic', status: 'blocked',
+        session_id: 'magnetic-session', workflow_template_id: 'liquidaity-magnetic-v1',
+        current_step_key: 'magnetic-orchestration', created_at: 1,
+      }, task] }] },
+      [
+        {
+          task: {
+            id: 't_00000000', title: 'Root', assignee: 'card_magentic', status: 'blocked',
+            session_id: 'magnetic-session', workflow_template_id: 'liquidaity-magnetic-v1',
+            current_step_key: 'magnetic-orchestration', created_at: 1,
+          },
+          events: [], links: { parents: [] }, runs: [], comments: [],
+        },
+        {
+          task: {
+            ...task,
+            diagnostics: [{ kind: 'stalled', severity: 'warning', title: 'Stalled worker', detail: 'No heartbeat.' }],
+          },
+          events: [{ kind: 'created', payload: { creator_task_id: 't_00000000' } }],
+          links: { parents: [] },
+          runs: [{ id: 7, status: 'running', summary: 'Waiting for the next receipt.' }],
+          comments: [],
+        },
+      ],
+      'card_magentic', 'magnetic-session',
+    );
+    const worker = full?.tasks.find(item => item.taskId === 't_00000001');
+    expect(worker).toMatchObject({
+      allowedAssignees: ['card_magentic', 'worker'],
+      diagnostics: [{ kind: 'stalled', severity: 'warning', title: 'Stalled worker', detail: 'No heartbeat.' }],
+      attempts: [{ runId: 7, status: 'running', summary: 'Waiting for the next receipt.' }],
+    });
+  });
+
+  it('shows applicable task recovery actions and routes them through Hermes Kanban handlers', async () => {
+    const tasks = [
+      makeTask({ taskId: 'root-1', title: 'Synthesize', status: 'blocked', assignee: 'card_magentic',
+        allowedAssignees: ['card_magentic', 'worker', 'analyst'] }),
+      makeTask({ taskId: 'running-1', title: 'Running child', status: 'running', assignee: 'worker',
+        creatorId: 'root-1', allowedAssignees: ['worker', 'analyst'] }),
+      makeTask({ taskId: 'blocked-1', title: 'Blocked child', status: 'blocked', assignee: 'worker',
+        creatorId: 'root-1' }),
+      makeTask({ taskId: 'todo-1', title: 'Todo child', status: 'todo', assignee: 'worker', creatorId: 'root-1' }),
+      makeTask({ taskId: 'done-1', title: 'Completed child', status: 'done', assignee: 'worker', creatorId: 'root-1' }),
+    ];
+    const run = { rootTaskId: 'root-1', state: 'blocked', tasks };
+    const refresh = vi.fn(async () => run);
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    hermesHost.fetchJSON.mockImplementation(async (path: string, init?: RequestInit) => {
+      if (path.endsWith('/reclaim') || path.endsWith('/promote') || path.endsWith('/reassign')) return { ok: true };
+      if (path === '/api/plugins/kanban/tasks/blocked-1' && init?.method === 'PATCH') return { ok: true };
+      throw new Error(`unexpected ${init?.method || 'GET'} ${path}`);
+    });
+    render(<TaskgraphInspector status={{ run, roots: [], loading: false, error: null, refresh }} showRecoveryControls
+      label="Magnetic" cardTitlesByProfile={{ card_magentic: 'Magnetic', worker: 'Worker', analyst: 'Analyst' }} />);
+    const panel = screen.getByRole('region', { name: 'Magnetic tasks' });
+    const detailsOf = (id: string) => {
+      const row = panel.querySelector(`[data-task-id="${id}"]`) as HTMLLIElement;
+      const details = row?.querySelector('details') as HTMLDetailsElement;
+      if (details && !details.open) fireEvent.click(details.querySelector('summary')!);
+      return details;
+    };
+    const running = detailsOf('running-1');
+    const blocked = detailsOf('blocked-1');
+    const todo = detailsOf('todo-1');
+    const done = detailsOf('done-1');
+    expect(within(running).getByRole('button', { name: 'Reclaim' })).toBeTruthy();
+    expect(within(running).queryByRole('button', { name: 'Unblock' })).toBeNull();
+    expect(within(blocked).getByRole('button', { name: 'Unblock' })).toBeTruthy();
+    expect(within(blocked).getByRole('button', { name: 'Promote' })).toBeTruthy();
+    expect(within(todo).getByRole('button', { name: 'Promote' })).toBeTruthy();
+    expect(within(done).queryByRole('button', { name: 'Reclaim' })).toBeNull();
+    expect(within(detailsOf('root-1')).queryByRole('combobox')).toBeNull();
+    expect(screen.queryByRole('button', { name: /force running/i })).toBeNull();
+
+    fireEvent.click(within(running).getByRole('button', { name: 'Reclaim' }));
+    await waitFor(() => expect(hermesHost.fetchJSON).toHaveBeenCalledWith(
+      '/api/plugins/kanban/tasks/running-1/reclaim',
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ reason: 'Agent Manager Inspector' }) }),
+    ));
+    fireEvent.click(within(blocked).getByRole('button', { name: 'Unblock' }));
+    await waitFor(() => expect(hermesHost.fetchJSON).toHaveBeenCalledWith(
+      '/api/plugins/kanban/tasks/blocked-1',
+      expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ status: 'ready' }) }),
+    ));
+    fireEvent.click(within(todo).getByRole('button', { name: 'Promote' }));
+    await waitFor(() => expect(hermesHost.fetchJSON).toHaveBeenCalledWith(
+      '/api/plugins/kanban/tasks/todo-1/promote',
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ reason: 'Agent Manager Inspector' }) }),
+    ));
+    fireEvent.change(within(blocked).getByRole('combobox'), { target: { value: 'analyst' } });
+    fireEvent.click(within(blocked).getByRole('button', { name: 'Reassign' }));
+    await waitFor(() => expect(hermesHost.fetchJSON).toHaveBeenCalledWith(
+      '/api/plugins/kanban/tasks/blocked-1/reassign',
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({
+        profile: 'analyst', reclaim_first: false, reason: 'Agent Manager Inspector',
+      }) }),
+    ));
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it('loads scoped active workers and routes run inspection, termination, dispatcher nudge and repair', async () => {
+    const tasks = [
+      makeTask({ taskId: 't_00000000', title: 'Root', status: 'blocked', assignee: 'card_magentic' }),
+      makeTask({ taskId: 't_00000001', title: 'Running worker', status: 'running', assignee: 'worker',
+        creatorId: 't_00000000' }),
+    ];
+    const run = { rootTaskId: 't_00000000', state: 'running', tasks };
+    const refresh = vi.fn(async () => run);
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    hermesHost.fetchJSON.mockImplementation(async (path: string, init?: RequestInit) => {
+      if (path === '/api/plugins/kanban/workers/active') return {
+        workers: [
+          { run_id: 7, task_id: 't_00000001', task_title: 'Running worker', task_assignee: 'worker',
+            profile: 'worker', worker_pid: 42 },
+          { run_id: 8, task_id: 't_99999999', task_title: 'Foreign mission worker', profile: 'other', worker_pid: 43 },
+        ],
+        count: 2,
+      };
+      if (path === '/api/plugins/kanban/runs/7/inspect') return {
+        alive: true, pid: 42, status: 'running', num_threads: 2,
+        memory_rss_bytes: 10 * 1024 * 1024, cpu_percent: 1.2,
+      };
+      if (path === '/api/plugins/kanban/runs/7/terminate' && init?.method === 'POST') return { ok: true };
+      if (path === '/api/plugins/kanban/dispatch?max=8' && init?.method === 'POST') return {
+        spawned: [['t_00000001', 'worker', 'C:\\private-workspace']], reclaimed: 0, promoted: 0,
+      };
+      if (path === '/api/plugins/kanban/repair' && init?.method === 'POST') return {
+        ok: true, status: 'repaired', reindexed: ['idx_runs_task'],
+      };
+      throw new Error(`unexpected ${init?.method || 'GET'} ${path}`);
+    });
+    render(<TaskgraphInspector status={{ run, roots: [], loading: false, error: null, refresh }} showRecoveryControls
+      label="Magnetic" cardTitlesByProfile={{ card_magentic: 'Magnetic', worker: 'Worker' }} />);
+    const recovery = screen.getByTestId('magnetic-kanban-recovery');
+    await waitFor(() => expect(within(recovery).getByText('Running worker')).toBeTruthy());
+    expect(screen.queryByText('Foreign mission worker')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect' }));
+    await waitFor(() => expect(screen.getByText(/1\.2% CPU/)).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Terminate run' }));
+    await waitFor(() => expect(hermesHost.fetchJSON).toHaveBeenCalledWith(
+      '/api/plugins/kanban/runs/7/terminate',
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ reason: 'Agent Manager Inspector' }) }),
+    ));
+    fireEvent.click(screen.getByRole('button', { name: 'Nudge dispatcher' }));
+    await waitFor(() => expect(hermesHost.fetchJSON).toHaveBeenCalledWith(
+      '/api/plugins/kanban/dispatch?max=8', expect.objectContaining({ method: 'POST' }),
+    ));
+    const receipt = await screen.findByText(/Dispatcher pass: 1 started · 0 reclaimed · 0 promoted\./);
+    expect(receipt.textContent).not.toContain('private-workspace');
+    fireEvent.click(screen.getByRole('button', { name: 'Repair board' }));
+    await waitFor(() => expect(screen.getByText('Board indexes repaired: idx_runs_task.')).toBeTruthy());
+    expect(screen.queryByRole('button', { name: /force running/i })).toBeNull();
   });
 });

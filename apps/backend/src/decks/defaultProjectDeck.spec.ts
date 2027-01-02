@@ -23,6 +23,8 @@
  * Relationship: This file verifies every source-default Card has one unique stable profile and expected runtime mode.
  * Entity: Tool Catalog
  * Relationship: This file verifies the exact source-default capability selections stored on the core Cards.
+ * Entity: Hermes
+ * Relationship: Verifies only the source-default Main Card receives the native Hermes recovery operation.
  */
 
 import { createHash } from 'node:crypto';
@@ -182,9 +184,12 @@ describe('backend-owned default Project deck', () => {
         'graphiti.search_knows',
         'graphiti.search_nodes',
         'graphiti.search_memory_facts',
+        'agentgraph.recover',
         'worldview.set_capability',
       ],
     });
+    expect([...byId.values()].filter(card =>
+      card.runtimeOptions?.tools?.includes('agentgraph.recover'))).toHaveLength(1);
     expect(byId.get('card_main_chat')?.prompt).toContain(
       'Project Entity identity map as the current directory',
     );

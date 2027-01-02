@@ -1,3 +1,5 @@
+# Entity: Hermes
+# Relationship: Verifies native Promote, repair and recovery-bridge behavior against isolated temporary Hermes Kanban boards.
 """Tests for the Kanban dashboard plugin backend (plugins/kanban/dashboard/plugin_api.py).
 
 The plugin mounts as /api/plugins/kanban/ inside the dashboard's FastAPI app,
@@ -1102,6 +1104,95 @@ def test_reassign_endpoint_switches_profile(client):
         assert row["assignee"] == "newbie"
     finally:
         conn2.close()
+
+
+def test_promote_endpoint_uses_native_promotion(client):
+    conn = kbc.connect()
+    try:
+        task_id = kb.create_task(conn, title="promote me", assignee="default", initial_status="blocked")
+    finally:
+        conn.close()
+
+    r = client.post(
+        f"/api/plugins/kanban/tasks/{task_id}/promote",
+        json={"reason": "inspector recovery"},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json() == {"ok": True, "task_id": task_id}
+
+    conn2 = kbc.connect()
+    try:
+        row = conn2.execute("SELECT status FROM tasks WHERE id=?", (task_id,)).fetchone()
+        assert row["status"] == "ready"
+        assert conn2.execute(
+            "SELECT 1 FROM task_events WHERE task_id=? AND kind='promoted_manual'",
+            (task_id,),
+        ).fetchone()
+    finally:
+        conn2.close()
+
+
+def test_repair_endpoint_reports_native_integrity_result(client):
+    r = client.post("/api/plugins/kanban/repair")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["ok"] is True
+    assert body["status"] == "ok"
+    assert body["reindexed"] == []
+    assert "db_path" not in body
+
+
+def _recovery_bridge(home, request):
+    repo_root = Path(__file__).resolve().parents[3]
+    helper = repo_root / "apps" / "python-models" / "app" / "hermes_kanban_recovery.py"
+    completed = subprocess.run(
+        [sys.executable, "-X", "utf8", str(helper)],
+        input=json.dumps(request), text=True, capture_output=True,
+        cwd=str(repo_root / "HermesLatest"),
+        env={**os.environ, "HERMES_HOME": str(home)},
+        timeout=45,
+    )
+    assert completed.returncode == 0, completed.stderr
+    return json.loads(completed.stdout)
+
+
+def test_recovery_bridge_reads_task_and_routes_reclaim_through_native_handler(client, kanban_home):
+    conn = kbc.connect()
+    try:
+        blocked = kb.create_task(conn, title="blocked task", assignee="worker", initial_status="blocked")
+        running = kb.create_task(conn, title="running task", assignee="worker")
+        lock = "recovery-test-lock"
+        future = int(time.time()) + 3600
+        conn.execute(
+            "UPDATE tasks SET status='running', claim_lock=?, claim_expires=?, worker_pid=? WHERE id=?",
+            (lock, future, 99999, running),
+        )
+        conn.execute(
+            "INSERT INTO task_runs (task_id, status, claim_lock, claim_expires, worker_pid, started_at) "
+            "VALUES (?, 'running', ?, ?, ?, ?)",
+            (running, lock, future, 99999, int(time.time())),
+        )
+        run_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+        conn.execute("UPDATE tasks SET current_run_id=? WHERE id=?", (run_id, running))
+        conn.commit()
+    finally:
+        conn.close()
+
+    task = _recovery_bridge(kanban_home, {"action": "task", "taskId": blocked})
+    assert task["ok"] is True and task["taskId"] == blocked
+    assert isinstance(task["runHistory"], list)
+    workers = _recovery_bridge(kanban_home, {"action": "workers", "taskIds": [blocked, running]})
+    assert workers["ok"] is True and workers["count"] == 1
+    assert workers["workers"][0]["taskId"] == running
+
+    reclaimed = _recovery_bridge(kanban_home, {"action": "reclaim", "taskId": running})
+    assert reclaimed["ok"] is True
+    assert reclaimed["status"] == "ready"
+
+    promoted = _recovery_bridge(kanban_home, {"action": "promote", "taskId": blocked})
+    assert promoted["ok"] is True and promoted["status"] == "ready"
+    assert _recovery_bridge(kanban_home, {"action": "integrity"})["status"] == "ok"
+
 
 # ---------------------------------------------------------------------------
 # Diagnostics endpoint (/api/plugins/kanban/diagnostics)

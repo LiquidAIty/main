@@ -29,6 +29,8 @@
  * Relationship: Opens the saved Trading Card's application surface and saves its Inspector configuration through the existing Card editor owner.
  * Entity: WorldView
  * Relationship: Resolves the saved WorldView profile and mounts its surface and controls through the shared workspace and Inspector.
+ * Entity: Hermes
+ * Relationship: Supplies the saved Magnetic profile, Card and Project scope to the Hermes Controller Inspector recovery section.
  */
 
 import React, {
@@ -1400,6 +1402,11 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
       };
     }),
     [deck.nodes, cardRuntimeSnapshots, canvasActivity]);
+  const magneticRecoveryScope = useMemo(() => {
+    const node = deck.nodes.find(candidate => candidate.enabled !== false
+      && candidate.runtime?.kind === 'hermes' && candidate.runtime?.mode === 'magentic_one');
+    return { profile: node?.runtime?.profile ? String(node.runtime.profile) : '', cardId: node?.id || '' };
+  }, [deck.nodes]);
   const isInspectorDrawerVisible =
     inspectorDrawerRole === 'nrgsim'
       ? modelingInspectorOpen
@@ -1984,7 +1991,9 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
             {renderAgentBuilderPanel()}
           </div>
         ) : null}
-        {inspectorDrawerRole === 'agent-team' ? <AgentTeamInspector agents={agentTeamMembers} open={isInspectorDrawerVisible} /> : null}
+        {inspectorDrawerRole === 'agent-team' ? <AgentTeamInspector agents={agentTeamMembers} open={isInspectorDrawerVisible}
+          magneticProfile={isInspectorDrawerVisible ? magneticRecoveryScope.profile : ''}
+          magneticCardId={magneticRecoveryScope.cardId} projectId={canvasProjectId || ''} /> : null}
       </RightGlassDrawer>
     ) : null;
 

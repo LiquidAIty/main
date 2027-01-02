@@ -910,6 +910,8 @@ All routes are mounted under `/api/plugins/kanban/` and protected by the dashboa
 | `POST` | `/links` | Add a dependency (`parent_id` → `child_id`) |
 | `DELETE` | `/links?parent_id=…&child_id=…` | Remove a dependency |
 | `POST` | `/dispatch?max=…&dry_run=…` | Nudge the dispatcher — skip the 60 s wait. Honours `kanban.max_in_progress` and `kanban.max_in_progress_per_profile`; `max` replaces `kanban.max_spawn` only |
+| `POST` | `/tasks/:id/promote` | Operator promotion through `kanban_db.promote_task`; only `todo`/`blocked` tasks with satisfied parents. Accepts optional `reason`; records the existing `promoted_manual` event. |
+| `POST` | `/repair` | Run the same integrity probe and narrow index-only repair as `hermes kanban repair`; returns status, messages, reindexed names and whether a pre-repair backup was created. |
 | `GET` | `/config` | Read `dashboard.kanban` preferences from `config.yaml` — `default_tenant`, `lane_by_profile`, `include_archived_by_default`, `render_markdown` |
 | `WS` | `/events?since=<event_id>` | Live stream of `task_events` rows. Without `since` the stream starts at the board's current tail (the `/board` snapshot already holds the past); pass `since=<latest_event_id>` to catch up from there, or `since=0` to replay history |
 
