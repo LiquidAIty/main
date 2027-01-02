@@ -23,28 +23,16 @@ export function GraphPaperBackground({ zIndex = 0, viewport = { x: 0, y: 0, zoom
   const majorWidth = 1.25 * viewport.zoom;
   const strength = Math.max(0, Math.min(100, intensity)) / 100;
   const originMask = {
-    maskImage: 'var(--app-grid-fade)', WebkitMaskImage: 'var(--app-grid-fade)',
     maskSize: 'calc(100% - var(--app-canvas-origin, 0px)) 100%',
     WebkitMaskSize: 'calc(100% - var(--app-canvas-origin, 0px)) 100%',
     maskPosition: 'var(--app-canvas-origin, 0px) 0',
     WebkitMaskPosition: 'var(--app-canvas-origin, 0px) 0',
     maskRepeat: 'no-repeat', WebkitMaskRepeat: 'no-repeat',
   } as CSSProperties;
-  const paperMask = {
-    ...originMask, maskImage: 'var(--app-paper-fade)', WebkitMaskImage: 'var(--app-paper-fade)',
-  };
   const gridBase: CSSProperties = {
     position: 'absolute', inset: 0, pointerEvents: 'none',
     backgroundPosition: `${viewport.x}px ${viewport.y}px`,
   };
-  const axis = (direction: 'horizontal' | 'vertical', minor: string, major: string): CSSProperties => ({
-    ...gridBase, ...originMask,
-    backgroundImage: [
-      `linear-gradient(${direction === 'vertical' ? 'to right' : 'to bottom'}, ${minor} 0 ${minorWidth}px, transparent ${minorWidth}px)`,
-      `linear-gradient(${direction === 'vertical' ? 'to right' : 'to bottom'}, ${major} 0 ${majorWidth}px, transparent ${majorWidth}px)`,
-    ].join(','),
-    backgroundSize: `${minorGap}px ${minorGap}px, ${majorGap}px ${majorGap}px`,
-  });
   return (
     <div
       aria-hidden="true"
@@ -59,16 +47,55 @@ export function GraphPaperBackground({ zIndex = 0, viewport = { x: 0, y: 0, zoom
       }}
     >
       <div aria-hidden="true" style={{
-        ...gridBase, ...paperMask, backgroundColor: 'var(--paper-tint, #5367B8)',
-        opacity: `calc(var(--paper-tint-strength, 0.1) * ${strength})`,
+        ...gridBase, backgroundImage: 'var(--app-paper-gradient, none)', opacity: strength,
       }} />
-      <div aria-hidden="true" className="graph-paper-grid graph-paper-grid--vertical" style={{
-        ...axis('vertical', 'var(--grid-vertical-color, #727FC0)', 'var(--grid-major-vertical, #727FC0)'),
-        opacity: `calc(var(--grid-vertical-opacity, 0.28) * ${strength})`,
+      <div aria-hidden="true" className="graph-paper-grid graph-paper-grid--vertical" data-grid-weight="minor" style={{
+        ...gridBase, ...originMask, opacity: `calc(var(--grid-vertical-opacity, 0.28) * ${strength})`,
+        maskImage: 'var(--app-grid-vertical-primary-mask)', WebkitMaskImage: 'var(--app-grid-vertical-primary-mask)',
+        backgroundImage: `linear-gradient(to right, var(--grid-vertical-primary, #727FC0) 0 ${minorWidth}px, transparent ${minorWidth}px)`,
+        backgroundSize: `${minorGap}px ${minorGap}px`,
       }} />
-      <div aria-hidden="true" className="graph-paper-grid graph-paper-grid--horizontal" style={{
-        ...axis('horizontal', 'var(--grid-horizontal-color, #A65A98)', 'var(--grid-major-horizontal, #A65A98)'),
-        opacity: `calc(var(--grid-horizontal-opacity, 0.28) * ${strength})`,
+      <div aria-hidden="true" className="graph-paper-grid graph-paper-grid--vertical" data-grid-weight="minor" style={{
+        ...gridBase, ...originMask, opacity: `calc(var(--grid-vertical-opacity, 0.28) * ${strength})`,
+        maskImage: 'var(--app-grid-vertical-secondary-mask)', WebkitMaskImage: 'var(--app-grid-vertical-secondary-mask)',
+        backgroundImage: `linear-gradient(to right, var(--grid-vertical-secondary, #727FC0) 0 ${minorWidth}px, transparent ${minorWidth}px)`,
+        backgroundSize: `${minorGap}px ${minorGap}px`,
+      }} />
+      <div aria-hidden="true" className="graph-paper-grid graph-paper-grid--vertical" data-grid-weight="major" style={{
+        ...gridBase, ...originMask, opacity: `calc(var(--grid-vertical-opacity, 0.28) * ${strength})`,
+        maskImage: 'var(--app-grid-vertical-primary-mask)', WebkitMaskImage: 'var(--app-grid-vertical-primary-mask)',
+        backgroundImage: `linear-gradient(to right, var(--grid-major-vertical-primary, #727FC0) 0 ${majorWidth}px, transparent ${majorWidth}px)`,
+        backgroundSize: `${majorGap}px ${majorGap}px`,
+      }} />
+      <div aria-hidden="true" className="graph-paper-grid graph-paper-grid--vertical" data-grid-weight="major" style={{
+        ...gridBase, ...originMask, opacity: `calc(var(--grid-vertical-opacity, 0.28) * ${strength})`,
+        maskImage: 'var(--app-grid-vertical-secondary-mask)', WebkitMaskImage: 'var(--app-grid-vertical-secondary-mask)',
+        backgroundImage: `linear-gradient(to right, var(--grid-major-vertical-secondary, #727FC0) 0 ${majorWidth}px, transparent ${majorWidth}px)`,
+        backgroundSize: `${majorGap}px ${majorGap}px`,
+      }} />
+      <div aria-hidden="true" className="graph-paper-grid graph-paper-grid--horizontal" data-grid-weight="minor" style={{
+        ...gridBase, ...originMask, opacity: `calc(var(--grid-horizontal-opacity, 0.28) * ${strength})`,
+        maskImage: 'var(--app-grid-horizontal-primary-mask)', WebkitMaskImage: 'var(--app-grid-horizontal-primary-mask)',
+        backgroundImage: `linear-gradient(to bottom, var(--grid-horizontal-primary, #A65A98) 0 ${minorWidth}px, transparent ${minorWidth}px)`,
+        backgroundSize: `${minorGap}px ${minorGap}px`,
+      }} />
+      <div aria-hidden="true" className="graph-paper-grid graph-paper-grid--horizontal" data-grid-weight="minor" style={{
+        ...gridBase, ...originMask, opacity: `calc(var(--grid-horizontal-opacity, 0.28) * ${strength})`,
+        maskImage: 'var(--app-grid-horizontal-secondary-mask)', WebkitMaskImage: 'var(--app-grid-horizontal-secondary-mask)',
+        backgroundImage: `linear-gradient(to bottom, var(--grid-horizontal-secondary, #A65A98) 0 ${minorWidth}px, transparent ${minorWidth}px)`,
+        backgroundSize: `${minorGap}px ${minorGap}px`,
+      }} />
+      <div aria-hidden="true" className="graph-paper-grid graph-paper-grid--horizontal" data-grid-weight="major" style={{
+        ...gridBase, ...originMask, opacity: `calc(var(--grid-horizontal-opacity, 0.28) * ${strength})`,
+        maskImage: 'var(--app-grid-horizontal-primary-mask)', WebkitMaskImage: 'var(--app-grid-horizontal-primary-mask)',
+        backgroundImage: `linear-gradient(to bottom, var(--grid-major-horizontal-primary, #A65A98) 0 ${majorWidth}px, transparent ${majorWidth}px)`,
+        backgroundSize: `${majorGap}px ${majorGap}px`,
+      }} />
+      <div aria-hidden="true" className="graph-paper-grid graph-paper-grid--horizontal" data-grid-weight="major" style={{
+        ...gridBase, ...originMask, opacity: `calc(var(--grid-horizontal-opacity, 0.28) * ${strength})`,
+        maskImage: 'var(--app-grid-horizontal-secondary-mask)', WebkitMaskImage: 'var(--app-grid-horizontal-secondary-mask)',
+        backgroundImage: `linear-gradient(to bottom, var(--grid-major-horizontal-secondary, #A65A98) 0 ${majorWidth}px, transparent ${majorWidth}px)`,
+        backgroundSize: `${majorGap}px ${majorGap}px`,
       }} />
       <div aria-hidden="true" style={{
         position: 'absolute', inset: '0 0 0 auto', zIndex: 1, width: 'clamp(24px, 3.2vw, 48px)',

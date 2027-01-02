@@ -9,7 +9,8 @@ import { AGENT_CONTROL_COLORS, CALM_STATE_COLORS, SOLARPUNK_PALETTE } from './gr
 import { OBSERVED_CANDLE_COLORS } from '../../features/trading/ChartIndicators';
 import {
   BASE_CHARCOAL, CANVAS_BASE, LUNAR_HARMONIES, MATERIAL_DEFAULTS, PERMANENT_COLORS, WHEEL_ANCHORS, WHEEL_SECTIONS,
-  daylightAtmosphereScale, deriveOpticalTokens, dominantHarmony, gridOpacityAt, interpolateOKLab, normalizePhase, paperOpacityAt,
+  daylightAtmosphereScale, deriveOpticalTokens, dominantHarmony, gradientBlendAt, gridOpacityAt,
+  interpolateOKLab, normalizePhase, opposingHarmony, paperOpacityAt,
   nearestWheelSection, sampleWheelSection, wheelSectionCenter,
   type HarmonySample, type MoonObservation, type WheelSectionSample,
 } from './lunarBioluminescence';
@@ -215,7 +216,8 @@ export async function templateFilm(projectId: string, data: DOMStringMap): Promi
 }
 
 function observationValues(observation?: MoonObservation | null) {
-  return { daylight: observation?.daylight ?? 1, illumination: observation?.illumination ?? 0.5 };
+  return { daylight: observation?.daylight ?? 1, illumination: observation?.illumination ?? 0.5,
+    dayProgress: observation?.dayProgress ?? 0.25 };
 }
 
 const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
@@ -264,6 +266,15 @@ function spatialMask(opacityAt: (x: number) => number) {
   }).join(', ')}`;
 }
 
+function waveMask(shareAt: (x: number) => number) {
+  const maximum = gridOpacityAt(1);
+  return `linear-gradient(to right, ${Array.from({ length: 17 }, (_, index) => {
+    const x = index / 16;
+    const share = clamp01(shareAt(x));
+    return `rgba(0,0,0,${(gridOpacityAt(x) / maximum * share).toFixed(3)}) ${(x * 100).toFixed(1)}%`;
+  }).join(', ')}`;
+}
+
 const PAPER_FADE = spatialMask(paperOpacityAt);
 const GRID_FADE = spatialMask(gridOpacityAt);
 
@@ -274,18 +285,29 @@ export function themeTokens(
   film: Film = defaultFilm,
 ): CSSProperties {
   const position = normalizePhase(theme.position);
-  const { daylight, illumination } = observationValues(observation);
+  const { daylight, illumination, dayProgress } = observationValues(observation);
   const sample = dominantHarmony(position, daylight);
   const palette = appearancePalette(sample, film);
+  const pair = opposingHarmony(position);
+  const primary = appearancePalette(pair.primary, film);
+  const secondary = appearancePalette(pair.secondary, film);
   const optics = deriveOpticalTokens(position, daylight, illumination);
-  const atmosphereScale = daylightAtmosphereScale(daylight) * (film.atmosphereIntensity / 100);
+  const moonPresence = 0.85 + 0.15 * clamp01(illumination);
+  const atmosphereScale = daylightAtmosphereScale(daylight) * moonPresence * (film.atmosphereIntensity / 100);
   const neutralLineAlpha = clamp01(0.18 + optics.illuminationOpacity * 0.28);
   const neutralStrongAlpha = clamp01(0.34 + optics.illuminationOpacity * 0.35);
   const opticalBoost = film.optical ? film.opticalBrightness / 100 : 1;
-  const perimeterIntensity = clamp01((film.perimeterBrightness / 100) * daylightAtmosphereScale(daylight) * opticalBoost);
+  const perimeterIntensity = clamp01((film.perimeterBrightness / 100) * daylightAtmosphereScale(daylight) * moonPresence * opticalBoost);
   const paperStrength = clamp01(paperOpacityAt(1) * atmosphereScale);
   const gridStrength = clamp01(gridOpacityAt(1) * atmosphereScale);
   const inspectorCoating = clamp01(0.08 + 0.04 * optics.lunarIllumination);
+  const wave = (x: number) => gradientBlendAt(x, dayProgress, position, daylight);
+  const wavePrimaryMask = waveMask(x => 1 - wave(x));
+  const waveSecondaryMask = waveMask(wave);
+  const paperGradient = `linear-gradient(to right, ${Array.from({ length: 17 }, (_, index) => {
+    const x = index / 16;
+    return `${rgba(interpolateOKLab(primary.paper, secondary.paper, wave(x)), clamp01(paperOpacityAt(x) * atmosphereScale))} ${(x * 100).toFixed(1)}%`;
+  }).join(', ')})`;
   return {
     '--app-atmosphere': palette.paper,
     '--app-film': palette.glass,
@@ -295,10 +317,23 @@ export function themeTokens(
     '--paper-base': CANVAS_BASE,
     '--paper-tint': palette.paper,
     '--paper-tint-strength': paperStrength.toFixed(3),
+    '--app-paper-gradient': paperGradient,
     '--grid-vertical-color': palette.vertical,
     '--grid-horizontal-color': palette.horizontal,
     '--grid-major-vertical': interpolateOKLab(palette.vertical, '#ffffff', 0.08),
     '--grid-major-horizontal': interpolateOKLab(palette.horizontal, '#ffffff', 0.08),
+    '--grid-vertical-primary': primary.vertical,
+    '--grid-vertical-secondary': secondary.vertical,
+    '--grid-horizontal-primary': primary.horizontal,
+    '--grid-horizontal-secondary': secondary.horizontal,
+    '--grid-major-vertical-primary': interpolateOKLab(primary.vertical, '#ffffff', 0.08),
+    '--grid-major-vertical-secondary': interpolateOKLab(secondary.vertical, '#ffffff', 0.08),
+    '--grid-major-horizontal-primary': interpolateOKLab(primary.horizontal, '#ffffff', 0.08),
+    '--grid-major-horizontal-secondary': interpolateOKLab(secondary.horizontal, '#ffffff', 0.08),
+    '--app-grid-vertical-primary-mask': wavePrimaryMask,
+    '--app-grid-vertical-secondary-mask': waveSecondaryMask,
+    '--app-grid-horizontal-primary-mask': waveSecondaryMask,
+    '--app-grid-horizontal-secondary-mask': wavePrimaryMask,
     '--grid-vertical-opacity': gridStrength.toFixed(3),
     '--grid-horizontal-opacity': gridStrength.toFixed(3),
     '--grid-major-vertical-opacity': gridStrength.toFixed(3),
