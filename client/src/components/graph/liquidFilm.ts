@@ -9,8 +9,8 @@ import { AGENT_CONTROL_COLORS, CALM_STATE_COLORS, SOLARPUNK_PALETTE } from './gr
 import { OBSERVED_CANDLE_COLORS } from '../../features/trading/ChartIndicators';
 import {
   BASE_CHARCOAL, CANVAS_BASE, LUNAR_HARMONIES, MATERIAL_DEFAULTS, PERMANENT_COLORS, WHEEL_ANCHORS, WHEEL_SECTIONS,
-  daylightAtmosphereScale, deriveOpticalTokens, gridOpacityAt, interpolateOKLab, normalizePhase, paperOpacityAt,
-  nearestWheelSection, sampleHarmony, sampleWheelSection, wheelSectionCenter,
+  daylightAtmosphereScale, deriveOpticalTokens, dominantHarmony, gridOpacityAt, interpolateOKLab, normalizePhase, paperOpacityAt,
+  nearestWheelSection, sampleWheelSection, wheelSectionCenter,
   type HarmonySample, type MoonObservation, type WheelSectionSample,
 } from './lunarBioluminescence';
 
@@ -275,7 +275,7 @@ export function themeTokens(
 ): CSSProperties {
   const position = normalizePhase(theme.position);
   const { daylight, illumination } = observationValues(observation);
-  const sample = sampleHarmony(position);
+  const sample = dominantHarmony(position, daylight);
   const palette = appearancePalette(sample, film);
   const optics = deriveOpticalTokens(position, daylight, illumination);
   const atmosphereScale = daylightAtmosphereScale(daylight) * (film.atmosphereIntensity / 100);
@@ -349,7 +349,7 @@ function graphTokens(sample: HarmonySample, film: Film, reflection: number): Rec
 export function filmGraphTokens(film: Film, theme: Theme = defaultTheme, observation?: MoonObservation | null): CSSProperties {
   const { daylight, illumination } = observationValues(observation);
   const optics = deriveOpticalTokens(theme.position, daylight, illumination);
-  return graphTokens(sampleHarmony(theme.position), film, film.reflection / 100 * (optics.reflectionStrength / 0.22)) as CSSProperties;
+  return graphTokens(dominantHarmony(theme.position, daylight), film, film.reflection / 100 * (optics.reflectionStrength / 0.22)) as CSSProperties;
 }
 
 export function filmTokens(
@@ -360,7 +360,7 @@ export function filmTokens(
 ): CSSProperties {
   const position = normalizePhase(theme.position);
   const { daylight, illumination } = observationValues(observation);
-  const sample = sampleHarmony(position);
+  const sample = dominantHarmony(position, daylight);
   const palette = appearancePalette(sample, film);
   const optics = deriveOpticalTokens(position, daylight, illumination);
   const brightness = film.optical ? film.opticalBrightness / 100 : 1;
@@ -385,13 +385,13 @@ export function filmTokens(
     const transmitted = film.transmission / 100 * 10 ** (-film.density * thickness / 100);
     const rawAlpha = 1 - transmitted;
     const smoked = !film.optical && (category === 'chat' || category === 'inspector');
-    const alphaNumber = smoked ? smokedOpacity
+    const alphaNumber = smoked ? (category === 'inspector' ? smokedOpacity * 0.48 : smokedOpacity)
       : rawAlpha * (film.optical ? (category === 'inspector' ? 0.24 : 0.20) : 0.16);
     const fill = (opacity: number) => rgba(smokedColor, Math.min(1, opacity));
     variables['--film-' + category + '-fill'] = smoked
       ? (category === 'inspector' ? `${coatingLayer}, ${smoke(alphaNumber)}` : smoke(alphaNumber))
       : `linear-gradient(154deg, ${fill(alphaNumber)}, ${fill(alphaNumber * 0.55)} 55%, ${fill(alphaNumber * 0.30)})`;
-    variables['--film-' + category + '-filter'] = film.optical || film.reduced
+    variables['--film-' + category + '-filter'] = category === 'inspector' || film.optical || film.reduced
       ? 'saturate(112%)'
       : `blur(${(film.blur * (category === 'chat' ? MATERIAL_CATEGORIES.inspector.thickness : thickness)).toFixed(2)}px) saturate(112%)`;
     variables['--film-' + category + '-thickness'] = thickness + 'px';

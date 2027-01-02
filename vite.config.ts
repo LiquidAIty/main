@@ -55,6 +55,11 @@ export default defineConfig({
       "apps/*/vitest.config.{mjs,js,ts,mts}",
     ],
   },
+  server: {
+    fs: {
+      allow: [process.cwd(), path.resolve(process.cwd(), "../../CodeForest")],
+    },
+  },
   resolve: {
     alias: {
       // npm hoists these packages to the root node_modules (the old

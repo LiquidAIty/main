@@ -17,6 +17,7 @@ import GodsEyeSurface, {
   type GodsEyeLayerState,
   type GodsEyeSelectionRef,
 } from '../../components/worldsignal/GodsEyeSurface';
+import { GraphPaperBackground } from '../../components/graph/GraphCanvasChrome';
 import { GraphNavigationControls } from '../../components/graph/GraphCanvasChrome';
 import {
   loadProjectWorldview,
@@ -548,6 +549,9 @@ export default function WorldViewSurface({ projectId, cardId, onBridgeChange, in
         onCommandResult={handleResult}
         onError={(error) => setSurfaceError(`${error.code}: ${error.message}`)}
       />
+      <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: 2, pointerEvents: 'none', opacity: 0.55 }}>
+        <GraphPaperBackground background="transparent" intensity={65} />
+      </div>
       {sourceVersion ? <GraphNavigationControls
         style={{ right: navigationPosition?.right, bottom: navigationPosition?.bottom,
           visibility: navigationPosition ? 'visible' : 'hidden' }}
@@ -661,7 +665,7 @@ export default function WorldViewSurface({ projectId, cardId, onBridgeChange, in
 }
 
 const styles: Record<string, React.CSSProperties> = {
-  root: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', height: '100%', minHeight: 0, background: '#050b10', color: '#d9f7f2' },
+  root: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', height: '100%', minHeight: 0, background: 'var(--paper-base, #050b10)', color: '#d9f7f2' },
   globePane: { position: 'relative', minWidth: 0, minHeight: 0 },
   action: { border: '1px solid rgba(114,215,199,.45)', borderRadius: 7, padding: '4px 9px', color: '#d9f7f2', background: 'rgba(5,11,16,.82)', cursor: 'pointer' },
   error: { color: '#f39b73' },

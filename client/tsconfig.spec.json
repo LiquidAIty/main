@@ -30,7 +30,8 @@
     "noUnusedLocals": false,
     "noUnusedParameters": false,
     "module": "esnext",
-    "moduleResolution": "bundler"
+    "moduleResolution": "bundler",
+    "rootDir": "../../.."
   },
   "include": [
     "vite.config.ts",

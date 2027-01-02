@@ -85,7 +85,7 @@ it('changes film tint and optical blur without touching permanent accents', () =
   const normal = filmTokens(defaultFilm, manual) as Record<string, string>;
   const opticalFilm = filmTokens({ ...defaultFilm, optical: true }, manual) as Record<string, string>;
   expect([normal['--film-canvas-filter'], normal['--film-chat-filter'], normal['--film-inspector-filter']])
-    .toEqual(['blur(5.60px) saturate(112%)', 'blur(8.00px) saturate(112%)', 'blur(8.00px) saturate(112%)']);
+    .toEqual(['blur(5.60px) saturate(112%)', 'blur(8.00px) saturate(112%)', 'saturate(112%)']);
   expect(opticalFilm['--film-inspector-filter']).toBe('saturate(112%)');
   expect(opticalFilm['--film-chat-fill']).not.toBe(normal['--film-chat-fill']);
   expect(opticalFilm['--film-highlight']).not.toBe(normal['--film-highlight']);
@@ -93,7 +93,7 @@ it('changes film tint and optical blur without touching permanent accents', () =
   expect(normal['--film-inspector-fill']).not.toBe(normal['--film-chat-fill']);
   expect(normal['--film-chat-fill']).toContain('rgb(14 14 18');
   expect(normal['--film-chat-fill']).toContain('/ 0.820)');
-  expect(normal['--film-inspector-fill']).toContain('/ 0.820)');
+  expect(normal['--film-inspector-fill']).toContain('/ 0.394)');
   expect(normal['--film-graph-fill']).toBe('transparent');
   expect(themeTokens(manual, undefined, { ...defaultFilm, atmosphereIntensity: 0 })['--paper-tint-strength'])
     .toBe('0.000');

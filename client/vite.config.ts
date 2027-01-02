@@ -274,6 +274,7 @@ export default defineConfig(({ mode, command }) => {
       host: '127.0.0.1',
       port: 5173,
       strictPort: true,
+      fs: { allow: [repoRoot, path.resolve(repoRoot, '../../CodeForest')] },
       proxy: {
         '/cesium-ion': {
           target: 'https://api.cesium.com',
