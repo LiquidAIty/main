@@ -304,7 +304,7 @@ export default function RightGlassDrawer({
           minWidth:minW,maxWidth:placement.width==null?clamp(defaultWidth,minW,maxW):maxW,
           height:placement.height==null && !fillHeight?'auto':height,
           maxHeight:placement.height==null?Math.min(availableHeight,maxHeight??availableHeight):roomHeight,
-          display:'flex',flexDirection:'column',boxSizing:'border-box',borderRadius:compact?12:16,overflow:'hidden',
+          display:'flex',flexDirection:'column',boxSizing:'border-box',borderRadius:14,overflow:'hidden',
           ...(compact && {border:'none',lineHeight:'16px'}),
           ...(wide&&{left:room.left,top:Math.max(35,room.top),width:roomWidth,maxWidth:roomWidth,height:roomHeight,maxHeight:roomHeight}),
           pointerEvents:isOpen?'auto':'none',visibility:isOpen?'visible':'hidden',opacity:isOpen?1:0,
@@ -330,7 +330,7 @@ export default function RightGlassDrawer({
           onClick={toggleWide}>{wide?'↙':'↗'}</button>}
         <div ref={bodyRef} className="dg-inspector-drawer-body"
           style={{padding:compact?'0 5px 8px 10px':'12px',color:'var(--app-text-muted, #A7B0BA)',
-            scrollbarWidth:'thin',scrollbarGutter:compact?'stable':undefined,
+            scrollbarWidth:'thin',scrollbarGutter:'stable',
             scrollbarColor:'rgba(126,232,226,.28) transparent'}}>
           {children}
         </div>

@@ -6,6 +6,9 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type HTMLAttributes } from 'react';
 import {
+  DESIGN_TOKEN_APPLIED_EVENT, designCssVariables, readDesignTokens,
+} from '../../../../../../CodeForest/graph-ui/src/appearance/designSystem';
+import {
   defaultFilm, defaultTheme, filmPreferenceKey, filmTokens, readFilm, readTheme,
   resolvedTheme, templateFilm, themePreferenceKey, themeTokens, validFilm, validTheme,
   type Film, type MoonObservation, type Theme,
@@ -32,6 +35,7 @@ export function WorkspaceFilm({
   const [choice, setChoice] = useState(() => ({ key, override: readFilm(key), temporary: false }));
   const [colorChoice, setColorChoice] = useState(() => ({ key: themeKey, override: readTheme(themeKey), temporary: false }));
   const [defaults, setDefaults] = useState({ key: '', film: defaultFilm });
+  const [designTokens, setDesignTokens] = useState(() => readDesignTokens());
   useEffect(() => {
     let current = true;
     void templateFilm(projectId, document.body.dataset).then(film => {
@@ -48,14 +52,27 @@ export function WorkspaceFilm({
     window.addEventListener('storage', sync);
     return () => { current = false; window.removeEventListener('storage', sync); };
   }, [key, themeKey, projectId]);
+  useEffect(() => {
+    const sync = () => setDesignTokens(readDesignTokens());
+    window.addEventListener(DESIGN_TOKEN_APPLIED_EVENT, sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener(DESIGN_TOKEN_APPLIED_EVENT, sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
   const override = choice.key === key ? choice.override : null;
   const film = override ?? (defaults.key === key ? defaults.film : defaultFilm);
   const themeOverride = colorChoice.key === themeKey ? colorChoice.override : null;
   const theme = themeOverride ?? defaultTheme;
   const activeTheme = useMemo(() => resolvedTheme(theme, observation), [theme, observation]);
   const tokens = useMemo(
-    () => ({ ...filmTokens(film, activeTheme, observation), ...themeTokens(activeTheme, observation, film) }),
-    [film, activeTheme, observation],
+    () => ({
+      ...filmTokens(film, activeTheme, observation),
+      ...themeTokens(activeTheme, observation, film),
+      ...designCssVariables(designTokens),
+    }),
+    [film, activeTheme, observation, designTokens],
   );
   const update = useCallback((value: Film | null) => {
     if (!key) return;

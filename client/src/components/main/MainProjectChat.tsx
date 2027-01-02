@@ -548,29 +548,27 @@ function MainProjectChatMessageBubble({
       <div
         data-testid="main-chat-message-frame"
         style={{
-          maxWidth: fullLane ? "100%" : `${Math.round(maximumShare * 100)}%`,
-          width: fullLane ? "100%" : measuredBubbleWidth ?? "fit-content",
+          maxWidth: "100%",
+          width: "100%",
         }}
       >
         <div
           style={{
             boxSizing: "border-box",
             width: "100%",
-            padding: isUser ? "11px 15px 12px 15px" : "11px 16px 12px 16px",
-            color: colors.text,
+            padding: isUser ? "6px 0 6px 14px" : "6px 0",
+            color: "var(--ds-control-text, #f5f7fa)",
             whiteSpace: "pre-wrap",
             overflowWrap: "break-word",
             wordBreak: "normal",
-            lineHeight: 1.55,
-            fontSize: 13.5,
-            letterSpacing: "-0.01em",
-            borderRadius: isUser
-              ? "16px 16px 5px 16px"
-              : "16px 16px 16px 6px",
-            background: isUser
-              ? "var(--film-question, linear-gradient(165deg, rgba(52,56,62,.78), rgba(30,34,40,.82)))"
-              : "var(--film-prose, linear-gradient(180deg, rgba(28,30,34,.48), rgba(22,24,28,.64)))",
-            boxShadow: "inset 0 1px 0 rgba(255,255,255,.045)",
+            lineHeight: 1.6,
+            fontSize: 16,
+            fontWeight: 400,
+            letterSpacing: 0,
+            borderRadius: 0,
+            borderLeft: isUser ? "2px solid var(--ds-control-accent, #d49bff)" : undefined,
+            background: "transparent",
+            boxShadow: "none",
           }}
         >
           {!isUser && message.speaker && message.speaker.toLowerCase() !== 'main' ? (
@@ -903,12 +901,12 @@ export default function MainProjectChat({
     <div data-testid="main-chat-panel" className="h-full flex flex-col" style={{ gap: 12 }}>
       <style>
         {`
-          .main-prose {white-space:normal; overflow-wrap:anywhere; min-width:0}
+          .main-prose {white-space:normal; overflow-wrap:anywhere; min-width:0; font-size:16px; line-height:1.6; font-weight:400}
           .main-prose .chat-identifier {cursor:help;color:inherit;font:inherit}
-          .main-prose .chat-key-label {font-family:system-ui,sans-serif;color:#b9c2cb;font-size:.92em}
+          .main-prose .chat-key-label {font-family:var(--app-font-sans,system-ui,sans-serif);color:#b9c2cb;font-size:.92em}
           .main-prose .chat-key,.main-prose .chat-identifier:focus .chat-key-label {display:none}
           .main-prose .chat-identifier:focus .chat-key {display:inline;overflow-wrap:anywhere;user-select:all}
-          .main-prose :is(p,pre,blockquote,ol,ul,[role=heading],.main-table) {margin:.65em 0}
+          .main-prose :is(p,pre,blockquote,ol,ul,[role=heading],.main-table) {margin:.85em 0}
           .main-prose > :first-child {margin-top:0}
           .main-prose > :last-child {margin-bottom:0}
           .main-prose :is(strong,[role=heading]) {font-weight:600}
@@ -927,21 +925,21 @@ export default function MainProjectChat({
           .main-table :is(td,th) {padding:6px 9px;min-width:7em;border-bottom:1px solid #ffffff24;vertical-align:top}
           .main-table th {font-weight:600;background:#76bbc115}
           .main-table td:last-child {min-width:11em}
-          .main-chat-scroll [data-testid="main-chat-message-speaker"] { color:#98e6eb; font-weight:600; margin-bottom:4px; }
+          .main-chat-scroll [data-testid="main-chat-message-speaker"] { color:var(--ds-control-accent, #d49bff); font-weight:600; margin-bottom:4px; }
           .main-chat-scroll {
             scrollbar-gutter: stable;
             scrollbar-width: thin;
-            scrollbar-color: #4E4E4E transparent;
+            scrollbar-color: var(--ds-control-border, #4E4E4E) transparent;
           }
           .main-chat-scroll::-webkit-scrollbar { width: 7px; }
           .main-chat-scroll::-webkit-scrollbar-track { background: transparent; }
           .main-chat-scroll::-webkit-scrollbar-thumb {
-            background: #4E4E4E;
+            background: var(--ds-control-border, #4E4E4E);
             border-radius: 999px;
             border: 1px solid rgba(0, 0, 0, 0.25);
           }
           .main-chat-scroll::-webkit-scrollbar-thumb:hover {
-            background: #616161;
+            background: var(--ds-control-hover, #616161);
           }
           .main-chat-composer { scrollbar-width: none; }
           .main-chat-composer::-webkit-scrollbar { display: none; }
@@ -1083,9 +1081,9 @@ export default function MainProjectChat({
           className="main-chat-input-row flex items-end gap-2"
           style={{
             position: "relative",
-            borderRadius: 15,
+            borderRadius: "calc(var(--ds-control-radius, 8px) + 7px)",
             background: "var(--film-composer, rgba(22,24,28,.78))",
-            border: "1px solid rgba(255,255,255,.11)",
+            border: "1px solid var(--ds-control-border, rgba(255,255,255,.11))",
             boxShadow: "inset 0 1px 0 rgba(255,255,255,.055)",
             padding: "5px 6px 5px 7px",
           }}
@@ -1162,7 +1160,7 @@ export default function MainProjectChat({
               border: "none",
               outline: "none",
               padding: "10px 7px",
-              color: colors.text,
+              color: "var(--ds-control-text, #f5f7fa)",
               fontSize: 14,
               lineHeight: 1.25,
             }}
@@ -1252,8 +1250,8 @@ export default function MainProjectChat({
               disabled={interactionDisabled || ((voicePhase === "idle" || voicePhase === "error") && (readingImages || readingFiles))}
               className="rounded-full flex items-center justify-center"
               style={{
-                width: 34,
-                height: 34,
+                width: 36,
+                height: 36,
                 flex: "0 0 auto",
                 border: voicePhase === "listening"
                   ? "1px solid rgba(255,130,130,0.72)"
@@ -1311,8 +1309,8 @@ export default function MainProjectChat({
             title={resumeActive ? "Resume queue" : undefined}
             className="rounded-full flex items-center justify-center"
             style={{
-              width: 40,
-              height: 40,
+              width: 36,
+              height: 36,
               background: stopActive ? submitColor : "rgba(20,24,28,.52)",
               border: `1px solid ${submitColor}`,
               boxShadow: stopActive

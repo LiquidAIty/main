@@ -221,8 +221,8 @@ describe('MainProjectChat', () => {
 
     const send = screen.getByRole('button', { name: 'Send' });
     expect(send.className).toContain('rounded-full');
-    expect((send as HTMLButtonElement).style.width).toBe('40px');
-    expect((send as HTMLButtonElement).style.height).toBe('40px');
+    expect((send as HTMLButtonElement).style.width).toBe('36px');
+    expect((send as HTMLButtonElement).style.height).toBe('36px');
     expect((send as HTMLButtonElement).disabled).toBe(true);
     expect(send.dataset.state).toBe('inactive');
     expect(send.querySelector('svg')?.getAttribute('stroke')).toBe('#D0D0D0');
@@ -250,8 +250,8 @@ describe('MainProjectChat', () => {
     expect(stop.dataset.state).toBe('running');
     expect((stop as HTMLButtonElement).style.background).toBe('rgb(34, 184, 199)');
     expect(stop.className).toContain('rounded-full');
-    expect((stop as HTMLButtonElement).style.width).toBe('40px');
-    expect((stop as HTMLButtonElement).style.height).toBe('40px');
+    expect((stop as HTMLButtonElement).style.width).toBe('36px');
+    expect((stop as HTMLButtonElement).style.height).toBe('36px');
     const square = stop.querySelector('span');
     expect(square?.style.width).toBe('10px');
     expect(square?.style.height).toBe('10px');

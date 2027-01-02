@@ -1,6 +1,7 @@
 .trading-workspace {
+  font-family: var(--app-font-sans, "Public Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   font-size: 13px;
-  line-height: 1.5;
+  line-height: 1.45;
 }
 
 .markdown-journal { padding: 12px; }
@@ -29,16 +30,16 @@
   flex-shrink: 0;
   align-items: center;
   gap: 12px;
-  border-bottom: 1px solid #1f2937;
-  padding: 0 20px;
-  background: #08171b;
+  border-bottom: 1px solid var(--app-hairline, #1f2937);
+  padding: 0 16px;
+  background: var(--app-surface-dense-raised, #151f24);
 }
 
 .trading-tabs {
   display: flex;
   min-width: 0;
   overflow-x: auto;
-  gap: 32px;
+  gap: 22px;
 }
 
 .trading-tabs button {
@@ -46,16 +47,19 @@
   background: transparent;
   border: 0;
   border-bottom: 2px solid transparent;
-  padding: 12px 2px 10px;
-  color: #94a3b8;
+  padding: 10px 1px 9px;
+  color: var(--app-text-muted, #94a3b8);
   font: inherit;
-  font-size: 16px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
   cursor: pointer;
 }
 
 .trading-tabs button[aria-selected="true"] {
-  color: #71e3e5;
-  border-bottom-color: #71cdd1;
+  color: var(--app-accent-bright, #79b8c1);
+  border-bottom-color: currentColor;
+  font-weight: 600;
 }
 
 .trading-toolbar-actions {
@@ -67,7 +71,7 @@
 .trading-toolbar-actions-inline { margin-left: 0; }
 
 .trading-workspace button:focus-visible {
-  outline: 2px solid #72d7c7;
+  outline: 2px solid var(--app-accent-bright, #72d7c7);
   outline-offset: 2px;
 }
 
@@ -178,9 +182,9 @@
 .options-status[role=alert] { color: #fb7185; }
 .options-table-wrap { overflow: auto; max-height: 52vh; border: 1px solid #263646; border-radius: 8px; background: #101925; }
 .options-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.options-table :is(th, td) { padding: 6px 10px; border-bottom: 1px solid #263646; text-align: right; }
+.options-table :is(th, td) { padding: 7px 10px; border-bottom: 1px solid var(--app-hairline, #263646); text-align: right; line-height: 1.4; }
 .options-table :is(th, td):first-child { text-align: left; }
-.options-table thead th { position: sticky; top: 0; z-index: 1; background: #152331; color: #b4c6d4; font-weight: 500; font-size: 11px; }
+.options-table thead th { position: sticky; top: 0; z-index: 1; background: var(--app-surface-dense-raised, #152331); color: var(--app-text-muted, #b4c6d4); font-weight: 500; font-size: 11.5px; letter-spacing: .01em; }
 .options-table tbody th button { color: #8ce1d4; }
 .options-table tr[data-selected=true] { background: #173139; }
 .trader-bots-sheet:not([hidden]) { display: flex; flex-direction: column; overflow: hidden; }
@@ -339,7 +343,7 @@
   .forecast-topbar { gap: 6px; padding: 6px 8px; }
   .forecast-price-view { padding: 0 8px; }
   .trading-toolbar { padding: 0 8px; }
-  .trading-tabs { gap: 22px; }
+  .trading-tabs { gap: 16px; }
 }
 @container trading (max-width: 600px) {
   .forecast-topbar { justify-content: flex-end; }
@@ -403,8 +407,8 @@
 .trading-split-layout .forecast-price-view { height:auto; min-height:0; padding:0; }
 .trading-split-layout .forecast-chart-frame { min-height:0; border:0; border-radius:0; }
 .wb-divider { display: grid; place-items: center; margin: 0 12px; cursor: row-resize; touch-action: none; }
-.wb-divider span { width: 27px; height: 3px; border-radius: 2px; background: #365660; }
-.wb-divider:is(:hover,:focus-visible) span { background: #79cbd1; }
+.wb-divider span { width: var(--app-grip-length, 30px); height: var(--app-grip-thickness, 4px); border-radius: 3px; background: color-mix(in srgb, var(--app-grip-color, #a2d6d7) 52%, transparent); }
+.wb-divider:is(:hover,:focus-visible,:active,[data-dragging]) span { background: var(--app-grip-color, #79cbd1); }
 .kronos-panel.wb-quant-full { overflow: hidden; }
 .wb-quant-full .wb-divider { user-select: none; touch-action: none; }
 .wb-quant-full .wb-results { overflow: hidden; padding-bottom: 0; }

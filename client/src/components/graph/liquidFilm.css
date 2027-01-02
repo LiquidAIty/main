@@ -6,14 +6,23 @@
   --app-text: #f5f7fa;
   --app-text-muted: #a7b0ba;
   --app-text-faint: #6f7a85;
+  --app-type-label: 11px;
+  --app-type-meta: 11.5px;
+  --app-type-body: 13px;
+  --app-type-reading: 13.5px;
+  --app-type-title: 15px;
 
   /* Edges, surfaces and motion */
   --app-surface-base: #132025;
   --app-surface-raised: #17232a;
   --app-surface-panel: #17242b;
+  --app-surface-dense: #10161b;
+  --app-surface-dense-raised: #151f24;
   --app-edge: rgb(221 167 125 / .48);
   --app-line: var(--app-edge);
   --app-line-strong: rgb(221 167 125 / .78);
+  --app-hairline: color-mix(in srgb, var(--app-line) 55%, transparent);
+  --app-hairline-strong: color-mix(in srgb, var(--app-line) 82%, transparent);
   --paper-base: #202025;
   --paper-tint: #5367B8;
   --paper-tint-strength: .1;
@@ -44,6 +53,10 @@
   --app-motion-panel: 230ms;
   --app-motion-settle: cubic-bezier(.2, .68, .18, 1);
   --app-radius-panel: 14px;
+  --app-radius-control: 8px;
+  --app-control-height: 28px;
+  --app-grip-length: 30px;
+  --app-grip-thickness: 4px;
   color-scheme: dark;
 }
 
@@ -56,9 +69,13 @@
   --app-accent-tertiary: #a7b0ba;
 }
 
-.glass-inspector-expand { position:absolute; z-index:6; right:11px; top:1px; height:18px; padding:0 5px; border:0; border-radius:5px; background:none; color:var(--app-accent-bright); font:13px/16px var(--app-font-sans); cursor:pointer; }
+.glass-inspector-expand { position:absolute; z-index:6; right:8px; top:3px; width:24px; height:24px; padding:0; border:0; border-radius:6px; background:none; color:var(--app-accent-bright); font:13px/16px var(--app-font-sans); cursor:pointer; }
 .glass-inspector-expand:focus-visible { outline:2px solid var(--app-accent-bright); outline-offset:-2px; }
-.dg-inspector-drawer-body { min-height:0; flex:1 1 auto; overflow-y:auto; overflow-x:hidden; font-family:var(--app-font-sans); text-shadow:0 1px 2px rgb(0 0 0 / .75); }
+.dg-inspector-drawer-body { min-height:0; flex:1 1 auto; overflow-y:auto; overflow-x:hidden; font-family:var(--app-font-sans); font-size:var(--app-type-meta); line-height:1.5; scrollbar-gutter:stable; text-shadow:0 1px 2px rgb(0 0 0 / .75); }
+.dg-inspector-drawer-body :where(h2,h3) { margin:0 0 6px; color:var(--app-text); font-size:var(--app-type-title); line-height:1.3; font-weight:600; letter-spacing:-.01em; }
+.dg-inspector-drawer-body :where(h4) { margin:8px 0 4px; color:var(--app-text-muted); font-size:var(--app-type-label); line-height:1.4; font-weight:600; letter-spacing:.06em; text-transform:uppercase; }
+.dg-inspector-drawer-body :where(p) { line-height:1.5; }
+.dg-inspector-drawer-body :where(button,input,select,textarea) { border-radius:6px; }
 
 /* The graph paper renders its own charcoal, right-weighted paper tint, two independent
    grid channels and edge buffer. Nothing in this substrate uses the glass coating. */
@@ -68,13 +85,29 @@
 [data-liquid-film] {
   --film-glint:linear-gradient(119deg, var(--film-reflection), transparent 21%, transparent 74%, rgb(255 255 255 / .027));
   --film-bevel:linear-gradient(152deg, var(--film-highlight), transparent 8%, transparent 92%, var(--film-edge));
-  --main-material:var(--film-glint), var(--film-chat-fill);
-  --main-filter:var(--film-chat-filter);
+  --main-material:
+    linear-gradient(142deg, rgb(255 255 255 / calc(var(--ds-glass-reflection, .58) * .06)), transparent 25%) padding-box,
+    linear-gradient(160deg,
+      rgb(var(--ds-glass-rgb, 122 75 196) / calc(var(--ds-glass-strength, .32) * .58)),
+      rgb(8 7 14 / var(--ds-glass-smoke, .58)) 56%,
+      rgb(var(--ds-film-rgb, 123 75 200) / calc(var(--ds-film-opacity, .16) * .45))) padding-box;
+  --main-filter:blur(var(--ds-glass-blur, 18px)) saturate(112%);
   --main-edge-light:var(--app-line);
   --main-reflection:none;
-  --inspector-material:var(--film-glint) padding-box, var(--film-inspector-fill) padding-box, var(--film-bevel) border-box;
+  --inspector-material:
+    linear-gradient(142deg, rgb(255 255 255 / calc(var(--ds-glass-reflection, .58) * .17)), transparent 25%) padding-box,
+    linear-gradient(150deg,
+      rgb(var(--ds-glass-rgb, 122 75 196) / var(--ds-glass-strength, .32)),
+      rgb(var(--ds-glass-rgb, 122 75 196) / calc(var(--ds-glass-strength, .32) * .78)) 58%,
+      rgb(var(--ds-glass-rgb, 122 75 196) / calc(var(--ds-glass-strength, .32) * .58))) padding-box,
+    linear-gradient(rgb(8 7 14 / var(--ds-glass-smoke, .58)),
+      rgb(8 7 14 / calc(var(--ds-glass-smoke, .58) * .91))) padding-box,
+    linear-gradient(145deg,
+      rgb(var(--ds-edge-primary-rgb, 142 98 255) / calc(var(--ds-edge-intensity, .65) * .55)),
+      transparent 38%,
+      rgb(var(--ds-edge-secondary-rgb, 232 102 206) / calc(var(--ds-edge-intensity, .65) * .42))) border-box;
   --film-illustration:rgb(12 17 21 / .27);
-  --inspector-filter:var(--film-inspector-filter);
+  --inspector-filter:blur(var(--ds-glass-blur, 18px)) saturate(112%);
   /* Paired light and shade on opposite edges suggest the displacement
      of a bevel without warping foreground glyphs or duplicating the scene. */
   --inspector-reflection:inset 0 var(--film-inspector-thickness) var(--film-edge),
@@ -88,6 +121,7 @@
   --film-question:linear-gradient(160deg,rgb(31 31 38 / .77),rgb(19 19 25 / .80));
   --film-composer:linear-gradient(160deg,rgb(23 23 29 / .78),rgb(15 15 20 / .82));
 }
+.dg-inspector-drawer-body { background-color:rgb(var(--ds-film-rgb, 123 75 200) / var(--ds-film-opacity, .16)); }
 
 /* Navigation rail, while the graph-paper and inspector surfaces consume their
    category tokens above. Cards retain their semantic outlines and only use

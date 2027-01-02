@@ -18,7 +18,6 @@ import { createPortal } from 'react-dom';
 import { SPLITTER_WIDTH } from './useAgentBuilderWorkspaceLayout';
 import { mainWallStyle } from '../../../components/graph/graphVisualTokens';
 import { WallGrip, wallTransition } from '../../../components/graph/WallGrip';
-import { OpticalPerimeter } from '../../../components/graph/OpticalPerimeter';
 import { useLiquidFilmAppearance } from '../../../components/graph/LiquidFilmSettings';
 
 type AgentBuilderWorkspaceProps = {
@@ -171,8 +170,9 @@ export default function AgentBuilderWorkspace({
               }}
             >
               {wallOpen && <span aria-hidden="true" style={{ position: 'absolute', top: '50%', left: 3,
-                width: 4, height: 30, borderRadius: 5, transform: 'translateY(-50%)', pointerEvents: 'none',
-                background: splitterActive ? 'var(--app-grip-color, #a2d6d7)' : 'rgba(255,255,255,.32)' }} />}
+                width: 4, height: 30, borderRadius: 5,
+                transform: 'translateY(-50%)', pointerEvents: 'none', opacity: splitterActive ? 1 : .55,
+                background: 'var(--ds-control-accent, #d49bff)' }} />}
             </div>
           ) : null}
           {workspaceView !== 'chat' && !wallOpen && onToggleChat && (
@@ -216,10 +216,6 @@ export default function AgentBuilderWorkspace({
             </div>
           ) : null}
           {drawer}
-          {appearance && workspaceView !== 'chat' && companionVisibleWidth > 0 ? (
-            <OpticalPerimeter left={wallOpen ? wallWidth : 0} observation={appearance.observation}
-              edgeWidth={appearance.film.edgeWidth} edgeBloom={appearance.film.edgeBloom} />
-          ) : null}
         </div>
       </div>
     </>

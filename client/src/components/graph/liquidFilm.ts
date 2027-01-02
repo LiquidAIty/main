@@ -304,6 +304,11 @@ export function themeTokens(
   const wave = (x: number) => gradientBlendAt(x, dayProgress, position, daylight);
   const wavePrimaryMask = waveMask(x => 1 - wave(x));
   const waveSecondaryMask = waveMask(wave);
+  const edgeMix = wave(1);
+  const edgeA = interpolateOKLab(primary.edgeA, secondary.edgeA, edgeMix);
+  const edgeB = interpolateOKLab(primary.edgeB, secondary.edgeB, edgeMix);
+  const edgeC = interpolateOKLab(primary.edgeC, secondary.edgeC, edgeMix);
+  const edgePullTab = interpolateOKLab(primary.pullTab, secondary.pullTab, edgeMix);
   const paperGradient = `linear-gradient(to right, ${Array.from({ length: 17 }, (_, index) => {
     const x = index / 16;
     return `${rgba(interpolateOKLab(primary.paper, secondary.paper, wave(x)), clamp01(paperOpacityAt(x) * atmosphereScale))} ${(x * 100).toFixed(1)}%`;
@@ -326,10 +331,10 @@ export function themeTokens(
     '--grid-vertical-secondary': secondary.vertical,
     '--grid-horizontal-primary': primary.horizontal,
     '--grid-horizontal-secondary': secondary.horizontal,
-    '--grid-major-vertical-primary': interpolateOKLab(primary.vertical, '#ffffff', 0.08),
-    '--grid-major-vertical-secondary': interpolateOKLab(secondary.vertical, '#ffffff', 0.08),
-    '--grid-major-horizontal-primary': interpolateOKLab(primary.horizontal, '#ffffff', 0.08),
-    '--grid-major-horizontal-secondary': interpolateOKLab(secondary.horizontal, '#ffffff', 0.08),
+    '--grid-major-vertical-primary': primary.vertical,
+    '--grid-major-vertical-secondary': secondary.vertical,
+    '--grid-major-horizontal-primary': primary.horizontal,
+    '--grid-major-horizontal-secondary': secondary.horizontal,
     '--app-grid-vertical-primary-mask': wavePrimaryMask,
     '--app-grid-vertical-secondary-mask': waveSecondaryMask,
     '--app-grid-horizontal-primary-mask': waveSecondaryMask,
@@ -341,14 +346,14 @@ export function themeTokens(
     '--grid-strength': gridStrength.toFixed(3),
     '--app-paper-fade': PAPER_FADE,
     '--app-grid-fade': GRID_FADE,
-    '--edge-color-a': palette.edgeA,
-    '--edge-color-b': palette.edgeB,
-    '--edge-color-c': palette.edgeC,
+    '--edge-color-a': edgeA,
+    '--edge-color-b': edgeB,
+    '--edge-color-c': edgeC,
     '--edge-width': film.edgeWidth.toFixed(2),
     '--edge-intensity': perimeterIntensity.toFixed(3),
     '--edge-bloom': film.edgeBloom.toFixed(1),
-    '--app-grip-color': interpolateOKLab(palette.pullTab, '#ffffff', 0.24),
-    '--app-buffer-color': rgba(palette.edgeC, clamp01(0.12 * atmosphereScale)),
+    '--app-grip-color': interpolateOKLab(edgePullTab, '#ffffff', 0.24),
+    '--app-buffer-color': rgba(edgeB, clamp01(0.24 * atmosphereScale)),
     '--app-surface-base': film.optical ? 'transparent' : BASE_CHARCOAL,
     '--app-surface-raised': film.optical ? 'rgba(23, 23, 31, 0.10)' : SURFACE_STYLES.raised,
     '--app-surface-panel': film.optical ? 'rgba(23, 23, 31, 0.16)' : SURFACE_STYLES.panel,
@@ -359,10 +364,10 @@ export function themeTokens(
     '--app-edge-gradient': `linear-gradient(${EDGE_STYLES.gradientAngle}deg, ${rgba(PERMANENT_COLORS.silverGray, neutralStrongAlpha)}, transparent 70%)`,
     '--app-workspace-background': film.optical ? 'none' : CANVAS_BASE,
     '--app-paper-wash': 'none',
-    '--app-illumination': rgba(palette.edgeA, clamp01(0.22 + optics.illuminationOpacity * 1.45 * opticalBoost)),
-    '--app-illumination-soft': rgba(palette.edgeB, clamp01(0.06 + optics.illuminationOpacity * 0.28)),
+    '--app-illumination': rgba(edgeA, clamp01(0.22 + optics.illuminationOpacity * 1.45 * opticalBoost)),
+    '--app-illumination-soft': rgba(edgeB, clamp01(0.06 + optics.illuminationOpacity * 0.28)),
     '--app-perimeter-opacity': perimeterIntensity.toFixed(3),
-    '--app-perimeter-pull': palette.pullTab,
+    '--app-perimeter-pull': edgePullTab,
     '--app-optical-brightness': opticalBoost.toFixed(2),
     '--app-film-tint-strength': optics.filmTintStrength.toFixed(3),
     '--app-reflection-strength': optics.reflectionStrength.toFixed(3),

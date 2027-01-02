@@ -27,7 +27,12 @@ import {
   type TradeJob, type TradingState, type TradingSettings, type TradingConfiguration,
 } from '../features/trading/tradingState';
 
-const DARK = { bg: '#0a0f1a', panel: '#111827', edge: '#1f2937', ink: '#e5e7eb' };
+const DARK = {
+  bg: 'var(--app-surface-dense, #10161b)',
+  panel: 'var(--app-surface-dense-raised, #151f24)',
+  edge: 'var(--app-hairline, #1f2937)',
+  ink: 'var(--app-text, #e5e7eb)',
+};
 const GREEN = '#34d399';
 const RED = '#fb7185';
 const MUTED = '#94a3b8';
@@ -370,7 +375,7 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
   const reviewExecutionId=executionId??managed?.find(item=>item.symbols.includes(market.symbol))?.executionId??
     (managed?.length===1?managed[0].executionId:undefined);
   const border = { borderColor: DARK.edge, background: DARK.panel };
-  const button: React.CSSProperties = { border: `1px solid ${DARK.edge}`, borderRadius: 8, background: '#0b1220', color: DARK.ink, padding: '6px 10px', cursor: 'pointer' };
+  const button: React.CSSProperties = { border: `1px solid ${DARK.edge}`, borderRadius: 8, background: DARK.panel, color: DARK.ink, padding: '6px 10px', cursor: 'pointer' };
   const openJob = (job: TradeJob) => { setSelectedJobId(job.jobId); setView('portfolio'); setChartOpen(true); };
   const showPortfolio = () => { setView('portfolio'); setChartOpen(false); setSelectedJobId(null); };
   const optionsMarket = `${projectId}:${deckId}:${market.symbol}`;

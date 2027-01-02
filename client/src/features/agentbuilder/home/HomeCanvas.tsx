@@ -959,7 +959,7 @@ export default function HomeCanvas({ projectId, active=true, homeVisit=0, bookRe
       .home-slide:hover,.home-slide[aria-current=true] {background:rgba(255,255,255,.09)}
       .home-slide-thumb {position:relative;display:block;width:78px;height:52px;border-radius:5px;overflow:hidden;background:#12171a;box-shadow:0 0 0 1px #ffffff20}
       [data-reading=true] .home-wiki a {cursor:pointer}
-      .home-actions .home-mode {width:auto;gap:5px;padding:0 10px;font:500 12px system-ui}
+      .home-actions .home-mode {width:auto;gap:5px;padding:0 10px;font:500 12px var(--app-font-sans,system-ui)}
       .home-tools button[aria-pressed=true] {outline:1px solid #c7d0d7}
       .home-tools [role=toolbar] {align-items:center}
       .home-tools [role=toolbar] button {height:38px;min-width:32px}
@@ -983,7 +983,7 @@ export default function HomeCanvas({ projectId, active=true, homeVisit=0, bookRe
       .home-actions button,.home-tools button {display:inline-flex;gap:8px;align-items:center;justify-content:center;
         color:inherit;width:34px;height:34px;background:none;border:none;border-radius:20px;cursor:pointer}
       .home-actions button:hover,.home-tools button:hover,.home-tools button[aria-pressed=true],.home-actions button[aria-pressed=true] {background:#b9f8ff30}
-      .home-actions .home-present {font:600 13px system-ui;width:auto;padding:0 13px 0 10px}
+      .home-actions .home-present {font:600 13px var(--app-font-sans,system-ui);width:auto;padding:0 13px 0 10px}
       [data-presenting=true] .home-actions {top:auto;bottom:10px;left:50%;transform:translateX(-50%);opacity:.68}
       [data-presenting=true] .home-actions:hover {opacity:1}
       @media (prefers-reduced-motion:reduce){.home-actions,.home-tools{transition:none}}

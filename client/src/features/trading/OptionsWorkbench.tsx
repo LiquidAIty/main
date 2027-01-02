@@ -468,7 +468,7 @@ export default function OptionsWorkbench({
           onChange={e=>onSymbolDraft(e.target.value.toUpperCase())}/></form>
         <button aria-label="Refresh chain" title={'Refresh chain · '+timestamp(readout)} onClick={()=>refresh(v=>v+1)}>↻</button>
         <span className="studio-quote-indicator" title={`${frozen||quoteBasis==='saved'?'Saved':chain?.marketStatus??'Last close'} · ${chain?.quoteFeed??'No quote'} · ${timestamp(readout)}`}>
-          {(frozen||quoteBasis==='saved'?'Saved':chain?.marketStatus??'Last close').split(' · ')[0]} · {chain?.quoteFeed??'No quote'}</span>
+          {(frozen||quoteBasis==='saved'?'Saved':chain?.marketStatus??'Last close').split(' · ')[0]}</span>
         <select aria-label="Expiration" title={selectedExpiry?selectedExpiry+(remaining!==null?' · '+remaining+'d':''):'Expiration'} value={selectedExpiry} disabled={!chain?.expirations.length} onChange={e=>{
           remember();setDraft(undefined);setHedge(undefined);setLater('');setFocusLeg(0);setIv({});setFrozen(false);setQuoteBasis('market');
           if(!strategy)setTemplate('call');onExpiry(e.target.value);

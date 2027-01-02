@@ -3,7 +3,6 @@
  * Relationship: Restores a fully docked wall or Inspector from either side or a horizontal top edge by pointer pull, click or keyboard.
  */
 import { useRef, type PointerEvent } from 'react';
-import { GRAPH_THEME, WALL_GRIP } from './graphVisualTokens';
 
 export function wallTransition(open: boolean, immediate: boolean) {
   return immediate || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -68,11 +67,12 @@ export function WallGrip({ side, label, onToggle, onPull, zIndex, caption, pull 
         width: atTop ? 52 : caption ? 28 : 18, height: atTop ? 22 : caption ? 96 : 48,
         padding: 0, display: 'grid', placeItems: 'center', cursor: 'grab',
         touchAction: 'none', userSelect: 'none', pointerEvents: 'auto', overflow: 'hidden',
-        border: WALL_GRIP.edge,
-        background: WALL_GRIP.glass,
-        color: GRAPH_THEME.drawer.inputMuted, opacity: 1,
-        backdropFilter: WALL_GRIP.filter,
-        WebkitBackdropFilter: WALL_GRIP.filter,
+        border: '1px solid rgb(var(--ds-pulltab-rgb, 184 137 255) / calc(var(--ds-pulltab-fill, .32) + .22))',
+        background: 'linear-gradient(145deg, rgb(var(--ds-pulltab-rgb, 184 137 255) / var(--ds-pulltab-fill, .32)), rgb(9 7 15 / .82) 68%)',
+        color: 'var(--app-text-muted, #a7b0ba)', opacity: 1,
+        backdropFilter: 'blur(var(--ds-pulltab-blur, 16px)) saturate(112%)',
+        WebkitBackdropFilter: 'blur(var(--ds-pulltab-blur, 16px)) saturate(112%)',
+        boxShadow: 'inset 0 1px rgb(255 255 255 / .12), 0 0 var(--ds-edge-bloom, 12px) rgb(var(--ds-pulltab-rgb, 184 137 255) / calc(var(--ds-pulltab-fill, .32) * .55))',
         ...(inline && { position: 'relative', inset: 'auto', transform: 'translateX(' + pull + 'px)', height: 26, width: 'auto', display: 'inline-flex', alignItems: 'center',
           flexDirection: atLeft ? 'row-reverse' : 'row', color: 'var(--app-accent-bright, #a2e4e3)', background: 'transparent', border: 0, boxShadow: 'none', padding: '2px 5px', gap: 7, whiteSpace: 'nowrap' }),
       }}>
@@ -80,8 +80,8 @@ export function WallGrip({ side, label, onToggle, onPull, zIndex, caption, pull 
       {caption
         ? <span style={{ writingMode: 'vertical-rl', textOrientation: 'mixed', transform: 'rotate(180deg)',
             fontSize: 10, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase',
-            color: 'rgba(190,255,250,.92)', whiteSpace: 'nowrap' }}>{caption}</span>
-        : <span aria-hidden="true" style={{ width: atTop ? 22 : 4, height: atTop ? 4 : 22, borderRadius: 4, background: WALL_GRIP.aqua }} />}
+            color: 'rgb(var(--ds-pulltab-rgb, 184 137 255) / .96)', whiteSpace: 'nowrap' }}>{caption}</span>
+        : <span aria-hidden="true" style={{ width: atTop ? 22 : 4, height: atTop ? 4 : 22, borderRadius: 4, background: 'rgb(var(--ds-pulltab-rgb, 184 137 255) / .96)' }} />}
     </button>
   );
 }

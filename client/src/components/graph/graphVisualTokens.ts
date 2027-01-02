@@ -293,7 +293,7 @@ export const mainWallStyle: CSSProperties = {
   WebkitBackdropFilter: 'var(--main-filter, blur(6px) saturate(110%))',
   boxShadow: 'var(--main-reflection, inset -1px 0 rgba(195,239,244,.08))',
   fontFamily: 'var(--app-font-sans, "Public Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif)',
-  fontSize: 14, lineHeight: '20px',
+  fontSize: 13.5, lineHeight: '20px',
 };
 
 // Deep-glass material for focused inspector shells (the "object is being inspected"

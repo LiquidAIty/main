@@ -15,7 +15,7 @@
   transform: none !important;
   color: #d9f7f2;
   background: transparent !important;
-  font-family: Inter, sans-serif;
+  font-family: var(--app-font-sans, "Public Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   font-size: 12px;
 }
 

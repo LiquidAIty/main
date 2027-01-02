@@ -133,10 +133,10 @@ describe('Lunar Bioluminescence engine', () => {
     expect(spatialWeight(0)).toBe(0);
     expect(spatialWeight(0.5)).toBe(0.5);
     expect(spatialWeight(1)).toBe(1);
-    expect(paperOpacityAt(0)).toBeCloseTo(0.02, 12);
-    expect(paperOpacityAt(1)).toBeCloseTo(0.10, 12);
-    expect(gridOpacityAt(0)).toBeCloseTo(0.12, 12);
-    expect(gridOpacityAt(1)).toBeCloseTo(0.28, 12);
+    expect(paperOpacityAt(0)).toBeCloseTo(0.05, 12);
+    expect(paperOpacityAt(1)).toBeCloseTo(0.55, 12);
+    expect(gridOpacityAt(0)).toBeCloseTo(0.20, 12);
+    expect(gridOpacityAt(1)).toBeCloseTo(0.66, 12);
     expect(perimeterWidthAt(0)).toBe(0);
     expect(perimeterWidthAt(1)).toBe(3);
     expect(perimeterOpacityAt(1)).toBeCloseTo(0.65, 12);

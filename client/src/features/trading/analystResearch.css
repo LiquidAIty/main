@@ -1,11 +1,11 @@
 /* The Analyst companion uses the existing trading surface and table treatment. */
 .analyst-research {
-  --research-bg: #10171b;
-  --research-panel: #151f24;
-  --research-line: #27363d;
-  --research-text: #e5edf0;
-  --research-muted: #9eb0b8;
-  --research-accent: #78cbd3;
+  --research-bg: var(--app-surface-dense, #10171b);
+  --research-panel: var(--app-surface-dense-raised, #151f24);
+  --research-line: var(--app-hairline, #27363d);
+  --research-text: var(--app-text, #e5edf0);
+  --research-muted: var(--app-text-muted, #9eb0b8);
+  --research-accent: var(--app-accent-bright, #78cbd3);
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -44,9 +44,9 @@
   padding: 4px 7px; color: var(--research-text); min-width: 0; font: inherit;
 }
 .analyst-research :is(button,input,select,a,summary,[tabindex]):focus-visible { outline: 2px solid var(--research-accent); outline-offset: 2px; }
-.research-tabs { display: flex; flex: none; gap: 16px; overflow-x: auto; white-space: nowrap; border-bottom: 1px solid var(--research-line); margin-bottom: 6px; }
-.research-tabs button { border-bottom: 2px solid transparent; padding: 8px 1px; color: var(--research-muted); }
-.research-tabs button[aria-current] { border-bottom-color: var(--research-accent); color: var(--research-text); }
+.research-tabs { display: flex; flex: none; gap: 22px; overflow-x: auto; white-space: nowrap; border-bottom: 1px solid var(--research-line); margin-bottom: 6px; }
+.research-tabs button { border-bottom: 2px solid transparent; padding: 10px 1px 9px; color: var(--research-muted); font-size: 13px; font-weight: 500; line-height: 1.35; }
+.research-tabs button[aria-current] { border-bottom-color: var(--research-accent); color: var(--research-text); font-weight: 600; }
 .research-chip { border: 1px solid var(--research-line); border-radius: 5px; padding: 4px 8px; color: var(--research-muted); }
 .research-chip[aria-pressed="true"] { color: var(--research-accent); border-color: #47717d; background: #173039; }
 .research-topics { flex: none; margin-bottom: 6px; }
@@ -115,6 +115,6 @@
 .research-kicker { color: var(--research-muted); font-size: 11px; }
 .analyst-research .research-plot { border:0; border-radius:0; }
 .analyst-research .research-header > div:first-child { display:none; }
-.analyst-research .research-header { justify-content:flex-end; padding:0 0 2px; }
+.analyst-research .research-header { justify-content:flex-end; padding:0 0 4px; }
 .analyst-research .research-tabs { margin-bottom:2px; }
 .analyst-research .research-table-heading { margin:4px 0 3px; }
