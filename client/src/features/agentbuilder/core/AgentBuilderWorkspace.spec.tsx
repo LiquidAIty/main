@@ -190,7 +190,7 @@ describe('AgentBuilderWorkspace shared hybrid companion layout', () => {
 
     expect(handle.textContent).toBe('');
     expect(handle.style.touchAction).toBe('none');
-    expect(handle.style.background).toBe('transparent');
+    expect(handle.hasAttribute('data-divider-glass')).toBe(true);
     expect(handle.style.position).toBe('absolute');
     expect(handle.style.left).toBe('420px');
     expect(handle.querySelector('span')?.style.height).toBe('30px');

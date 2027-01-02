@@ -19,7 +19,7 @@ function Crown({ states = inactive, clicks = {
   graphs: vi.fn(), agents: vi.fn(), home: vi.fn(), codeforest: vi.fn(),
 } }: {
   states?: Readonly<Record<CanvasHexCellKey, CanvasHexState>>;
-  clicks?: Record<CanvasHexCellKey, ReturnType<typeof vi.fn>>;
+  clicks?: Record<CanvasHexCellKey, () => void>;
 }) {
   const labels = { graphs: 'Graphs', agents: 'Agents', home: 'Project Home', codeforest: 'CodeForest' } as const;
   return <>

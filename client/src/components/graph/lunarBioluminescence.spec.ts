@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BASE_CHARCOAL, LUNAR_HARMONIES, MATERIAL_DEFAULTS, MEAN_LUNATION_DAYS, PERMANENT_COLORS, WHEEL_SECTIONS,
   daylightBlend, deriveAtmosphere, deriveMaterialTokens, deriveOpticalTokens, derivePerimeterState,
+  derivePerimeterLights, gridOpacityAt, paperOpacityAt, perimeterBloomAt, perimeterOpacityAt, perimeterWidthAt, spatialWeight,
   illuminationFromPhase, interpolateOKLab, lunarDirection, normalizePhase, phaseFromElongation,
   sampleHarmony, sampleWheelSection, wheelSectionAt, wheelSectionCenter,
 } from './lunarBioluminescence';
@@ -13,7 +14,7 @@ const channels = (hex: string) => [1, 3, 5].map(offset => parseInt(hex.slice(off
 describe('Lunar Bioluminescence engine', () => {
   it('reproduces all nine canonical anchors exactly', () => {
     expect(LUNAR_HARMONIES.map(({ name, atmosphere, film, illumination }) => [name, atmosphere, film, illumination])).toEqual([
-      ['Morpho', '#243e80', '#597add', '#b6c9f4'],
+      ['Morpho', '#5367b8', '#74417e', '#6986de'],
       ['Ultraviolet', '#392469', '#8057ca', '#c6adfa'],
       ['Orchid', '#49306f', '#b64bc9', '#f0b0e3'],
       ['Magenta Fire', '#64245c', '#d64b98', '#ffb6a1'],
@@ -126,5 +127,23 @@ describe('Lunar Bioluminescence engine', () => {
     expect(PERMANENT_COLORS).toEqual({ seaBlue: '#4fa2ad', amberOrange: '#dda77d', plantGreen: '#60d995', silverGray: '#a7b0ba' });
     const palette = JSON.stringify(LUNAR_HARMONIES);
     for (const colour of Object.values(PERMANENT_COLORS)) expect(palette).not.toContain(colour);
+  });
+
+  it('tapers the right-weighted paper, two grid channels and optical contour continuously to zero at chat', () => {
+    expect(spatialWeight(0)).toBe(0);
+    expect(spatialWeight(0.5)).toBe(0.5);
+    expect(spatialWeight(1)).toBe(1);
+    expect(paperOpacityAt(0)).toBeCloseTo(0.02, 12);
+    expect(paperOpacityAt(1)).toBeCloseTo(0.10, 12);
+    expect(gridOpacityAt(0)).toBeCloseTo(0.12, 12);
+    expect(gridOpacityAt(1)).toBeCloseTo(0.28, 12);
+    expect(perimeterWidthAt(0)).toBe(0);
+    expect(perimeterWidthAt(1)).toBe(3);
+    expect(perimeterOpacityAt(1)).toBeCloseTo(0.65, 12);
+    expect(perimeterBloomAt(1)).toBe(12);
+    const dawn = derivePerimeterLights(0.25, 1000, 600);
+    expect([dawn.a.x, dawn.a.y, dawn.b.x, dawn.b.y]).toEqual([0, 0, 0, 600]);
+    const dusk = derivePerimeterLights(0.75, 1000, 600);
+    expect([dusk.a.x, dusk.a.y, dusk.b.x, dusk.b.y]).toEqual([1000, 300, 1000, 300]);
   });
 });

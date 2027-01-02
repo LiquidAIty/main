@@ -18,6 +18,8 @@ import { createPortal } from 'react-dom';
 import { SPLITTER_WIDTH } from './useAgentBuilderWorkspaceLayout';
 import { mainWallStyle } from '../../../components/graph/graphVisualTokens';
 import { WallGrip, wallTransition } from '../../../components/graph/WallGrip';
+import { OpticalPerimeter } from '../../../components/graph/OpticalPerimeter';
+import { useLiquidFilmAppearance } from '../../../components/graph/LiquidFilmSettings';
 
 type AgentBuilderWorkspaceProps = {
   rail: ReactNode;
@@ -67,6 +69,7 @@ export default function AgentBuilderWorkspace({
   drawer,
 }: AgentBuilderWorkspaceProps) {
   const railSlot = document.getElementById('project-rail');
+  const appearance = useLiquidFilmAppearance();
   const companionUnderMain = companionOverlayWidth > 0;
   const [pull, setPull] = useState(0);
   const wallOpen = chatPanelWidth > 0;
@@ -140,6 +143,7 @@ export default function AgentBuilderWorkspace({
           {workspaceView !== 'chat' ? (
             <div
               data-testid="workspace-chat-resize-handle"
+              data-divider-glass=""
               aria-label="Resize chat panel"
               title={chatPanelWidth ? "Drag to resize · double-click to retract chat" : "Pull right or double-click to restore chat"}
               role="separator"
@@ -162,12 +166,13 @@ export default function AgentBuilderWorkspace({
                 visibility: wallOpen ? 'visible' : 'hidden',
                 zIndex: 3, touchAction: 'none', userSelect: 'none',
                 boxSizing: 'border-box',
-                background: 'transparent', outlineOffset: -2,
+                boxShadow: 'inset 1px 0 var(--film-edge, transparent), inset -1px 0 var(--film-edge, transparent)',
+                outlineOffset: -2,
               }}
             >
               {wallOpen && <span aria-hidden="true" style={{ position: 'absolute', top: '50%', left: 3,
                 width: 4, height: 30, borderRadius: 5, transform: 'translateY(-50%)', pointerEvents: 'none',
-                background: splitterActive ? '#a2d6d7' : 'rgba(255,255,255,.32)' }} />}
+                background: splitterActive ? 'var(--app-grip-color, #a2d6d7)' : 'rgba(255,255,255,.32)' }} />}
             </div>
           ) : null}
           {workspaceView !== 'chat' && !wallOpen && onToggleChat && (
@@ -183,6 +188,7 @@ export default function AgentBuilderWorkspace({
               data-companion-overlay-width={companionOverlayWidth}
               data-companion-viewport-width={companionViewportWidth}
               data-companion-visible-width={companionVisibleWidth}
+              data-chat-open={wallOpen ? 'true' : undefined}
               className="h-full flex-1 min-w-0 relative"
               style={{ minWidth: 0, overflow: 'visible', zIndex: 0 }}
             >
@@ -201,6 +207,7 @@ export default function AgentBuilderWorkspace({
                   width: companionViewportWidth,
                   minWidth: companionContentMinWidth,
                   '--main-edge': wallOpen ? `${wallWidth}px` : '0px',
+                  '--app-canvas-origin': workspaceView === 'knowledge' ? `${wallWidth}px` : `${companionOverlayWidth}px`,
                 } as CSSProperties}
               >
                 {home && <div hidden={workspaceView!=='home'} style={{position:'absolute',inset:0}}>{home}</div>}
@@ -209,6 +216,10 @@ export default function AgentBuilderWorkspace({
             </div>
           ) : null}
           {drawer}
+          {appearance && workspaceView !== 'chat' && companionVisibleWidth > 0 ? (
+            <OpticalPerimeter left={wallOpen ? wallWidth : 0} observation={appearance.observation}
+              edgeWidth={appearance.film.edgeWidth} edgeBloom={appearance.film.edgeBloom} />
+          ) : null}
         </div>
       </div>
     </>

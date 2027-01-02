@@ -66,34 +66,37 @@ it('emits three-colour material tokens with independent lunar and daylight input
   expect(tokens['--app-film']).toBe(sample.film);
   expect(tokens['--app-illumination-color']).toBe(sample.illumination);
   expect(tokens['--app-atmosphere']).not.toBe(themeTokens({ mode: 'locked', position: 0.1 })['--app-atmosphere']);
-  expect(tokens['--app-grid-rgb']).toMatch(/^\d+ \d+ \d+$/);
+  expect(tokens['--grid-vertical-color']).toMatch(/^#[\da-f]{6}$/);
+  expect(tokens['--grid-horizontal-color']).toMatch(/^#[\da-f]{6}$/);
+  expect(tokens['--grid-vertical-color']).not.toBe(tokens['--grid-horizontal-color']);
+  expect(tokens['--paper-base']).toBe('#202025');
   expect(tokens['--app-edge-gradient']).toContain('rgb(');
   expect(tokens['--app-graph-relationship']).toBeUndefined();
   const day = themeTokens(manual, { ...observation, daylight: 1, illumination: 0 });
   const night = themeTokens(manual, { ...observation, daylight: 0, illumination: 1 });
   expect(night['--app-surface-base']).toBe(day['--app-surface-base']);
   expect(day['--app-surface-base']).toBe('#17171f');
-  expect(night['--app-workspace-background']).not.toBe(day['--app-workspace-background']);
-  expect(Number(night['--app-perimeter-opacity'])).toBeGreaterThan(Number(day['--app-perimeter-opacity']));
-  expect(Number(night['--app-frost-opacity'])).toBeGreaterThan(Number(day['--app-frost-opacity']));
+  expect(day['--app-workspace-background']).toBe('#202025');
+  expect(Number(night['--edge-intensity'])).toBeGreaterThan(Number(day['--edge-intensity']));
+  expect(Number(night['--paper-tint-strength'])).toBeGreaterThan(Number(day['--paper-tint-strength']));
 });
 
 it('changes film tint and optical blur without touching permanent accents', () => {
   const normal = filmTokens(defaultFilm, manual) as Record<string, string>;
   const opticalFilm = filmTokens({ ...defaultFilm, optical: true }, manual) as Record<string, string>;
   expect([normal['--film-canvas-filter'], normal['--film-chat-filter'], normal['--film-inspector-filter']])
-    .toEqual(['blur(2.10px) saturate(112%)', 'blur(3.00px) saturate(112%)', 'blur(3.00px) saturate(112%)']);
+    .toEqual(['blur(5.60px) saturate(112%)', 'blur(8.00px) saturate(112%)', 'blur(8.00px) saturate(112%)']);
   expect(opticalFilm['--film-inspector-filter']).toBe('saturate(112%)');
   expect(opticalFilm['--film-chat-fill']).not.toBe(normal['--film-chat-fill']);
   expect(opticalFilm['--film-highlight']).not.toBe(normal['--film-highlight']);
   expect(normal['--film-chat-thickness']).toBe('1.35px');
   expect(normal['--film-inspector-fill']).not.toBe(normal['--film-chat-fill']);
-  expect(normal['--film-chat-fill']).toContain('rgb(23 23 31');
-  expect(normal['--film-chat-fill']).toContain('/ 0.750)');
-  expect(normal['--film-inspector-fill']).toContain('/ 0.750)');
-  expect(normal['--film-graph-fill']).toMatch(/^rgb\(/);
-  expect(themeTokens(manual, undefined, { ...defaultFilm, atmosphereIntensity: 0 })['--app-workspace-background'])
-    .not.toBe(themeTokens(manual, undefined, defaultFilm)['--app-workspace-background']);
+  expect(normal['--film-chat-fill']).toContain('rgb(14 14 18');
+  expect(normal['--film-chat-fill']).toContain('/ 0.820)');
+  expect(normal['--film-inspector-fill']).toContain('/ 0.820)');
+  expect(normal['--film-graph-fill']).toBe('transparent');
+  expect(themeTokens(manual, undefined, { ...defaultFilm, atmosphereIntensity: 0 })['--paper-tint-strength'])
+    .toBe('0.000');
 });
 
 it('applies per-Project changes live without remounting children, then persists and resets both stores', async () => {
@@ -156,17 +159,15 @@ it('follows continuous phase only in Lunar mode and resolves the same state for 
 
 it('keeps ambient perimeter and optical rules static, scoped and reduced-motion safe', () => {
   expect(filmCss).toContain('.film-perimeter');
-  expect(filmCss).toContain('@property --app-clock-x');
-  expect(filmCss).toContain('transition:--app-clock-x var(--app-clock-duration, 120000ms) linear');
-  expect(filmCss).toContain('mask-composite:exclude');
-  expect(filmCss).toContain('.film-frost');
+  expect(filmCss).toContain('transition:transform var(--app-clock-duration, 120000ms) linear');
+  expect(filmCss).not.toContain('@property --app-clock-x');
+  expect(filmCss).not.toContain('.film-frost');
   expect(filmCss).toContain('[data-optical="on"]');
-  expect(filmCss).toContain('[data-optical="on"] .graph-paper-background::after { backdrop-filter:none;');
   expect(filmCss).toContain('[data-agent-activity="running"] [data-film-edge]::after');
   expect(filmCss).toContain('animation:app-edge-sweep 7.5s linear infinite');
   expect(filmCss).toContain('@media (prefers-reduced-motion:reduce)');
   expect(filmCss).toContain('[data-film-edge]::after { display:none !important; animation:none !important; }');
-  expect(filmCss).toContain('.film-perimeter, .film-frost { display:none !important; }');
+  expect(filmCss).toContain('.film-perimeter { display:none !important; }');
   expect(filmCss).toContain('--main-material:var(--film-glint), var(--film-chat-fill);');
   expect(filmCss).toContain('--main-reflection:none;');
   expect(filmCss).toContain('--film-composer:');

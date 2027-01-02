@@ -11,7 +11,7 @@ import { GRAPH_WORKSPACE, getGraphMajorGridGap } from './graphWorkspaceContract'
 import { GRAPH_THEME, graphControlButtonStyle, graphControlStackStyle } from './graphVisualTokens';
 
 export function GraphPaperBackground({ zIndex = 0, viewport = { x: 0, y: 0, zoom: 1 },
-  background = 'var(--app-graph-paper, #0b0e12)', intensity = 100 }: {
+  background = 'var(--app-graph-paper, #202025)', intensity = 100 }: {
   zIndex?: number;
   viewport?: { x: number; y: number; zoom: number };
   background?: string;
@@ -19,10 +19,32 @@ export function GraphPaperBackground({ zIndex = 0, viewport = { x: 0, y: 0, zoom
 }) {
   const majorGap = getGraphMajorGridGap() * viewport.zoom;
   const minorGap = GRAPH_WORKSPACE.worldGridGap * viewport.zoom;
-  const lineWidth = GRAPH_THEME.graphPaper.lineWidth * viewport.zoom;
+  const minorWidth = GRAPH_THEME.graphPaper.lineWidth * viewport.zoom;
+  const majorWidth = 1.25 * viewport.zoom;
   const strength = Math.max(0, Math.min(100, intensity)) / 100;
-  const minor = `rgb(var(--app-grid-rgb, 167 176 186) / ${GRAPH_THEME.graphPaper.minorOpacity * strength})`;
-  const major = `rgb(var(--app-grid-rgb, 167 176 186) / ${GRAPH_THEME.graphPaper.majorOpacity * strength})`;
+  const originMask = {
+    maskImage: 'var(--app-grid-fade)', WebkitMaskImage: 'var(--app-grid-fade)',
+    maskSize: 'calc(100% - var(--app-canvas-origin, 0px)) 100%',
+    WebkitMaskSize: 'calc(100% - var(--app-canvas-origin, 0px)) 100%',
+    maskPosition: 'var(--app-canvas-origin, 0px) 0',
+    WebkitMaskPosition: 'var(--app-canvas-origin, 0px) 0',
+    maskRepeat: 'no-repeat', WebkitMaskRepeat: 'no-repeat',
+  } as CSSProperties;
+  const paperMask = {
+    ...originMask, maskImage: 'var(--app-paper-fade)', WebkitMaskImage: 'var(--app-paper-fade)',
+  };
+  const gridBase: CSSProperties = {
+    position: 'absolute', inset: 0, pointerEvents: 'none',
+    backgroundPosition: `${viewport.x}px ${viewport.y}px`,
+  };
+  const axis = (direction: 'horizontal' | 'vertical', minor: string, major: string): CSSProperties => ({
+    ...gridBase, ...originMask,
+    backgroundImage: [
+      `linear-gradient(${direction === 'vertical' ? 'to right' : 'to bottom'}, ${minor} 0 ${minorWidth}px, transparent ${minorWidth}px)`,
+      `linear-gradient(${direction === 'vertical' ? 'to right' : 'to bottom'}, ${major} 0 ${majorWidth}px, transparent ${majorWidth}px)`,
+    ].join(','),
+    backgroundSize: `${minorGap}px ${minorGap}px, ${majorGap}px ${majorGap}px`,
+  });
   return (
     <div
       aria-hidden="true"
@@ -34,23 +56,25 @@ export function GraphPaperBackground({ zIndex = 0, viewport = { x: 0, y: 0, zoom
         zIndex,
         pointerEvents: 'none',
         backgroundColor: background,
-        backgroundImage: [
-          `linear-gradient(to right, ${minor} ${lineWidth}px, transparent ${lineWidth}px)`,
-          `linear-gradient(to bottom, ${minor} ${lineWidth}px, transparent ${lineWidth}px)`,
-          `linear-gradient(to right, ${major} ${lineWidth}px, transparent ${lineWidth}px)`,
-          `linear-gradient(to bottom, ${major} ${lineWidth}px, transparent ${lineWidth}px)`,
-          `var(--app-paper-wash, ${GRAPH_THEME.background.agentSurface})`,
-        ].join(','),
-        backgroundSize: [
-          `${minorGap}px ${minorGap}px`,
-          `${minorGap}px ${minorGap}px`,
-          `${majorGap}px ${majorGap}px`,
-          `${majorGap}px ${majorGap}px`,
-          'auto, auto, auto',
-        ].join(','),
-        backgroundPosition: [...Array(4).fill(`${viewport.x}px ${viewport.y}px`), '0 0, 0 0, 0 0'].join(','),
       }}
-    />
+    >
+      <div aria-hidden="true" style={{
+        ...gridBase, ...paperMask, backgroundColor: 'var(--paper-tint, #5367B8)',
+        opacity: `calc(var(--paper-tint-strength, 0.1) * ${strength})`,
+      }} />
+      <div aria-hidden="true" className="graph-paper-grid graph-paper-grid--vertical" style={{
+        ...axis('vertical', 'var(--grid-vertical-color, #727FC0)', 'var(--grid-major-vertical, #727FC0)'),
+        opacity: `calc(var(--grid-vertical-opacity, 0.28) * ${strength})`,
+      }} />
+      <div aria-hidden="true" className="graph-paper-grid graph-paper-grid--horizontal" style={{
+        ...axis('horizontal', 'var(--grid-horizontal-color, #A65A98)', 'var(--grid-major-horizontal, #A65A98)'),
+        opacity: `calc(var(--grid-horizontal-opacity, 0.28) * ${strength})`,
+      }} />
+      <div aria-hidden="true" style={{
+        position: 'absolute', inset: '0 0 0 auto', zIndex: 1, width: 'clamp(24px, 3.2vw, 48px)',
+        pointerEvents: 'none', background: 'linear-gradient(to right, transparent, var(--app-buffer-color, rgba(137,105,210,0.1)))',
+      }} />
+    </div>
   );
 }
 

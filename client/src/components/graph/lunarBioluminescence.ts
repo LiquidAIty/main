@@ -11,8 +11,14 @@ export const PERMANENT_COLORS = Object.freeze({
   silverGray: '#a7b0ba',
 });
 
-export const LUNAR_HARMONIES = Object.freeze([
-  Object.freeze({ name: 'Morpho', atmosphere: '#243e80', film: '#597add', illumination: '#b6c9f4' }),
+export const CANVAS_BASE = '#202025';
+export const INITIAL_PALETTE = Object.freeze({
+  paperTint: '#5367B8', vertical: '#727FC0', horizontal: '#A65A98', glass: '#74417E',
+  edgeA: '#6986DE', edgeB: '#BC62BD', edgeC: '#8969D2',
+});
+
+const BASE_HARMONIES = Object.freeze([
+  Object.freeze({ name: 'Morpho', atmosphere: '#5367b8', film: '#74417e', illumination: '#6986de' }),
   Object.freeze({ name: 'Ultraviolet', atmosphere: '#392469', film: '#8057ca', illumination: '#c6adfa' }),
   Object.freeze({ name: 'Orchid', atmosphere: '#49306f', film: '#b64bc9', illumination: '#f0b0e3' }),
   Object.freeze({ name: 'Magenta Fire', atmosphere: '#64245c', film: '#d64b98', illumination: '#ffb6a1' }),
@@ -24,7 +30,7 @@ export const LUNAR_HARMONIES = Object.freeze([
 ] as const);
 
 export const WHEEL_SECTIONS = 29;
-export const WHEEL_ANCHORS = LUNAR_HARMONIES.length;
+export const WHEEL_ANCHORS = BASE_HARMONIES.length;
 export const WHEEL_SECTION_DEGREES = 360 / WHEEL_SECTIONS;
 export const WHEEL_ANCHOR_DEGREES = 360 / WHEEL_ANCHORS;
 export const MEAN_LUNATION_DAYS = 29.53059;
@@ -63,6 +69,10 @@ export type HarmonySample = {
   atmosphere: string;
   film: string;
   illumination: string;
+  vertical: string;
+  horizontal: string;
+  perimeterB: string;
+  perimeterC: string;
 };
 
 export type WheelSectionSample = HarmonySample & { section: number; displaySection: number };
@@ -103,6 +113,19 @@ export function smoothstep(value: number): number {
   const t = clamp01(value);
   return t * t * (3 - 2 * t);
 }
+
+/** Horizontal position on the visible canvas: 0 at its left boundary, 1 at the application's right edge. */
+export function spatialWeight(x: number): number {
+  const t = clamp01(x);
+  return t * t * (3 - 2 * t);
+}
+
+export const paperOpacityAt = (x: number) => 0.02 + 0.08 * spatialWeight(x);
+export const gridOpacityAt = (x: number) => 0.12 + 0.16 * spatialWeight(x);
+export const perimeterWidthAt = (x: number, maximum = 3) => maximum * spatialWeight(x);
+export const perimeterOpacityAt = (x: number) => 0.65 * spatialWeight(x);
+export const perimeterBloomAt = (x: number, maximum = 12) => maximum * spatialWeight(x);
+export const daylightAtmosphereScale = (daylight: number) => 0.75 + 0.25 * (1 - clamp01(daylight));
 
 export function daylightBlend(state: DaylightState): number {
   if (!state.eclipse) return state.day ? 1 : 0;
@@ -164,6 +187,20 @@ export function interpolateOKLab(from: string, to: string, mix: number): string 
   return oklabToHex(a.map((value, index) => value + (b[index] - value) * mix) as [number, number, number]);
 }
 
+/** The nine lunar harmony anchors extended with independent paper, glass and optical channels. */
+export const LUNAR_HARMONIES = Object.freeze(BASE_HARMONIES.map((anchor, index) => index === 0
+  ? Object.freeze({
+    ...anchor, vertical: INITIAL_PALETTE.vertical, horizontal: INITIAL_PALETTE.horizontal,
+    perimeterB: INITIAL_PALETTE.edgeB, perimeterC: INITIAL_PALETTE.edgeC,
+  })
+  : Object.freeze({
+    ...anchor,
+    vertical: interpolateOKLab(anchor.atmosphere, anchor.illumination, 0.55),
+    horizontal: interpolateOKLab(anchor.film, anchor.illumination, 0.45),
+    perimeterB: interpolateOKLab(anchor.film, anchor.illumination, 0.35),
+    perimeterC: interpolateOKLab(anchor.atmosphere, anchor.illumination, 0.50),
+  })));
+
 /** One full turn of the nine anchors. Continuous; no snapping at palette boundaries. */
 export function sampleHarmony(position: number): HarmonySample {
   const normalized = normalizePhase(position);
@@ -176,13 +213,18 @@ export function sampleHarmony(position: number): HarmonySample {
   const a = LUNAR_HARMONIES[anchorIndex], b = LUNAR_HARMONIES[nextAnchor];
   if (mix === 0) {
     return { position: normalized, name: a.name, nextName: b.name, anchorIndex, nextIndex: nextAnchor, mix,
-      atmosphere: a.atmosphere, film: a.film, illumination: a.illumination };
+      atmosphere: a.atmosphere, film: a.film, illumination: a.illumination,
+      vertical: a.vertical, horizontal: a.horizontal, perimeterB: a.perimeterB, perimeterC: a.perimeterC };
   }
   return {
     position: normalized, name: a.name, nextName: b.name, anchorIndex, nextIndex: nextAnchor, mix,
     atmosphere: interpolateOKLab(a.atmosphere, b.atmosphere, mix),
     film: interpolateOKLab(a.film, b.film, mix),
     illumination: interpolateOKLab(a.illumination, b.illumination, mix),
+    vertical: interpolateOKLab(a.vertical, b.vertical, mix),
+    horizontal: interpolateOKLab(a.horizontal, b.horizontal, mix),
+    perimeterB: interpolateOKLab(a.perimeterB, b.perimeterB, mix),
+    perimeterC: interpolateOKLab(a.perimeterC, b.perimeterC, mix),
   };
 }
 
@@ -309,4 +351,28 @@ export function derivePerimeterState(
     remaining -= segment.length;
   }
   return { progress, pathProgress, distance: pathProgress * perimeter, perimeter, x: point[0], y: point[1] };
+}
+
+/** Point on the three-sided optical contour, measured from its upper-left end around the right edge to its lower-left end. */
+export function perimeterPointAt(progress: number, width: number, height: number) {
+  const w = Math.max(0, width), h = Math.max(0, height);
+  const total = 2 * w + h;
+  let distance = normalizePhase(progress) * total;
+  if (distance <= w) return { x: distance, y: 0, edge: 'top' as const, distance };
+  distance -= w;
+  if (distance <= h) return { x: w, y: distance, edge: 'right' as const, distance: w + distance };
+  distance -= h;
+  return { x: w - distance, y: h, edge: 'bottom' as const, distance: w + h + distance };
+}
+
+/**
+ * Two slow lights start at the upper and lower chat boundary at dawn,
+ * approach the right side together at dusk, and return to chat by next dawn.
+ */
+export function derivePerimeterLights(dayProgress: number, width: number, height: number) {
+  const progress = normalizePhase(dayProgress);
+  const travel = normalizePhase(progress - 0.25);
+  const a = perimeterPointAt(travel, width, height);
+  const b = perimeterPointAt(1 - travel, width, height);
+  return { progress, travel, a, b };
 }

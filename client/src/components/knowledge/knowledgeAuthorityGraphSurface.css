@@ -62,6 +62,16 @@
 .knowledge-range-track input::-moz-range-thumb { width:18px; height:12px; border:1px solid var(--grip-aqua); border-radius:5px; background:linear-gradient(var(--grip-aqua) 0 0) center / 10px 3px no-repeat,var(--grip-glass); pointer-events:auto; cursor:ns-resize; }
 .knowledge-range-track input:focus-visible { outline:none; z-index:2; }
 .knowledge-range-track input:focus-visible::-webkit-slider-thumb { outline:2px solid #c1e6e9; outline-offset:2px; }
+/* With the chat wall open the existing two-handle range docks flush to its glass,
+   without covering the independent resize handle. With chat collapsed it stays
+   in the left canvas control lane at the existing offset. */
+[data-chat-open] .knowledge-authority-canvas > .knowledge-range {
+  left:calc(var(--main-edge,0px) + 1px);
+  border-left:0;
+  border-radius:0 7px 7px 0;
+  box-shadow:inset 1px 0 var(--film-edge, transparent);
+}
+[data-chat-open] .knowledge-authority-canvas .knowledge-viewport-tools { left:calc(var(--main-edge,0px) + 1px); }
 .knowledge-authority-empty { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; padding:20px; color:#7a7a8c; pointer-events:none; }
 .knowledge-authority-controls { width:100%; min-width:0; display:flex; flex-direction:column; gap:9px; font-size:12px; line-height:17px;
   --code-text:color-mix(in srgb, var(--code-green) 45%, white);

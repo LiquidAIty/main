@@ -36,7 +36,7 @@ export const AGENT_CONTROL_COLORS = Object.freeze({
 // Main and Inspector handles, the range and the compass use the same compact control material.
 export const WALL_GRIP = Object.freeze({
   glass: 'var(--paper-tools, rgba(34,36,38,.8))', edge: 'var(--paper-edge, 1px solid rgba(225,232,235,.18))',
-  aqua: '#a9d1cf', filter: 'var(--paper-filter, blur(4px))',
+  aqua: 'var(--app-grip-color, #a9d1cf)', filter: 'var(--paper-filter, blur(4px))',
 });
 export const wallControlStyle = {
   '--grip-glass': WALL_GRIP.glass, '--grip-edge': WALL_GRIP.edge,
