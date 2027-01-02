@@ -1,7 +1,7 @@
 # Entity: Trading
 # Relationship: Measures the saved research universe and public activity leaders against matched sessions for Hedger’s Jev screen.
 
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from math import log
 from statistics import mean, stdev
 from urllib.error import URLError
@@ -9,6 +9,7 @@ from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
 from app.python_models import alpaca_market_data as market
+from app.application_tool_error import ApplicationToolError
 from app.python_models.edgar_filing_reads import TICKERS, _CONTACT, _fetch, _read_json
 from app.python_models.provider_config import sec_edgar_user_agent
 
@@ -23,7 +24,7 @@ def _completed_bars(creds, symbols, now):
     day = local.date()+timedelta(days=int(local.hour>=20))
     params = {
         "timeframe": "1Day", "feed": "iex", "adjustment": "split", "sort": "asc",
-        "start": (day - timedelta(days=66)).isoformat(), "end": day.isoformat(), "limit": 10000,
+        "start": (day - timedelta(days=210)).isoformat(), "end": day.isoformat(), "limit": 10000,
     }
     bars, incomplete = {}, []
     for offset in range(0, len(symbols), 64):
@@ -137,6 +138,58 @@ def _atr(rows):
     return mean(changes) if len(changes)==14 and any(changes) else None
 
 
+def _technical_measures(rows, cutoff):
+    """Daily/weekly context from the same completed bars, never newer observations."""
+    ordered = sorted((row for row in rows if isinstance(row, dict)
+                      and isinstance(row.get("t"), str) and row["t"][:10] <= cutoff),
+                     key=lambda row: row["t"])
+    closes, highs, lows, volumes, days = [], [], [], [], []
+    for row in ordered:
+        values = [market._as_float(row.get(key)) for key in ("o", "h", "l", "c", "v")]
+        if any(value is None for value in values) or values[2] <= 0 or values[1] < values[2]:
+            continue
+        opening, high, low, close, volume = values
+        highs.append(high); lows.append(low); closes.append(close); volumes.append(volume)
+        try:
+            days.append(date.fromisoformat(row["t"][:10]))
+        except ValueError:
+            return {}
+    if len(closes) < 15:
+        return {}
+    result = {"lastPrice": closes[-1]}
+    if len(closes) >= 20:
+        result["sma20"] = mean(closes[-20:])
+    if len(closes) >= 50:
+        result["sma50"] = mean(closes[-50:])
+    result["averageDailyRangePercent"] = 100 * mean((high-low) / close for high, low, close in
+        zip(highs[-14:], lows[-14:], closes[-14:])) if closes[-1] else None
+    if len(closes) >= 21:
+        prior_high = max(highs[-21:-1])
+        prior_low = min(lows[-21:-1])
+        if prior_high > 0:
+            result["breakoutDistance"] = closes[-1] / prior_high - 1
+        if prior_low > 0:
+            result["breakdownDistance"] = closes[-1] / prior_low - 1
+    true_ranges = []
+    for index in range(1, len(closes)):
+        true_ranges.append(max(highs[index]-lows[index], abs(highs[index]-closes[index-1]),
+                               abs(lows[index]-closes[index-1])))
+    if len(true_ranges) >= 20:
+        atr5, atr20 = mean(true_ranges[-5:]), mean(true_ranges[-20:])
+        result.update(atr5=atr5, atr20=atr20)
+        if atr20 > 0:
+            result["atrContractionRatio"] = atr5 / atr20
+    weeks = {}
+    for day, close in zip(days, closes):
+        weeks[day.isocalendar()[:2]] = close
+    weekly = [weeks[key] for key in sorted(weeks)]
+    if len(weekly) >= 10:
+        weekly_sma = mean(weekly[-10:])
+        result.update(weeklyClose=weekly[-1], weeklySma10=weekly_sma,
+                      weeklySma10Prior=mean(weekly[-15:-5]) if len(weekly) >= 15 else None)
+    return result
+
+
 def _measure(rows, dates, benchmark):
     by_date = {row["t"][:10]: row for row in rows}
     if any(day not in by_date for day in dates):
@@ -155,7 +208,7 @@ def _measure(rows, dates, benchmark):
     opening=market._as_float(by_date[dates[-1]].get("o"))
     vw=market._as_float(by_date[dates[-1]].get("vw"))
     index_move=benchmark.get("moveATR")
-    return {
+    metrics = {
         "volume":volume[-1], "dollarVolume":vw*volume[-1] if vw else None,
         "gapPercent":100*(opening/close[-2]-1) if opening else None,
         "atr14":atr, "atrPercent":100*atr/close[-2] if atr else None, "moveATR":move,
@@ -169,9 +222,13 @@ def _measure(rows, dates, benchmark):
         "realizedDailyVolatility": stdev(returns[-20:]),
         "dailyVolatilityChange": stdev(returns[-5:]) - stdev(returns[-25:-5]),
     }
+    metrics["swingMetrics"] = _technical_measures(rows, dates[-1])
+    return metrics
 
 
-def discover_stocks(benchmark, now=None, *, watched=()):
+def discover_stocks(benchmark, now=None, *, watched=(), methodology='jev', swing=None, focus=None):
+    if methodology not in {"jev", "swing", "combined"}:
+        raise ApplicationToolError("methodology_invalid")
     now = now or datetime.now(timezone.utc)
     benchmark = market._validated_symbol(market.AlpacaInstrumentRef(benchmark))
     result = {"kind": "stock_discovery", "benchmark": benchmark, "timeframe": "1Day", "horizon": 20,
@@ -200,6 +257,8 @@ def discover_stocks(benchmark, now=None, *, watched=()):
     for ticker in watched:
         if ticker!=benchmark:
             seeds.setdefault(ticker,[]).append("project")
+    if focus is not None:
+        seeds = {ticker: ["requested"] for ticker in focus if ticker != benchmark}
     coverage["seeds"] = len(seeds)
     if not seeds:
         return {**result, "status": "no_candidates"}
@@ -219,9 +278,11 @@ def discover_stocks(benchmark, now=None, *, watched=()):
     for symbol, discovered_by in seeds.items():
         metrics = _measure(bars.get(symbol, ()), days, relative)
         if metrics:
+            swing_metrics = metrics.pop("swingMetrics", {})
             candidates.append({"symbol": symbol, "status": "complete", "cutoff": baseline[-1]["t"],
                                "discoveredBy": discovered_by, "marketData": {"feed": "iex"},
-                               "history": metrics.pop("history"), "discovery": metrics})
+                               "history": metrics.pop("history"), "discovery": metrics,
+                               "swingMetrics": swing_metrics})
     coverage["measured"] = len(candidates)
     # Relative return orders the observed screen. Volume and volatility remain inspectable measurements.
     candidates.sort(key=lambda row: (-row["discovery"]["relative20"], -row["discovery"]["relative5"], row["symbol"]))
@@ -253,6 +314,64 @@ def discover_stocks(benchmark, now=None, *, watched=()):
     coverage['projectSymbols']=list(watched)
     coverage['unmeasuredProjectSymbols']=sorted(set(watched)-set(observed)-{benchmark})
     coverage['limitations']='IEX activity is venue-specific. Latest spread is timestamped research only. Float requires separate issuer evidence.'
+    if methodology in {"swing", "combined"}:
+        from app.python_models.swing_screener import (
+            assess_swing, attach_company_metadata, normalize_swing_config, rank_swing,
+        )
+        from app.python_models.trading_market_evidence import option_chain
+
+        config = normalize_swing_config(swing)
+        assessed = assess_swing(candidates, config)
+        passed = sorted((row for row in assessed if row["swing"]["eligible"]),
+                        key=lambda row: (-row["swing"]["score"], row["symbol"]))
+        pond = max(12, config["diversification"]["maxCandidates"] * 3)
+        pool = passed[:pond]
+        if pool:
+            attach_company_metadata(pool, date.fromisoformat(days[-1]))
+
+        def option_check(row):
+            close = market._as_float((row.get("swingMetrics") or {}).get("lastPrice"))
+            if close is None:
+                return {"status": "unavailable", "reason": "close_unavailable"}
+            chain = option_chain(row["symbol"], close, date.fromisoformat(days[-1]))
+            contracts = chain.get("contracts") or []
+            interest = sum(int(item["openInterest"]) for item in contracts
+                           if isinstance(item, dict) and type(item.get("openInterest")) is int)
+            return {"status": chain.get("status"), "expiry": chain.get("expiry"),
+                    "contractCount": len(contracts), "totalOpenInterest": interest,
+                    "reason": chain.get("reason")}
+
+        ranked = rank_swing(pool, config, option_check) if pool else {
+            "candidates": [], "shortlist": [], "methodology": {
+                "name": methodology, "version": "swing-v1", "timeframe": config["timeframe"],
+                "direction": config["direction"], "weights": dict(config["weights"]),
+                "filters": dict(config["filters"]), "targets": dict(config["targets"]),
+                "diversification": dict(config["diversification"]), "options": dict(config["options"]),
+                "ranked": 0, "eligible": 0, "measured": len(assessed), "rejected": len(assessed),
+            }}
+        if methodology == "combined":
+            rows = [row for row in ranked["candidates"] if row["swing"].get("rank") is not None]
+            values = sorted(row["discovery"]["relative20"] for row in pool
+                            if row.get("discovery", {}).get("relative20") is not None)
+            for row in rows:
+                value = row["discovery"].get("relative20")
+                relative_rank = 100 * (values.index(value) + 1) / len(values) if values and value is not None else 0
+                row["swing"]["combinedScore"] = round((row["swing"]["score"] + relative_rank) / 2, 2)
+            rows.sort(key=lambda row: (-row["swing"]["combinedScore"], row["symbol"]))
+            for index, row in enumerate(rows, start=1):
+                row["swing"]["rank"] = index
+            ranked.update(shortlist=[row["symbol"] for row in rows],
+                          methodology={**ranked["methodology"], "name": "combined",
+                                       "combine": "50% swing score + 50% percentile of existing 20-session relative return",
+                                       "ranked": len(rows)})
+        return {**result, "status": "available" if ranked["candidates"] else "no_screened_candidates",
+                "cutoff": baseline[-1]["t"], "asOf": days[-1],
+                "ranking": "Swing factors with eligible-first ranking" if methodology == "swing"
+                    else "Swing score plus existing relative-return rank percentile",
+                "methodology": ranked["methodology"], "shortlist": ranked["shortlist"],
+                "candidates": ranked["candidates"], "fundamentalCandidates": [],
+                "swing": {"weights": ranked["methodology"]["weights"], "version": "swing-v1",
+                          "timeframe": config["timeframe"]}}
     return {**result, "status": "available" if candidates else "no_comparable_bars",
             "cutoff": baseline[-1]["t"], "asOf": days[-1],
             "ranking": "20-session excess return, then 5-session excess return vs " + benchmark,

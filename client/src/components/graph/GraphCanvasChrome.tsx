@@ -11,7 +11,7 @@ import { GRAPH_WORKSPACE, getGraphMajorGridGap } from './graphWorkspaceContract'
 import { GRAPH_THEME, graphControlButtonStyle, graphControlStackStyle } from './graphVisualTokens';
 
 export function GraphPaperBackground({ zIndex = 0, viewport = { x: 0, y: 0, zoom: 1 },
-  background = GRAPH_THEME.surface.base, intensity = 100 }: {
+  background = 'var(--app-graph-paper, #0b0e12)', intensity = 100 }: {
   zIndex?: number;
   viewport?: { x: number; y: number; zoom: number };
   background?: string;

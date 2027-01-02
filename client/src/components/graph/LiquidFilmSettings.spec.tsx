@@ -8,13 +8,18 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { webcrypto } from 'node:crypto';
 import { LiquidFilmSettings, WorkspaceFilm } from './LiquidFilmSettings';
-import { approvedGlass, smokeGlass, filmGraphTokens, filmTokens, filmPreferenceKey, films, templateFilm, validFilm, type Film } from './liquidFilm';
+import {
+  approvedGlass, smokeGlass, defaultTheme, filmGraphTokens, filmTokens, filmPreferenceKey, films,
+  templateFilm, themePreferenceKey, themeTokens, validFilm, validTheme, type Film,
+} from './liquidFilm';
 
 const presetNames = Object.fromEntries(Object.entries(films)) as Record<Film['preset'], string>;
 afterEach(() => {
   cleanup();
   localStorage.removeItem(filmPreferenceKey('a'));
   localStorage.removeItem(filmPreferenceKey('b'));
+  localStorage.removeItem(themePreferenceKey('a'));
+  localStorage.removeItem(themePreferenceKey('b'));
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -122,3 +127,35 @@ it('discloses a session-only change when browser storage fails', () => {
   fireEvent.click(screen.getByRole('button', { name: presetNames.black }));
   expect(screen.getByText(/Browser storage unavailable/).textContent).toContain('session');
 });
+
+it('shows optics directly and keeps theme colors independent of the film',
+  async () => {
+    const { container } = render(<WorkspaceFilm projectId="a"><LiquidFilmSettings /></WorkspaceFilm>);
+    const glass = container.firstElementChild as HTMLElement;
+    expect(container.querySelector('details, summary')).toBeNull();
+    for (const label of ['Transmission', 'Density', 'Blur', 'Reflection']) {
+      expect(screen.getByLabelText(label)).toBeTruthy();
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Aqua Film' }));
+    fireEvent.change(screen.getByLabelText('Background'), { target: { value: '#123456' } });
+    expect(glass.style.getPropertyValue('--app-surface-base')).toBe('#123456');
+    expect(glass.style.getPropertyValue('--app-surface-panel')).toBe(defaultTheme.surface);
+    expect(glass.dataset.liquidFilm).toBe('aqua');
+    expect(JSON.parse(localStorage.getItem(themePreferenceKey('a'))!)).toMatchObject({ background: '#123456' });
+    fireEvent.change(screen.getByLabelText('Primary accent'), { target: { value: '#abcdef' } });
+    expect(glass.style.getPropertyValue('--app-accent-primary')).toBe('#abcdef');
+    expect(glass.style.getPropertyValue('--app-accent-secondary')).toBe(defaultTheme.secondary);
+    fireEvent.change(screen.getByLabelText('Relationships'), { target: { value: '#654321' } });
+    fireEvent.change(screen.getByLabelText('Graph paper'), { target: { value: '#223344' } });
+    expect(glass.style.getPropertyValue('--app-graph-relationship')).toBe('#654321');
+    expect(glass.style.getPropertyValue('--app-graph-paper')).toBe('#223344');
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(glass.style.getPropertyValue('--app-surface-base')).toBe('#123456');
+    fireEvent.click(screen.getByRole('button', { name: 'Reset colors' }));
+    expect(glass.style.getPropertyValue('--app-surface-base')).toBe(defaultTheme.background);
+    expect(localStorage.getItem(themePreferenceKey('a'))).toBeNull();
+    expect(validTheme({ background: '#123456', primary: 'red', edge: '#ABCDEF' })).toEqual({
+      ...defaultTheme, background: '#123456', edge: '#abcdef',
+    });
+    expect(themeTokens(defaultTheme)['--app-accent-primary']).not.toBe('var(--film-highlight)');
+  });

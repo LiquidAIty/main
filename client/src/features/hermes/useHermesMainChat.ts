@@ -144,14 +144,12 @@ function transcriptMessage(row: TranscriptMessage): HermesChatMessage | null {
   return {
     role: projected.role,
     text: projected.text,
-    ...(projected.displayKind ? { displayKind: projected.displayKind } : {}),
-    ...(projected.asyncResult ? { asyncResult: projected.asyncResult } : {}),
     messageUid: text(row.message_uid) || undefined,
     ...(projected.images ? { images: projected.images } : {}),
     ...(submissionId ? { submissionId } : {}),
     ...(submissionIds?.length ? { submissionIds } : {}),
     ...(linkedEvidenceIds ? { linkedEvidenceIds } : {}),
-    status: projected.displayKind === 'failed_turn' ? 'error' : 'complete',
+    status: 'complete',
     rowId,
     timestamp,
     ...(projected.role === 'user' && submissionId ? { humanSubmission: true } : {}),
@@ -167,21 +165,22 @@ function historyMessages(
   return rows.flatMap((row) => {
     const rowKey = row.row_id ?? row._row_id;
     const native = typeof rowKey === 'number' ? nativeById.get(rowKey) : undefined;
-    const metadata = { ...hermesDisplayMetadata(native?.display_metadata), ...hermesDisplayMetadata(row.display_metadata) };
-    if (row.role === 'user' && metadata.model_only !== true) botDelivery = isHermesBotDelivery(metadata);
+    const metadata = { ...hermesDisplayMetadata(row.display_metadata), ...hermesDisplayMetadata(native?.display_metadata) };
+    if (row.role === 'user' && metadata.model_only !== true) {
+      botDelivery = isHermesBotDelivery(metadata) || metadata.notification_category === 'diagnostic';
+    }
     let mapped = transcriptMessage({
-      ...row, display_kind: row.display_kind || native?.display_kind,
+      ...row, display_kind: native?.display_kind || row.display_kind,
       display_metadata: metadata, message_uid: native?.message_uid ?? row.message_uid,
     });
     if (!mapped && row.role === 'user' && !botDelivery && typeof metadata.submission_id === 'string') {
       // A synthetic row may name a real submission. Recover its literal admitted
       // text from the human message already in this session, never from the wake.
       const human = accepted.find(item => item.role === 'user' && item.submissionId === metadata.submission_id);
-      if (human) mapped = { ...human, local: false, humanSubmission: true, rowId: row.row_id ?? undefined, status: 'complete' };
+      if (human) mapped = { ...human, local: false, humanSubmission: true, rowId: rowKey ?? undefined, status: 'complete' };
     }
     if (!mapped) return [];
-    // Drop another Bot's own reply from Main's transcript, but retain machine
-    // notices such as failed_turn even when they are stored on the assistant role.
+    // These replies belong to a worker delivery or diagnostic wake.
     if (mapped.role === 'assistant' && botDelivery) return [];
     const identity = mapped.messageUid ?? mapped.rowId;
     if (identity !== undefined) {
@@ -334,6 +333,10 @@ export default function useHermesMainChat(
   }, []);
   const applyHistory = useCallback((rows: HermesChatMessage[], preserveStream = false) => {
     const current = messagesRef.current;
+    const confirmedSubmissions = new Set(current.flatMap(row => row.role === 'user'
+      && (row.rowId !== undefined || row.committedRowId !== undefined)
+      ? [row.submissionId, ...(row.submissionIds ?? [])] : []));
+    rows = rows.filter(row => row.status !== 'pending' || !confirmedSubmissions.has(row.submissionId));
     const historySubmissions = new Set<string>(rows.flatMap(row => [
       ...(row.submissionId ? [row.submissionId] : []),
       ...(row.submissionIds ?? []),
@@ -767,9 +770,11 @@ export default function useHermesMainChat(
           return;
         }
         activeTurnRef.current = null;
-        const failed = payload.status === 'error' || payload.status === 'interrupted';
+        const failed = payload.status === 'error' || payload.status === 'interrupted'
+          || Boolean(payload.error_surface);
         const executionOnly = active.botDelivery || identity.botDelivery || Boolean(payload.display_kind);
-        const finalText = executionOnly || (failed && payload.partial !== true) ? '' : text(payload.text);
+        const finalText = executionOnly || payload.response_reused
+          || (failed && payload.partial !== true) ? '' : text(payload.text);
         const persisted = event.payload?.persisted_turn;
         const index = streamingIndexRef.current;
         streamingIndexRef.current = null;
@@ -781,7 +786,7 @@ export default function useHermesMainChat(
               committedRowId: !failed || payload.partial === true ? persisted?.final_assistant_row_id ?? undefined : undefined,
             }];
             if (row.role === 'user' && persisted?.user_row_id != null
-              && (row.submissionId === persisted.submission_id
+              && ((persisted.submission_id && row.submissionId === persisted.submission_id)
                 || (identity.admissionId && row.admissionId === identity.admissionId))) {
               return [{ ...row, committedRowId: persisted.user_row_id }];
             }

@@ -126,109 +126,29 @@ describe('MainProjectChat', () => {
     expect(screen.queryByText('System notice')).toBeNull();
   });
 
-  it('renders Hermes machine notices and agent deliveries with the Desktop presentation rules', async () => {
+  it('renders only conversation rows and preserves literal user wording', async () => {
+    const literal = 'Message from KnowGraph: quoted by the user';
     render(
       <VirtuosoMockContext.Provider value={{ viewportHeight: 500, itemHeight: 96 }}>
         <MainProjectChat
           messages={[
-            {
-              role: 'system',
-              displayKind: 'process_complete',
-              text: '2 Background Processes Finished',
-              asyncResult: 'Background process proc_abc completed normally\nCommand: python.exe',
-              status: 'complete',
-            },
-            {
-              role: 'user',
-              text: 'Message from 🤖 KnowGraph (@knowgraph): KnowGraph result',
-              status: 'complete',
-            },
-            { role: 'assistant', text: 'Normal reply.', status: 'complete' },
+            { role: 'system', displayKind: 'process_complete', text: 'Background Processes Finished' },
+            { role: 'user', displayKind: 'internal_notification', text: 'Internal worker delivery' },
+            { role: 'assistant', displayKind: 'failed_turn', text: 'Provider failure' },
+            { role: 'user', text: literal },
+            { role: 'assistant', text: 'I could not verify the delivery.' },
           ]}
-          onSend={vi.fn()}
-          knowledgeProjectId="project-1"
-          colors={colors}
+          onSend={vi.fn()} knowledgeProjectId="project-1" colors={colors}
         />
       </VirtuosoMockContext.Provider>,
     );
-    scrollVirtualViewportToBottom(3, 96, 500);
-
-    expect(await screen.findByTestId('main-chat-timeline-notice')).toBeTruthy();
-    expect(screen.getByText('2 Background Processes Finished')).toBeTruthy();
-    expect(screen.queryByText(/^\[IMPORTANT:/)).toBeNull();
-    const toggle = screen.getByText('2 Background Processes Finished').closest('button');
-    expect(toggle).toBeTruthy();
-    fireEvent.click(toggle!);
-    expect((await screen.findByTestId('main-chat-timeline-detail')).textContent)
-      .toContain('Command: python.exe');
-
-    const agentNote = screen.getByTestId('main-chat-agent-message-note');
-    expect(agentNote.textContent).toContain('Message from KnowGraph');
-    expect(agentNote.textContent).toContain('show message');
-    expect(screen.getByText('Normal reply.')).toBeTruthy();
-    expect(screen.queryByText('System notice')).toBeNull();
-    expect(screen.queryByText('Internal notice')).toBeNull();
-  });
-
-  it('keeps background-result disclosure state bound to its Hermes message identity', async () => {
-    const note = (rowId: number, text: string, detail: string) => ({
-      role: 'system', displayKind: 'process_complete', text, asyncResult: detail,
-      status: 'complete' as const, rowId,
-    });
-    const chat = (messages: ReturnType<typeof note>[]) => (
-      <VirtuosoMockContext.Provider value={{ viewportHeight: 300, itemHeight: 96 }}>
-        <MainProjectChat messages={messages} onSend={vi.fn()} knowledgeProjectId="project-1" colors={colors} />
-      </VirtuosoMockContext.Provider>
-    );
-    const rendered = render(chat([note(101, 'First background result', 'first details')]));
-    scrollVirtualViewportToBottom(1, 96, 300);
-    fireEvent.click(await screen.findByRole('button', { name: 'First background result' }));
-    expect((await screen.findByTestId('main-chat-timeline-detail')).textContent).toContain('first details');
-
-    rendered.rerender(chat([note(102, 'Second background result', 'second details')]));
-    scrollVirtualViewportToBottom(1, 96, 300);
-    const second = await screen.findByRole('button', { name: 'Second background result' });
-    expect(second.getAttribute('aria-expanded')).toBe('false');
-    expect(screen.queryByText('second details')).toBeNull();
-  });
-
-  it('renders internal notifications as compact system timeline events without a user bubble', async () => {
-    render(
-      <VirtuosoMockContext.Provider value={{ viewportHeight: 300, itemHeight: 96 }}>
-        <MainProjectChat
-          messages={[
-            {
-              role: 'system',
-              displayKind: 'internal_notification',
-              text: 'Kernel wake',
-              asyncResult: '[internal notification payload] The kernel wake fired.',
-              status: 'complete',
-            },
-            {
-              role: 'system',
-              displayKind: 'internal_notification',
-              text: 'Message from 🤖 KnowGraph (@knowgraph): delivered finding',
-              status: 'complete',
-            },
-          ]}
-          onSend={vi.fn()}
-          knowledgeProjectId="project-1"
-          colors={colors}
-        />
-      </VirtuosoMockContext.Provider>,
-    );
-    scrollVirtualViewportToBottom(2, 96, 300);
-
-    const notice = await screen.findByTestId('main-chat-timeline-notice');
-    expect(notice.dataset.displayKind).toBe('internal_notification');
-    expect(notice.textContent).toBe('Kernel wake');
-    expect(screen.queryByTestId('main-chat-message-frame')).toBeNull();
-    fireEvent.click(screen.getByText('Kernel wake'));
-    expect((await screen.findByTestId('main-chat-timeline-detail')).textContent)
-      .toContain('The kernel wake fired.');
-    const agentNote = screen.getByTestId('main-chat-agent-message-note');
-    expect(agentNote.textContent).toContain('Message from KnowGraph');
-    expect(screen.queryByTestId('main-chat-message-frame')).toBeNull();
+    scrollVirtualViewportToBottom(2, 96, 500);
+    expect(await screen.findByText(literal)).toBeTruthy();
+    expect(screen.getByText('I could not verify the delivery.')).toBeTruthy();
+    expect(screen.queryByText('Background Processes Finished')).toBeNull();
+    expect(screen.queryByText('Internal worker delivery')).toBeNull();
+    expect(screen.queryByText('Provider failure')).toBeNull();
+    expect(screen.queryByTestId('main-chat-timeline-notice')).toBeNull();
   });
 
   it('sends apostrophes as literal text to the Hermes callback', () => {

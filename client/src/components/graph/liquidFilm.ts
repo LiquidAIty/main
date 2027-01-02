@@ -34,6 +34,74 @@ export const approvedGlass: Film = {
   graph: false, reduced: false,
 };
 
+/**
+ * Appearance colors are independent, persisted tokens for the LiquidAIty shell.
+ * Film transmission and graph-semantic colors never mutate or overwrite them.
+ */
+export type Theme = {
+  background: string;
+  surface: string;
+  edge: string;
+  primary: string;
+  secondary: string;
+  paper: string;
+  relationship: string;
+};
+
+export const defaultTheme: Theme = {
+  background: '#17191b',
+  surface: '#2b2b2b',
+  edge: '#3a3a3a',
+  primary: '#4fa2ad',
+  secondary: '#dda77d',
+  paper: '#0b0e12',
+  relationship: '#4fa2ad',
+};
+
+export function validTheme(value: unknown, defaults = defaultTheme): Theme {
+  const v = value && typeof value === 'object' ? value as Record<string, unknown> : {};
+  const color = (key: keyof Theme) => {
+    const candidate = v[key];
+    return typeof candidate === 'string' && /^#[\da-f]{6}$/i.test(candidate) ? candidate.toLowerCase() : defaults[key];
+  };
+  return {
+    background: color('background'), surface: color('surface'), edge: color('edge'),
+    primary: color('primary'), secondary: color('secondary'), paper: color('paper'),
+    relationship: color('relationship'),
+  };
+}
+
+export function themePreferenceKey(projectId: string) {
+  return projectId ? 'workspace.theme.v1.' + encodeURIComponent(projectId) : '';
+}
+
+export function readTheme(key: string): Theme | null {
+  if (key) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw) return validTheme(JSON.parse(raw));
+    } catch { /* Unavailable storage falls back to the palette defaults. */ }
+  }
+  return null;
+}
+
+/** The editable shell palette, emitted only on the LiquidAIty workspace root. */
+export function themeTokens(theme: Theme): CSSProperties {
+  return {
+    '--app-surface-base': theme.background,
+    '--app-surface-panel': theme.surface,
+    '--app-edge': theme.edge,
+    '--app-line': theme.edge,
+    '--app-line-strong': theme.edge,
+    '--app-accent-primary': theme.primary,
+    '--app-accent-bright': theme.primary,
+    '--app-accent-secondary': theme.secondary,
+    '--app-graph-paper': theme.paper,
+    '--app-graph-relationship': theme.relationship,
+    backgroundColor: theme.background,
+  } as CSSProperties;
+}
+
 export const smokeGlass: Film = {
   ...approvedGlass, preset: 'smoke', density: 29, blur: 6,
 };

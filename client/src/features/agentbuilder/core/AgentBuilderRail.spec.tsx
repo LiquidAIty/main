@@ -74,7 +74,7 @@ describe('AgentBuilderRail Add Agent control', () => {
     expect(button.getAttribute('aria-pressed')).toBe('true');
     const cell=host.querySelector('[data-canvas="codeforest"]')!;
     expect(cell.getAttribute('data-icon-state')).toBe('selected');
-    expect(button.style.color).toBe('rgb(221, 167, 125)');
+    expect(button.style.color).toBe('rgb(96, 217, 149)');
     expect(cell.querySelector('path')?.getAttribute('d'))
       .toBe('M14.7 22.14L13.85 26.74 M17.15 22.14L16.3 26.74 M13.25 23.54L17.75 23.54 M13.25 25.34L17.75 25.34');
     act(()=>button.click());

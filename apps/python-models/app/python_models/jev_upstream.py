@@ -175,7 +175,7 @@ def fundamental_scan(symbols, benchmark, cutoff, *, project_id: str = '', eviden
 
 
 async def pick_stocks(benchmark, *, projectId, deckId, _callerCardId, candidates=None,
-                      evidenceRefs=None, end=None):
+                      evidenceRefs=None, end=None, methodology='jev', swing=None):
     from app.python_models.stock_discovery import discover_stocks
     from app.python_models.trading_forecast import _timestamp
     from app.python_models.trading_forecast_store import (
@@ -191,10 +191,21 @@ async def pick_stocks(benchmark, *, projectId, deckId, _callerCardId, candidates
     names = [value.strip().upper() for value in candidates or []]
     if not all(re.fullmatch(r'[A-Z][A-Z0-9.-]{0,11}', value) for value in [peer, *names]):
         raise ApplicationToolError('Provide valid US equity symbols.')
+    if methodology not in {'jev', 'swing', 'combined'}:
+        raise ApplicationToolError('methodology_invalid')
+    now = datetime.now(timezone.utc)
     if candidates is None:
         if end or evidenceRefs:
-            raise ApplicationToolError('Stock discovery uses current market observations.')
-        return await asyncio.to_thread(discover_stocks, peer, watched=await asyncio.to_thread(_research_symbols,projectId,deckId))
+            if methodology == 'jev':
+                raise ApplicationToolError('Stock discovery uses current market observations.')
+            if evidenceRefs:
+                raise ApplicationToolError('Swing discovery does not accept candidate evidence references.')
+        cutoff = now if end is None else _timestamp(end)
+        if cutoff > now:
+            raise ApplicationToolError('The screen cutoff cannot be in the future.')
+        return await asyncio.to_thread(
+            discover_stocks, peer, cutoff, watched=await asyncio.to_thread(_research_symbols,projectId,deckId),
+            methodology=methodology, swing=swing)
     if not 2 <= len(names) <= 8 or len(set(names)) != len(names) or peer in names:
         raise ApplicationToolError('Supply two to eight distinct operating companies and a separate benchmark.')
     refs = evidenceRefs or {}
@@ -203,10 +214,44 @@ async def pick_stocks(benchmark, *, projectId, deckId, _callerCardId, candidates
         raise ApplicationToolError('Candidate evidence references must be bounded and keyed by candidate symbol.')
     if refs and not card.get('can_read_knows'):
         raise ApplicationToolError('Project evidence requires the saved Know read grant.')
-    now = datetime.now(timezone.utc)
     cutoff = _timestamp(end or now.isoformat())
     if cutoff > now:
         raise ApplicationToolError('The stock picker cutoff cannot be in the future.')
+    if methodology in {'swing', 'combined'}:
+        identity = str(uuid4())
+        swing_result = await asyncio.to_thread(
+            discover_stocks, peer, cutoff, methodology=methodology, swing=swing, focus=names)
+        if methodology == 'swing':
+            return swing_result
+        # Combined keeps the existing fundamental judgment and adds the swing
+        # assessment for the same symbols; only names that pass both are ranked.
+        fundamental = await asyncio.to_thread(fundamental_scan, names, peer, cutoff,
+                                              project_id=projectId, evidence_refs=refs)
+        swing_by = {row['symbol']: row for row in swing_result.get('candidates', [])}
+        for row in fundamental.get('candidates', []):
+            measured = swing_by.get(row.get('symbol'), {})
+            assessment = measured.get('swing')
+            score = ((row.get('native') or {}).get('attractiveness') or {}).get('score')
+            if assessment and assessment.get('eligible') and row.get('status') == 'complete' \
+                    and isinstance(score, (int, float)):
+                row['swing'] = assessment
+                row['swingMetadata'] = measured.get('swingMetadata')
+                row['swing']['combinedScore'] = round((assessment['score'] + score * 25) / 2, 2)
+            else:
+                row['swing'] = {**assessment, 'eligible': False, 'rank': None} if assessment else {
+                    'version': 'swing-v1', 'eligible': False, 'rank': None, 'rejections': ['swing_not_assessed']}
+                row['swing']['combinedScore'] = None
+        eligible = sorted((row for row in fundamental.get('candidates', [])
+                           if row.get('swing', {}).get('eligible') and row['swing'].get('combinedScore') is not None),
+                          key=lambda row: (-row['swing']['combinedScore'], row['symbol']))[:8]
+        fundamental.update(kind=screen_kind, component='jev.fundamental+swing', forecastId=identity,
+                           candidateBookId=identity, shortlist=[row['symbol'] for row in eligible],
+                           candidates=[row for row in fundamental.get('candidates', []) if row.get('swing')],
+                           methodology={'name': 'combined', 'version': 'swing-v1',
+                                        'combine': '50% swing score + 25 x JEV attractiveness (0-4)',
+                                        'weights': (swing_result.get('methodology') or {}).get('weights')})
+        await asyncio.to_thread(save_forecast, projectId, deckId, _callerCardId, fundamental, str(card['current_revision_id']))
+        return fundamental
     result = await asyncio.to_thread(fundamental_scan, names, peer, cutoff,
                                      project_id=projectId, evidence_refs=refs)
     identity = str(uuid4())
@@ -245,7 +290,7 @@ def _research_symbols(project,deck):
         return [row[0] for row in cur.fetchall()]
 
 
-async def discover_for_hedger(benchmark, project, deck, card):
+async def discover_for_hedger(benchmark, project, deck, card, *, methodology='jev', swing=None):
     from app.python_models.stock_discovery import discover_stocks
     from app.python_models.trading_forecast_store import require_forecast_card
 
@@ -256,7 +301,10 @@ async def discover_for_hedger(benchmark, project, deck, card):
     if not re.fullmatch(r'[A-Z][A-Z0-9.-]{0,11}', benchmark):
         raise ApplicationToolError('Provide a valid US equity benchmark.')
     watched = await asyncio.to_thread(_research_symbols,project,deck)
-    result = await asyncio.to_thread(discover_stocks, benchmark, watched=watched)
+    result = await asyncio.to_thread(discover_stocks, benchmark, watched=watched,
+                                     methodology=methodology, swing=swing)
+    if methodology in {'swing', 'combined'}:
+        return result
     eligible = set(result.get('fundamentalCandidates', ()))
     fields = ('return20','relative20','relative5','relativeVolume','averageDollarVolume','volume','dollarVolume',
               'gapPercent','atr14','atrPercent','moveATR','relativeATR','premarketVolume','premarketSessions',

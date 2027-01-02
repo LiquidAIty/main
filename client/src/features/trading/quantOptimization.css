@@ -86,11 +86,12 @@
 .quant-optimization .lab-results td,.quant-optimization .lab-results th { padding:5px 10px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .quant-optimization .lab-results [data-text=true] { text-align:left; }
 .quant-optimization .lab-results th { position:sticky; top:0; background:#0a191d; z-index:2; }
+.quant-optimization .lab-results th { padding:7px 11px; line-height:1.35; vertical-align:middle; }
 .quant-optimization .lab-results :is(th,td):first-child { position:sticky; left:0; }
 .quant-optimization .lab-results th:first-child { z-index:3; }
 .quant-optimization .lab-results td:first-child { z-index:1; }
 .quant-optimization .lab-results th button,.quant-optimization .lab-results td button { display:block; width:100%; padding:0; color:inherit; font:inherit; text-align:inherit; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
-.quant-optimization .lab-results th button { min-height:22px; }
+.quant-optimization .lab-results th button { min-height:24px; line-height:1.35; }
 .quant-optimization .lab-column-edge { position:absolute; right:0; top:0; height:100%; width:8px; cursor:col-resize; touch-action:none; }
 .quant-optimization .lab-column-edge::after { content:''; position:absolute; right:3px; top:20%; height:60%; border-right:1px solid #355159; }
 .quant-optimization .lab-column-edge:is(:hover,:focus-visible,:active)::after { border-color:#8cd8d4; }

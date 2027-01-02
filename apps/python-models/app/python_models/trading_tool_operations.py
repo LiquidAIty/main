@@ -20,6 +20,7 @@ from app.python_models.trading_backtest import CARD_BACKTEST_BOTS, trading_list_
 from app.python_models import trading_evidence
 from app.python_models.trading_lumibot_tools import research_definitions
 from app.python_models.jev_upstream import candidate_book_provenance, pick_stocks
+from app.python_models.swing_screener import swing_request_schema
 
 
 async def _evidence_call(function, arguments):
@@ -339,11 +340,16 @@ def _compact_forecast(payload):
     """Return the receipt identity and status; the complete saved forecast is read on demand."""
     fields = ("forecastId", "status", "component", "symbol", "timeframe", "horizon", "cutoff",
               "requestedCutoff", "issuedAt", "generatedAt", "asOf", "phase", "kind", "savedAt",
-              "reason", "diagnostic")
+              "reason", "diagnostic", "normalized", "persistence", "workbenchRunId", "runRetention")
     summary = {key: payload[key] for key in fields if key in payload}
     omitted = sorted(key for key, value in payload.items() if key not in summary and value not in (None, [], {}))
     summary["detailOmitted"] = omitted
-    summary["detailAvailable"] = bool(payload.get("forecastId"))
+    persistence = payload.get("persistence") if isinstance(payload.get("persistence"), dict) else {}
+    retrieval_id = payload.get("forecastId") or persistence.get("reference")
+    summary["detailAvailable"] = bool(retrieval_id)
+    if retrieval_id:
+        summary["detailPointer"] = {"tool": "trading.read_evidence", "forecastId": retrieval_id,
+                                    "forecastView": "full"}
     return summary
 
 
@@ -436,11 +442,12 @@ async def trading_refresh_forecast_tool(executionId=None, configurationId=None, 
         'qualificationRunId','forecastEvidence') if key in result}
 
 
-async def trading_discover_stocks_tool(benchmark, *, projectId, deckId, _callerCardId):
+async def trading_discover_stocks_tool(benchmark, *, projectId, deckId, _callerCardId, methodology='jev', swing=None):
     from app.python_models.jev_upstream import discover_for_hedger
 
     try:
-        return await discover_for_hedger(benchmark, projectId, deckId, _callerCardId)
+        return await discover_for_hedger(benchmark, projectId, deckId, _callerCardId,
+                                         methodology=methodology, swing=swing)
     except (TradingBoundaryError, TradingForecastError, ApplicationToolError, OSError, psycopg.Error) as error:
         return quant_diagnostic('trading.discover_stocks', error, {'benchmark': benchmark},
                                 'Check the saved Analyst or Hedger grant and the available stock universe and market bars.')
@@ -454,6 +461,14 @@ async def trading_pick_stocks_tool(candidates, **arguments):
         reference['candidates'] = candidates
         return quant_diagnostic("trading.pick_stocks", error, reference,
                                 "Check the saved Analyst or Hedger grant and the market or filing evidence for these candidates.")
+    if result.get("methodology") and result.get("kind") in {"hedger_fundamental_screen", "analyst_fundamental_screen"}:
+        return {key: result[key] for key in ("status", "kind", "source", "forecastId", "candidateBookId", "benchmark",
+                "cutoff", "asOf", "shortlist", "methodology") if key in result} | {
+            **candidate_book_provenance(result),
+            "candidates": [{key: row.get(key) for key in ("symbol", "status", "reason", "sector", "cik",
+                                                            "peerCount", "swing", "swingMetadata") if key in row}
+                           for row in result.get("candidates", [])],
+        }
     if result.get("kind") in {"hedger_fundamental_screen", "analyst_fundamental_screen"}:
         return {key: result[key] for key in ("status", "kind", "source", "forecastId", "candidateBookId", "benchmark",
                 "cutoff", "asOf", "shortlist") if key in result} | {
@@ -908,8 +923,17 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
         ("trading.review_position", "Review an open paper position", "Assess the observed holding condition of one confirmed long equity position using Jev Trade CC and its recorded entry and protection.",
          trading_review_position_tool, {"executionId": execution_id, "symbol": symbol, "horizon": horizon},
          ["executionId", "symbol"], False, 'trading'),
-        ("trading.discover_stocks", "Discover candidates for the Jev screen", "Read a bounded market universe, activity, relative strength and volume to source candidates for the fundamental screen. Supply the comparison benchmark.",
-         trading_discover_stocks_tool, {"benchmark": symbol}, ["benchmark"], True, ('bear', 'signal-analyst')),
+        ("trading.discover_stocks", "Discover candidates for the Jev, Swing, or Combined screen",
+         "Read the existing bounded market universe, activity and daily bars. methodology=jev is the existing JEV candidate discovery. "
+         "methodology=swing ranks by the Qullamaggie-inspired technical swing factors and rejects illiquid, wide-spread or incomplete names before ranking. "
+         "methodology=combined blends swing score with the existing JEV relative-return percentile. "
+         "Set swing.direction to both, long or short; all thresholds and weights are returned in methodology. "
+         "Swing is a screener only: it does not open, size or execute a trade.",
+         trading_discover_stocks_tool,
+         {"benchmark": symbol,
+          "methodology": {"type": "string", "enum": ["jev", "swing", "combined"], "default": "jev"},
+          "swing": swing_request_schema()},
+         ["benchmark"], True, ('bear', 'signal-analyst')),
     ]
     return [
         *_evidence_definitions(),
@@ -1256,11 +1280,15 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
             canonical_id="trading.pick_stocks",
             title="Screen companies for the Candidate Book",
             description=("Supply two to eight candidate symbols and a separate benchmark to screen fundamentals with the pinned Jev screener. "
-                         "Pass exact Project Know IDs by symbol in evidenceRefs when relevant. The saved result updates the Opportunity Book for the calling Analyst or Hedger."),
+                         "Pass exact Project Know IDs by symbol in evidenceRefs when relevant. The saved result updates the Opportunity Book for the calling Analyst or Hedger. "
+                         "Use methodology=jev for the existing fundamental picker, swing to assess those symbols with the technical swing factors, "
+                         "or combined to require both and rank by their blend. Swing thresholds, direction and weights accept the same schema as trading.discover_stocks."),
             parameters_schema={"type": "object", "properties": {
                 "benchmark": {"type": "string", "minLength": 1},
                 "candidates": {"type": "array", "minItems": 2, "maxItems": 8, "items": {"type": "string"}},
                 "end": {"type": ["string", "null"]},
+                "methodology": {"type": "string", "enum": ["jev", "swing", "combined"], "default": "jev"},
+                "swing": swing_request_schema(),
                 "evidenceRefs": {"type": "object", "additionalProperties": {
                     "type": "array", "maxItems": 12, "items": {"type": "string", "maxLength": 350}}},
             }, "required": ["benchmark", "candidates"], "additionalProperties": False},

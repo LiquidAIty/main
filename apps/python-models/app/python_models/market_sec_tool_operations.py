@@ -241,7 +241,14 @@ def market_sec_tool_operation_definitions() -> list[OperationDefinition]:
                 "timestamp, freshness, and status. Use only when the selected task explicitly "
                 "needs a symbol's latest market data. It places no order, mutates no position or "
                 "account, and never calls a live trading endpoint. Returns provider_unconfigured "
-                "when paper credentials are not configured; never fabricates a snapshot."
+                "when paper credentials are not configured; never fabricates a snapshot. "
+                "Call example: get_market_snapshot {symbol:'SPY', feed:'iex'}. Read observedAt, "
+                "fetchedAt, quoteObservedAt, quoteStatus and freshness before using a price. "
+                "freshness is an age_seconds string calculated by the tool, not a guarantee of "
+                "executability; a last trade can be hours old outside the session. Close auctions "
+                "may return quoteStatus=market_closed/last_regular_session. Never substitute the "
+                "last historical bar's timestamp for a current quote. If the provider is "
+                "unavailable, report that state; do not repeat the same snapshot call in a loop."
             ),
             parameters_schema={
                 "type": "object",
@@ -277,25 +284,39 @@ def market_sec_tool_operation_definitions() -> list[OperationDefinition]:
             title="Get historical market bars",
             description=(
                 "Read-only Alpaca bounded historical bars for an EXPLICITLY supplied symbol and "
-                "timeframe (paper data feed). Returns raw adjustment provenance, barCount, bounded "
-                "coverage/truncation, and a chronological close-series return/drawdown summary alongside "
-                "the unchanged bars. For crypto pass asset_class=crypto and a pair such as BTC/USD. Use "
-                "matching completed bar-start times when comparing crypto to a US equity, and treat "
-                "weekend crypto separately. Summary metrics cover only returned observations, not total return "
-                "or verified calendar completeness. Use ISO 8601 timestamps with Z or a UTC offset "
-                "(for example 2026-12-07T00:00:00-05:00) and a sufficient limit "
-                "(up to 1000; default 100) for a one-year comparison. It "
-                "places no order, mutates nothing, does no streaming, and never calls a live "
-                "endpoint. Returns provider_unconfigured when paper credentials are not configured."
+                "timeframe (paper data feed). Use 1Day for daily swing/trend work; the schema accepts "
+                "Alpaca timeframe labels but that does not mean every interval has been verified in "
+                "this installation. Supply an explicit ISO 8601 start and end with Z or a UTC offset; "
+                "a date alone is rejected. Both bounds are sent to the provider as given. The request "
+                "accepts start < end and returns no future/incomplete bars; verify the echoed start/end "
+                "and actual first/last bar timestamp. Example full-year daily request: "
+                "{symbol:'SPY', timeframe:'1Day', start:'2026-12-01T00:00:00Z', "
+                "end:'2027-01-01T00:00:00Z', limit:1000, compact:true}. limit is 1..1000 and bounds the "
+                "returned bar count; one year of daily bars needs about 252, not the default 100. "
+                "A limit=10 sample stops early and sets truncated=true; it is NOT evidence of missing "
+                "history. Do not pass page_token or next_page_token: the tool handles up to ten "
+                "provider pages internally, reports truncated and barsOmitted, and never invents a "
+                "continuation token. If truncated, make one narrower request whose start is just "
+                "after lastBar.timestamp (for example one second after a 1Day bar label), keeping the "
+                "same end, rather than repeating the identical call. compact=true returns barCount, "
+                "firstBar, lastBar and barsOmitted without the full bars array; set compact=false or "
+                "use a narrower window only when the raw bars are needed. fetchedAt is retrieval "
+                "time, not observation freshness. Summary arithmetic covers only returned raw IEX "
+                "bars, not dividends or guaranteed calendar completeness. For crypto supply "
+                "asset_class=crypto and a pair such as BTC/USD; match completed bar-start labels "
+                "against equities and treat weekend crypto separately. coverage_from returns compact "
+                "NYSE session coverage for US 1Day. Read-only: no order, streaming, or live endpoint."
             ),
             parameters_schema={
                 "type": "object",
                 "properties": {
                     "symbol": {"type": "string"},
-                    "timeframe": {"type": "string"},
+                    "timeframe": {"type": "string", "description":
+                        "Alpaca interval label, for example 1Day for daily bars; see the tool description."},
                     "start": {"type": ["string", "null"], "description": "ISO 8601 timestamp including time and zone."},
                     "end": {"type": ["string", "null"], "description": "ISO 8601 timestamp including time and zone."},
-                    "limit": {"type": "integer", "minimum": 1, "maximum": 1000, "default": 100},
+                    "limit": {"type": "integer", "minimum": 1, "maximum": 1000, "default": 100,
+                              "description": "Maximum returned bars, not a provider page-token parameter."},
                     "feed": {"type": "string", "default": "iex"},
                     "asset_class": {"type": "string", "enum": ["us_equity", "crypto"], "default": "us_equity"},
                     "coverage_from": {"type": ["string", "null"], "description":

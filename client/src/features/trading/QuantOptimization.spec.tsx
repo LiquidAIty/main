@@ -204,7 +204,7 @@ it('replays independent receipts on the session clock without revealing later ac
   fireEvent.click(screen.getByText('Select all matching'));
   expect(count()).toBe(4);
   fireEvent.click(tab('Bots'));
-  expect(screen.getByText('4 on graph')).toBeTruthy();
+  expect(screen.getByText('4 selected')).toBeTruthy();
   expect((screen.getByLabelText('Select bot a') as HTMLInputElement).checked).toBe(true);
   fireEvent.click(screen.getByLabelText('Only a'));
   expect(figure()).toContain('Individual cumulative backtest for SPY');
@@ -374,7 +374,7 @@ it('keeps context and valid axes when a background study appears and the active 
   await waitFor(()=>expect(document.querySelectorAll('.surface-dot')).toHaveLength(4),{timeout:10000});
   expect(['Saved study','Search results','Axis X','Axis Y','Axis Z'].map(k=>field(k).value)).toEqual(before);
   expect(screen.getByRole('tab',{name:'Bots'}).getAttribute('aria-selected')).toBe('true');
-  expect(screen.getByText('4 on graph')).toBeTruthy();
+  expect(screen.getByText('4 selected')).toBeTruthy();
   expect(document.querySelector('.surface-count')).toBeNull();
 });
 
@@ -604,7 +604,7 @@ it('keeps real exposure and exact numeric coordinates across multiple ranges and
   fireEvent.click(screen.getByLabelText('Chart settings'));
   fireEvent.keyDown(screen.getByLabelText('Parametric settings'),{key:'Escape'});
   fireEvent.keyDown(screen.getByRole('separator',{name:'Resize chart and results'}),{key:'Enter'});
-  fireEvent.click(screen.getByText('1 on graph'));
+  fireEvent.click(screen.getByText('1 selected'));
   expect(document.querySelectorAll('tr[data-receipt]')).toHaveLength(1);
   expect(document.querySelector('tr[data-receipt=b3]')).toBeTruthy();
   const requests=api.mock.calls.length;

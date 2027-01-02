@@ -137,6 +137,8 @@ class StockPickerRequest(BaseModel):
     candidates: list[str] | None = Field(default=None, max_length=8)
     evidenceRefs: dict[str, list[str]] | None = None
     end: str | None = None
+    methodology: Literal['jev', 'swing', 'combined'] = 'jev'
+    swing: dict | None = None
 
 
 class PaperLimitReplay(BaseModel):

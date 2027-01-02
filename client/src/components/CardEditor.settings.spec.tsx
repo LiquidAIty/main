@@ -319,7 +319,7 @@ describe('restored Card settings surfaces', () => {
         runtime_options: { providerModelId: 'google/gemini-2.5-pro' } }} onSaveLocalConfig={save} />);
     const model = screen.getByLabelText('Model') as HTMLSelectElement;
     await waitFor(() => expect(model.value).toBe(JSON.stringify(['openrouter', 'openrouter-api', 'or-google-gemini-2.5-pro'])));
-    expect(model.selectedOptions[0].text).toContain('google/gemini-2.5-pro (saved)');
+    expect(model.selectedOptions[0].text).toBe('google/gemini-2.5-pro');
     expect(save).not.toHaveBeenCalled();
   });
 

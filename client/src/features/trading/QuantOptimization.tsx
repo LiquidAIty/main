@@ -673,7 +673,9 @@ surface?[...Object.keys(native.metrics),...native.parameters].filter(k=>k!=='pro
           <option value="historical">Cumulative P&amp;L</option>
           <option value="session">Session P&amp;L</option>
         </select>}</>:['Bubble chart','Parallel coordinates',...(result.parameters.length?['Parameter histogram']:[]),...(result.generations.length?['Convergence']:[])].map(s=>
-        <button type="button" key={s} aria-pressed={view===s} onClick={()=>{setView(s);setHovered(undefined);if(sheetOnly)toggleSheet();}}>{s==='Bubble chart'?(paretoOnly?'Pareto (':'Results (')+rows.length+')':s==='Parameter histogram'?'Parameter distributions':s}</button>)}
+        <button type="button" key={s} aria-pressed={view===s}
+          title={s==='Bubble chart' ? `${rows.length} results after the current selection and display filter` : undefined}
+          onClick={()=>{setView(s);setHovered(undefined);if(sheetOnly)toggleSheet();}}>{s==='Bubble chart'?(paretoOnly?'Pareto (':'Results (')+rows.length+')':s==='Parameter histogram'?'Parameter distributions':s}</button>)}
         {!surface&&<div className="lab-sheet-controls">
           {!sheetOnly&&<button type="button" aria-expanded={controls==='study'} onClick={()=>toggleControls('study')}>Study &amp; filters</button>}
           {!sheetOnly&&(bubble||view==='Parallel coordinates')&&<button type="button" aria-expanded={controls==='chart'} onClick={()=>toggleControls('chart')}>{controls==='chart'?'Hide settings':'Show settings'}</button>}

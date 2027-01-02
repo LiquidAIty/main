@@ -272,8 +272,12 @@ export default function AgentBuilderRail({
   const knowledgeState = stateFor('knowledge', runningFor('knowledge'));
   const agentsState = stateFor('canvas', agentsRunning);
   const homeState = stateFor('home', runningFor('home'));
-  const codeForestState = stateFor('codeforest', codeForestRunning || runningFor('codeforest'));
-  const codeForestColor = codeForestState === 'running' ? CODE_GRAPH_LAYER_COLOR : RAIL_STATE_COLORS[codeForestState];
+  // The CodeForest hex is silver at rest and takes the CodeForest green only
+  // while its workspace is open or its graph is genuinely running.
+  const codeForestRunningNow = codeForestRunning || runningFor('codeforest');
+  const codeForestState = codeForestRunningNow || workspaceView === 'codeforest'
+    ? (codeForestRunningNow ? 'running' : 'selected') : 'inactive';
+  const codeForestColor = codeForestState === 'inactive' ? CALM_STATE_COLORS.inactive : CODE_GRAPH_LAYER_COLOR;
   const menuState = navigationOpen ? 'selected' : stateFor('menu');
   return (
     <aside

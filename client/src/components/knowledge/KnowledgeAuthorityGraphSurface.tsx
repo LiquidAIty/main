@@ -24,6 +24,7 @@ import '../../vendor/engraphis/engraphis-graph.js';
 
 import RightGlassDrawer from '../graph/RightGlassDrawer';
 import { GraphNavigationControls, GraphPaperBackground } from '../graph/GraphCanvasChrome';
+import { useLiquidFilmAppearance } from '../graph/LiquidFilmSettings';
 import { GRAPH_THEME, wallControlStyle } from '../graph/graphVisualTokens';
 import { buildGalaxyKnowledgeRange, buildKnowledgeRange, galaxyBuoyancy, galaxyDepthPresentation, galaxyRangePresentation, graphEvidenceWasAvailable,
   knowledgePresentation, workingKnowledgePresentation, type KnowledgePresentation } from './knowledgeRange';
@@ -558,6 +559,15 @@ export function KnowledgeGraphProjectionSurface({
   const [solarpunkColors, setSolarpunkColors] = useState<SolarpunkColors>(
     savedPresentation.solarpunkColors || DEFAULT_SOLARPUNK_COLORS,
   );
+  const workspaceTheme = useLiquidFilmAppearance()?.theme;
+  useEffect(() => {
+    const relationship = workspaceTheme?.relationship;
+    if (!relationship) return;
+    setSolarpunkColors(current =>
+      current.thinkRelationship === relationship && current.knowRelationship === relationship
+        ? current
+        : { ...current, thinkRelationship: relationship, knowRelationship: relationship });
+  }, [workspaceTheme?.relationship]);
   const inspectNodeRef = useRef<(id: string, details?: boolean) => void>(() => undefined);
   const consumedEntityFocusRequestRef = useRef<number | null>(null);
   const panelBodyRef = useRef<HTMLDivElement>(null);

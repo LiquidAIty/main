@@ -1,0 +1,21 @@
+ client/src/components/CardEditor.settings.spec.tsx |   2 [32m+[m[31m-[m
+ client/src/components/CardEditor.tsx               |   4 [32m+[m[31m-[m
+ client/src/components/graph/GraphCanvasChrome.tsx  |   2 [32m+[m[31m-[m
+ .../components/graph/LiquidFilmSettings.spec.tsx   |  39 [32m++++[m[31m-[m
+ client/src/components/graph/LiquidFilmSettings.tsx |  74 [32m+++++++[m[31m--[m
+ client/src/components/graph/liquidFilm.css         |  31 [32m++[m[31m--[m
+ client/src/components/graph/liquidFilm.ts          |  68 [32m+++++++++[m
+ .../knowledge/KnowledgeAuthorityGraphSurface.tsx   |  10 [32m++[m
+ .../src/components/main/MainProjectChat.spec.tsx   | 110 [32m++[m[31m------------[m
+ client/src/components/main/MainProjectChat.tsx     | 148 [32m+[m[31m-----------------[m
+ .../agentbuilder/core/AgentBuilderRail.spec.tsx    |   2 [32m+[m[31m-[m
+ .../agentbuilder/core/AgentBuilderRail.tsx         |   8 [32m+[m[31m-[m
+ .../agentbuilder/core/CodeForestSurface.tsx        |  12 [32m+[m[31m-[m
+ .../src/features/hermes/hermesChatPresentation.ts  | 168 [32m++[m[31m-------------------[m
+ .../src/features/hermes/useHermesMainChat.spec.tsx |  30 [32m+[m[31m---[m
+ client/src/features/hermes/useHermesMainChat.ts    |  29 [32m++[m[31m--[m
+ .../features/trading/QuantOptimization.spec.tsx    |   6 [32m+[m[31m-[m
+ client/src/features/trading/QuantOptimization.tsx  |   4 [32m+[m[31m-[m
+ client/src/features/trading/QuantResultsSheet.tsx  |   6 [32m+[m[31m-[m
+ client/src/features/trading/quantOptimization.css  |   3 [32m+[m[31m-[m
+ 20 files changed, 272 insertions(+), 484 deletions(-)

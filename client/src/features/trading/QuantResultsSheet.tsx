@@ -230,8 +230,10 @@ export function CandidateTools({state,children}:{state:Candidates;children:React
     <button type="button" disabled={!state.total} onClick={state.toggleAll}>
       {selected?'Deselect all':'Select all'}
     </button>
-    <button type="button" aria-pressed={only} title={only?'Show all rows':'Show only the backtests on the graph'}
-      onClick={()=>state.setOnly(!only)}>{selected.toLocaleString('en-US')} on graph</button>
+    <button type="button" aria-pressed={only}
+      title={only ? `Showing only the ${selected} selected backtests; show all table rows`
+        : `${selected} selected backtests are plotted in the graph; show only them in the table`}
+      onClick={()=>state.setOnly(!only)}>{selected.toLocaleString('en-US')} selected</button>
     <button type="button" title="Save research candidates in this browser" onClick={state.save}>Save selection</button>
     {state.notice&&<small role="status">{state.notice}</small>}
   </>;

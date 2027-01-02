@@ -2,7 +2,6 @@
 // Relationship: Mounts the shared CodeForest workspace beside the existing Project conversation.
 import {useEffect,useRef,useState} from 'react';
 import {useLiquidFilmAppearance} from '../../../components/graph/LiquidFilmSettings';
-import type {Film} from '../../../components/graph/liquidFilm';
 import type {BuilderActivity} from './useCodeForestActivity';
 
 type Props={projectId:string;onDraft:(text:string)=>void;liveWork:BuilderActivity;sessionId:string|null;sourceRevision:number;
@@ -10,10 +9,7 @@ type Props={projectId:string;onDraft:(text:string)=>void;liveWork:BuilderActivit
 type MountOptions={
   repositoryId:string;
   apiBase:string;
-  film?:Film&{graph:boolean};
-  filmSaved?:boolean;
-  filmTemporary?:boolean;
-  onFilmChange?:(value:Film|null)=>void;
+  theme?:{paper:string;relationship:string};
   shareContext:(text:string)=>Promise<void>;
   draftPrompt:(text:string)=>Promise<void>;
   liveWork:BuilderActivity;
@@ -38,9 +34,7 @@ export default function CodeForestSurface({projectId,onDraft,liveWork,sessionId,
   const seenRevision=useRef(sourceRevision);
   const stage=async(text:string)=>{onDraft(text);};
   options.current={repositoryId:repositoryRoot,apiBase,
-    film:appearance?.film,
-    filmSaved:appearance?.saved??false,filmTemporary:appearance?.temporary??false,
-    onFilmChange:appearance?value=>appearance.update(value):undefined,
+    theme:appearance?{paper:appearance.theme.paper,relationship:appearance.theme.relationship}:undefined,
     shareContext:stage,draftPrompt:stage,
     liveWork,sessionId:sessionId||undefined,sessionTitle:'Builder',hostRevision:sourceRevision,
     onRepositoryChange};
@@ -60,7 +54,7 @@ export default function CodeForestSurface({projectId,onDraft,liveWork,sessionId,
       if(options.current)mounted.current?.update(options.current);
     }
   },[sourceRevision]);
-  useEffect(()=>{if(options.current)mounted.current?.update(options.current);},[appearance?.film,onDraft,liveWork,sessionId,sourceRevision,repositoryRoot]);
+  useEffect(()=>{if(options.current)mounted.current?.update(options.current);},[appearance?.theme.paper,appearance?.theme.relationship,onDraft,liveWork,sessionId,sourceRevision,repositoryRoot]);
 
   return <div style={{height:'100%',width:'100%',minWidth:0,minHeight:0}}>
     {error&&<p role="alert">CodeForest is unavailable. {error}</p>}

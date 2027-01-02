@@ -128,7 +128,7 @@ function ProviderModelPicker({
             if (selected) onSelect({ ...selected, provider: active.provider, accessMode: active.accessMode });
           }}>
           {showingSavedProvider && saved.key && !showingSavedModel
-            ? <option disabled value={modelValue}>{saved.providerModelId || saved.key} (saved)</option>
+            ? <option value={modelValue}>{saved.providerModelId || saved.key}</option>
             : !modelValue && <option value="" disabled>{searchText && !visible.length ? 'No matching models' : 'Select model'}</option>}
           {active && visible.map(model => {
             const value = modelChoiceValue(active.provider, active.accessMode, model.key);
@@ -1995,7 +1995,7 @@ export function CardEditor({
               >
                 <option value="">Model default</option>
                 {reasoningEffort && !reasoningOptions.some(option => option.value === reasoningEffort) ? (
-                  <option value={reasoningEffort}>{reasoningEffort} (saved)</option>
+                  <option value={reasoningEffort}>{reasoningEffort}</option>
                 ) : null}
                 {reasoningOptions.map(option => (
                   <option key={option.value} value={option.value}>{option.label}</option>

@@ -573,11 +573,18 @@ def trading_chart_operation_definitions() -> list[OperationDefinition]:
             description=(
                 "Create or replace one isolated named chart context from LiquidAIty's completed "
                 "Alpaca bars and existing chart indicators, or inspect it when only contextId is given. "
-                "Supply symbol, timeframe and optional ISO date range. Optional indicators reuse the "
+                "Supply symbol and timeframe (for example 1Day) and optional ISO date range. "
+                "Date-only start/end cover the whole UTC day; zoned timestamps are also accepted. "
+                "end cannot be in the future and must be after start. maxBars is 20..400 and the "
+                "underlying completed-bar window is bounded to 400 bars; check rangeClipped, "
+                "limitedToMaxBars, cutoff, source and warnings before treating a chart as complete. "
+                "The first call example is {contextId:'spy-daily', symbol:'SPY', timeframe:'1Day', "
+                "maxBars:160}. Reuse that contextId for pagination. Optional indicators reuse the "
                 "existing chart indicator library and parameters. Optional backtestId maps saved "
                 "backtest fills to entry/exit markers. Returns a bounded summary; use "
                 "trading.chart_candles for pages and trading.chart_image for a local PNG. "
-                "Contexts are isolated by Project, Card/profile, Hermes conversation and contextId."
+                "Contexts are isolated by Project, Card/profile, Hermes conversation and contextId. "
+                "This is read-only historical research, not a live quote and not an order."
             ),
             parameters_schema={"type": "object", "properties": {
                 "contextId": _CONTEXT_ID, "symbol": _SYMBOL,
@@ -596,6 +603,10 @@ def trading_chart_operation_definitions() -> list[OperationDefinition]:
             description=(
                 "Return an ascending page of completed OHLCV candles from one named isolated chart "
                 "context. offset=0 starts at the newest bar; nextOffset reads older bars. "
+                "Use the same contextId returned by trading.chart_inspect; optional limit is 1..120 "
+                "(default 60), offset 0..10000. Example: {contextId:'spy-daily', offset:0, limit:60}, "
+                "then if nextOffset is non-null call again with offset:nextOffset. null means there "
+                "are no older bars; do not invent a page token or loop on the same offset. "
                 "This returns numbers, not an image."
             ),
             parameters_schema={"type": "object", "properties": {
@@ -612,7 +623,10 @@ def trading_chart_operation_definitions() -> list[OperationDefinition]:
                 "Render the named isolated LiquidAIty chart context with the pinned local-only "
                 "Lightweight Charts viewer and return a PNG image plus compact identity metadata. "
                 "Uses only the context's LiquidAIty bars and computed overlays; opens no TradingView "
-                "account, desktop or market-data connection. Use trading.chart_inspect first."
+                "account, desktop or market-data connection. Use trading.chart_inspect first; "
+                "width is 640..2400 and height is 480..1600. For an updated or panned range, "
+                "recreate the context with chart_inspect using a new contextId or explicit bounds. "
+                "The PNG is a visual of the returned historical snapshot, not fresh market data."
             ),
             parameters_schema={"type": "object", "properties": {
                 "contextId": _CONTEXT_ID,
