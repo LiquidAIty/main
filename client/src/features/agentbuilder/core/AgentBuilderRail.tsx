@@ -281,13 +281,14 @@ export default function AgentBuilderRail({
   const menuState = navigationOpen ? 'selected' : stateFor('menu');
   return (
     <aside
-      data-material="navigation"
       className="h-full flex flex-col items-center gap-3 pb-3"
       style={{
         paddingTop: RAIL_TOP_CLEARANCE,
         width: RAIL_WIDTH, flexShrink: 0, overflowY: 'auto', overflowX: 'hidden', scrollbarWidth: 'none',
-        background: colors.panel,
-        borderRight: `${RAIL_BORDER_WIDTH}px solid ${colors.border}`,
+        // Original rail colours from the pre-appearance Git baseline. The rail
+        // is not a Liquid Film surface and never follows lunar appearance tokens.
+        background: '#2B2B2B',
+        borderRight: `${RAIL_BORDER_WIDTH}px solid #3A3A3A`,
       }}
     >
       <CanvasHexCluster

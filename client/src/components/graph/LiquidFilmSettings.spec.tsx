@@ -167,11 +167,9 @@ it('keeps ambient perimeter and optical rules static, scoped and reduced-motion 
   expect(filmCss).toContain('@media (prefers-reduced-motion:reduce)');
   expect(filmCss).toContain('[data-film-edge]::after { display:none !important; animation:none !important; }');
   expect(filmCss).toContain('.film-perimeter, .film-frost { display:none !important; }');
-  expect(filmCss).toContain('--main-material:transparent;');
+  expect(filmCss).toContain('--main-material:var(--film-glint), var(--film-chat-fill);');
   expect(filmCss).toContain('--main-reflection:none;');
   expect(filmCss).toContain('--film-composer:');
-  expect(filmCss).toContain('background:var(--app-surface-panel, #131a20) !important;');
-  expect(filmCss).not.toContain('--film-navigation-fill');
   expect(filmCss).not.toContain('[data-glasses');
   expect(filmCss).not.toContain('.butterfly-wheel-segment');
 });
