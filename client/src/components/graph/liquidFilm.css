@@ -49,10 +49,12 @@
 [data-liquid-film] {
   --film-glint:linear-gradient(119deg, var(--film-reflection), transparent 21%, transparent 74%, rgb(255 255 255 / .027));
   --film-bevel:linear-gradient(152deg, var(--film-highlight), transparent 8%, transparent 92%, var(--film-edge));
-  --main-material:var(--film-glint), var(--film-chat-fill);
+  /* The chat column floats over the shared canvas atmosphere. Only message
+     bubbles and the composer carry a neutral black film. */
+  --main-material:transparent;
   --main-filter:var(--film-chat-filter);
-  --main-edge-light:var(--film-edge);
-  --main-reflection:inset -1px 0 var(--film-reflection), inset 0 var(--film-chat-thickness) var(--film-reflection);
+  --main-edge-light:var(--app-line);
+  --main-reflection:none;
   --inspector-material:var(--film-glint) padding-box, var(--film-inspector-fill) padding-box, var(--film-bevel) border-box;
   --film-illustration:rgb(12 17 21 / .27);
   --inspector-filter:var(--film-inspector-filter);
@@ -65,17 +67,18 @@
   --paper-tools:var(--film-glint), linear-gradient(#08131b70,#08131b70), var(--film-canvas-fill);
   --paper-edge:1px solid var(--film-edge);
   --paper-filter:var(--film-canvas-filter);
-  --film-prose:linear-gradient(160deg,rgb(13 19 25 / .65),rgb(10 16 21 / .68));
-  --film-question:linear-gradient(160deg,rgb(30 37 45 / .70),rgb(19 27 33 / .73));
+  --film-prose:linear-gradient(160deg,rgb(24 24 30 / .78),rgb(16 16 21 / .82));
+  --film-question:linear-gradient(160deg,rgb(31 31 38 / .77),rgb(19 19 25 / .80));
+  --film-composer:linear-gradient(160deg,rgb(23 23 29 / .78),rgb(15 15 20 / .82));
 }
 
 /* Navigation rail, while the graph-paper and inspector surfaces consume their
    category tokens above. Cards retain their semantic outlines and only use
    this shared edge gradient through the ambient edge treatment. */
 [data-liquid-film] [data-material="navigation"] {
-  background:var(--film-navigation-fill) !important;
-  backdrop-filter:var(--film-navigation-filter);
-  -webkit-backdrop-filter:var(--film-navigation-filter);
+  background:var(--app-surface-panel, #131a20) !important;
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
 }
 
 [data-liquid-film] [data-film-instrument] {

@@ -1084,7 +1084,7 @@ export default function MainProjectChat({
           style={{
             position: "relative",
             borderRadius: 15,
-            background: "rgba(22,24,28,.68)",
+            background: "var(--film-composer, rgba(22,24,28,.78))",
             border: "1px solid rgba(255,255,255,.11)",
             boxShadow: "inset 0 1px 0 rgba(255,255,255,.055)",
             padding: "5px 6px 5px 7px",

@@ -38,6 +38,7 @@ export type ThemeMode = 'locked' | 'lunar';
 export type Theme = { mode: ThemeMode; position: number };
 
 export const defaultTheme: Theme = { mode: 'lunar', position: 0 };
+export const SIGNATURE_PRESET = Object.freeze({ name: 'LiquidAIty Signature', film: defaultFilm, theme: defaultTheme });
 
 /** The 29 selectable visual sections. The nine anchors remain evenly spaced behind them. */
 export const BUTTERFLY_WHEEL = Object.freeze(
@@ -202,14 +203,13 @@ export function themeTokens(
   const { daylight, illumination } = observationValues(observation);
   const sample = sampleHarmony(position);
   const optics = deriveOpticalTokens(position, daylight, illumination);
-  // Keep the environment charcoal. This is one fifth of the raw lunar strength.
-  const atmosphereStrength = clamp01(optics.atmosphereStrength * (film.atmosphereIntensity / 100) * 0.20);
-  const background = interpolateOKLab(BASE_CHARCOAL, sample.atmosphere, atmosphereStrength);
-  const raised = interpolateOKLab(SURFACE_STYLES.raised, sample.atmosphere, atmosphereStrength * 0.82);
-  const panel = interpolateOKLab(SURFACE_STYLES.panel, sample.atmosphere, atmosphereStrength * 0.90);
-  const gridHex = interpolateOKLab('#a7b0ba', sample.illumination, 0.06 + 0.03 * optics.night);
-  const brightC = clamp01(0.12 + optics.illuminationOpacity * 0.55);
-  const brightEdge = clamp01(0.30 + optics.illuminationOpacity * 1.1);
+  // Canvas is the ONLY surface that receives the atmosphere hue. Keep it a
+  // 3-8% mix over the original charcoal. Every other surface stays neutral.
+  const canvasTint = clamp01((0.03 + 0.05 * optics.lunarIllumination) * (film.atmosphereIntensity / 100));
+  const canvasBackground = interpolateOKLab(BASE_CHARCOAL, sample.atmosphere, canvasTint);
+  const gridHex = interpolateOKLab('#a7b0ba', sample.atmosphere, 0.10 + 0.05 * optics.night);
+  const neutralLineAlpha = clamp01(0.18 + optics.illuminationOpacity * 0.28);
+  const neutralStrongAlpha = clamp01(0.34 + optics.illuminationOpacity * 0.35);
   const opticalBoost = film.optical ? film.opticalBrightness / 100 : 1;
   const opacityBoost = film.optical ? 1.15 : 1;
   const perimeterOpacity = clamp01(optics.illuminationOpacity * opacityBoost * (film.perimeterBrightness / 100) * 1.35);
@@ -221,19 +221,19 @@ export function themeTokens(
     '--app-illumination-color': sample.illumination,
     '--app-b-rgb': rgb(channels(sample.film)),
     '--app-c-rgb': rgb(channels(sample.illumination)),
-    '--app-surface-base': film.optical ? 'transparent' : background,
-    '--app-surface-raised': film.optical ? 'rgba(23, 23, 31, 0.10)' : raised,
-    '--app-surface-panel': film.optical ? 'rgba(23, 23, 31, 0.16)' : panel,
-    '--app-graph-paper': film.optical ? 'transparent' : background,
+    '--app-surface-base': film.optical ? 'transparent' : BASE_CHARCOAL,
+    '--app-surface-raised': film.optical ? 'rgba(23, 23, 31, 0.10)' : SURFACE_STYLES.raised,
+    '--app-surface-panel': film.optical ? 'rgba(23, 23, 31, 0.16)' : SURFACE_STYLES.panel,
+    '--app-graph-paper': film.optical ? 'transparent' : canvasBackground,
     '--app-grid-rgb': rgb(channels(gridHex)),
-    '--app-edge': rgba(sample.illumination, brightC),
-    '--app-line': rgba(sample.illumination, brightC),
-    '--app-line-strong': rgba(sample.illumination, brightEdge),
-    '--app-edge-gradient': `linear-gradient(${EDGE_STYLES.gradientAngle}deg, ${rgba(sample.illumination, brightC)}, ${rgba(sample.film, 0.06)} 45%, transparent 70%)`,
-    '--app-perimeter-line': `linear-gradient(90deg, transparent 0%, ${rgba(sample.illumination, 0)} 4%, ${rgba(sample.illumination, perimeterLine * 0.42)} 22%, ${rgba(sample.illumination, perimeterLine)} 100%)`,
+    '--app-edge': rgba(PERMANENT_COLORS.silverGray, neutralLineAlpha),
+    '--app-line': rgba(PERMANENT_COLORS.silverGray, neutralLineAlpha),
+    '--app-line-strong': rgba(PERMANENT_COLORS.silverGray, neutralStrongAlpha),
+    '--app-edge-gradient': `linear-gradient(${EDGE_STYLES.gradientAngle}deg, ${rgba(PERMANENT_COLORS.silverGray, neutralStrongAlpha)}, transparent 70%)`,
+    '--app-perimeter-line': `linear-gradient(90deg, transparent 0%, ${rgba(sample.illumination, 0)} 4%, ${rgba(sample.illumination, perimeterLine * 0.42)} 22%, ${rgba(sample.illumination, perimeterLine)} 62%, ${rgba(sample.film, perimeterLine * 0.88)} 100%)`,
     '--app-workspace-background': film.optical
       ? 'none'
-      : `linear-gradient(155deg, ${background}, ${raised})`,
+      : canvasBackground,
     '--app-paper-wash': 'none',
     '--app-illumination': rgba(sample.illumination, clamp01(0.22 + optics.illuminationOpacity * 1.45 * opticalBoost)),
     '--app-illumination-soft': rgba(sample.illumination, clamp01(0.06 + optics.illuminationOpacity * 0.28)),
@@ -249,7 +249,7 @@ export function themeTokens(
 }
 
 function graphTokens(sample: HarmonySample, film: Film, inspectorAlpha: number, reflection: number): Record<string, string> {
-  const coating = (strength: number) => rgba(sample.illumination, strength * reflection * (film.optical ? 1.12 : 1));
+  const coating = (strength: number) => rgba(sample.film, strength * reflection * (film.optical ? 1.12 : 1));
   return {
     '--film-graph-fill': rgba(sample.atmosphere, inspectorAlpha * (film.optical ? 0.05 : 0.08)),
     '--film-graph-softness': (film.optical ? 0 : film.blur * 0.075).toFixed(2) + 'px',
@@ -276,7 +276,7 @@ export function filmTokens(
   const optics = deriveOpticalTokens(position, daylight, illumination);
   const brightness = film.optical ? film.opticalBrightness / 100 : 1;
   const reflection = clamp01((film.reflection / 100) * (optics.reflectionStrength / 0.22) * (film.optical ? 1.08 * brightness : 1));
-  const coating = (strength: number) => rgba(sample.illumination, strength * reflection);
+  const coating = (strength: number) => rgba(sample.film, strength * reflection);
   const variables: Record<string, string> = {
     '--film-highlight': coating(0.74),
     '--film-reflection': coating(0.16),
@@ -284,20 +284,28 @@ export function filmTokens(
     '--film-edge-shift': '1px',
     '--film-settle': 'cubic-bezier(.2,.68,.18,1)',
   };
+  const smokedOpacity = clamp01(0.75 + (70 - film.transmission) * 0.01 + (film.density - 10) * 0.005);
+  const inspectorTone = interpolateOKLab(BASE_CHARCOAL, sample.film, 0.10 + 0.04 * optics.lunarIllumination);
   let inspectorAlpha = 1;
   for (const category of Object.keys(MATERIAL_CATEGORIES) as MaterialCategory[]) {
     const thickness = overrides[category] ?? MATERIAL_CATEGORIES[category].thickness;
     const transmitted = film.transmission / 100 * 10 ** (-film.density * thickness / 100);
     const rawAlpha = 1 - transmitted;
-    const alphaNumber = rawAlpha * (film.optical ? (category === 'inspector' ? 0.24 : 0.20) : 0.16);
+    const smoked = !film.optical && (category === 'chat' || category === 'inspector');
+    const alphaNumber = smoked ? smokedOpacity
+      : rawAlpha * (film.optical ? (category === 'inspector' ? 0.24 : 0.20) : 0.16);
     if (category === 'inspector') inspectorAlpha = rawAlpha;
-    // Charcoal-only material backing: hue comes from the single atmosphere
-    // surface beneath it, never from a second saturated fill.
-    const fill = (opacity: number) => rgba(BASE_CHARCOAL, Math.min(1, opacity));
-    variables['--film-' + category + '-fill'] = `linear-gradient(154deg, ${fill(alphaNumber)}, ${fill(alphaNumber * 0.55)} 55%, ${fill(alphaNumber * 0.30)})`;
+    const fill = (opacity: number) => category === 'inspector'
+      ? rgba(inspectorTone, Math.min(1, opacity))
+      : rgba(BASE_CHARCOAL, Math.min(1, opacity));
+    // Chat and inspector share one smoked-glass opacity. Chat stays neutral
+    // charcoal; only the inspector film receives the secondary lunar tint.
+    variables['--film-' + category + '-fill'] = smoked
+      ? `linear-gradient(154deg, ${fill(alphaNumber)}, ${fill(alphaNumber * 0.94)} 55%, ${fill(alphaNumber * 0.88)})`
+      : `linear-gradient(154deg, ${fill(alphaNumber)}, ${fill(alphaNumber * 0.55)} 55%, ${fill(alphaNumber * 0.30)})`;
     variables['--film-' + category + '-filter'] = film.optical || film.reduced
       ? 'saturate(112%)'
-      : `blur(${(film.blur * thickness).toFixed(2)}px) saturate(112%)`;
+      : `blur(${(film.blur * (category === 'chat' ? MATERIAL_CATEGORIES.inspector.thickness : thickness)).toFixed(2)}px) saturate(112%)`;
     variables['--film-' + category + '-thickness'] = thickness + 'px';
   }
   return { ...variables, ...graphTokens(sample, film, inspectorAlpha, reflection) } as CSSProperties;
