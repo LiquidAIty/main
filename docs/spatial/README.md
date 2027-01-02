@@ -26,3 +26,11 @@ These are AI-generated pitch concepts, not current product screenshots.
 ![LiquidAIty across desktop, phone and glasses](images/liquidaity-across-desktop-phone-and-glasses.png)
 
 An offline [concept mockup](mockup.html) is also in this folder. It is not wired to the app; it only sketches the desired canvas-first composition.
+
+## Final Lunar Bioluminescence colour reference
+
+The supplied final palette references: nine anchor harmonies and the 29-section ButterflyWheel direction.
+
+![ButterflyWheel Lunar Bioluminescence palette key](images/butterflywheel-lunar-bioluminescence-keys.png)
+
+![ButterflyWheel Lunar Bioluminescence wheel](images/butterflywheel-lunar-bioluminescence-wheel.png)
