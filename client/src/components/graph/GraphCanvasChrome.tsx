@@ -21,12 +21,13 @@ export function GraphPaperBackground({ zIndex = 0, viewport = { x: 0, y: 0, zoom
   const minorGap = GRAPH_WORKSPACE.worldGridGap * viewport.zoom;
   const lineWidth = GRAPH_THEME.graphPaper.lineWidth * viewport.zoom;
   const strength = Math.max(0, Math.min(100, intensity)) / 100;
-  const minor = `rgba(167, 176, 186, ${GRAPH_THEME.graphPaper.minorOpacity * strength})`;
-  const major = `rgba(167, 176, 186, ${GRAPH_THEME.graphPaper.majorOpacity * strength})`;
+  const minor = `rgb(var(--app-grid-rgb, 167 176 186) / ${GRAPH_THEME.graphPaper.minorOpacity * strength})`;
+  const major = `rgb(var(--app-grid-rgb, 167 176 186) / ${GRAPH_THEME.graphPaper.majorOpacity * strength})`;
   return (
     <div
       aria-hidden="true"
       className="graph-paper-background"
+      data-material="canvas"
       style={{
         position: 'absolute',
         inset: 0,
@@ -38,7 +39,7 @@ export function GraphPaperBackground({ zIndex = 0, viewport = { x: 0, y: 0, zoom
           `linear-gradient(to bottom, ${minor} ${lineWidth}px, transparent ${lineWidth}px)`,
           `linear-gradient(to right, ${major} ${lineWidth}px, transparent ${lineWidth}px)`,
           `linear-gradient(to bottom, ${major} ${lineWidth}px, transparent ${lineWidth}px)`,
-          GRAPH_THEME.background.agentSurface,
+          `var(--app-paper-wash, ${GRAPH_THEME.background.agentSurface})`,
         ].join(','),
         backgroundSize: [
           `${minorGap}px ${minorGap}px`,

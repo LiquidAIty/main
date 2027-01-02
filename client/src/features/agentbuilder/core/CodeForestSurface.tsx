@@ -1,15 +1,19 @@
 // Entity: Agent Builder
 // Relationship: Mounts the shared CodeForest workspace beside the existing Project conversation.
 import {useEffect,useRef,useState} from 'react';
-import {useLiquidFilmAppearance} from '../../../components/graph/LiquidFilmSettings';
+import {useLiquidFilmAppearance, type AgentActivity} from '../../../components/graph/LiquidFilmSettings';
+import type {Film, Theme} from '../../../components/graph/liquidFilm';
 import type {BuilderActivity} from './useCodeForestActivity';
 
 type Props={projectId:string;onDraft:(text:string)=>void;liveWork:BuilderActivity;sessionId:string|null;sourceRevision:number;
+  agentActivity:AgentActivity;
   repositoryRoot?:string;onRepositoryChange?:(root:string)=>void};
 type MountOptions={
   repositoryId:string;
   apiBase:string;
-  theme?:{paper:string;relationship:string};
+  film?:Film;filmSaved?:boolean;filmTemporary?:boolean;onFilmChange?:(value:Film|null)=>void;
+  theme?:Theme;themeSaved?:boolean;themeTemporary?:boolean;onThemeChange?:(value:Theme|null)=>void;
+  agentActivity:AgentActivity;
   shareContext:(text:string)=>Promise<void>;
   draftPrompt:(text:string)=>Promise<void>;
   liveWork:BuilderActivity;
@@ -25,7 +29,7 @@ const moduleUrl=import.meta.env.BASE_URL+'assets/codeforest-workbench.js';
 export const DEFAULT_CODEFOREST_REPOSITORY_ROOT=String(import.meta.env.VITE_CODEFOREST_REPOSITORY_ROOT||'').replaceAll('\\','/');
 const apiBase=String(import.meta.env.VITE_CODEFOREST_API_ORIGIN||'http://127.0.0.1:5288');
 
-export default function CodeForestSurface({projectId,onDraft,liveWork,sessionId,sourceRevision,repositoryRoot=DEFAULT_CODEFOREST_REPOSITORY_ROOT,onRepositoryChange}:Props) {
+export default function CodeForestSurface({projectId,onDraft,liveWork,sessionId,sourceRevision,agentActivity,repositoryRoot=DEFAULT_CODEFOREST_REPOSITORY_ROOT,onRepositoryChange}:Props) {
   const element=useRef<HTMLDivElement>(null);
   const mounted=useRef<Mounted|null>(null);
   const [error,setError]=useState('');
@@ -34,7 +38,9 @@ export default function CodeForestSurface({projectId,onDraft,liveWork,sessionId,
   const seenRevision=useRef(sourceRevision);
   const stage=async(text:string)=>{onDraft(text);};
   options.current={repositoryId:repositoryRoot,apiBase,
-    theme:appearance?{paper:appearance.theme.paper,relationship:appearance.theme.relationship}:undefined,
+    film:appearance?.film,filmSaved:appearance?.saved,filmTemporary:appearance?.temporary,onFilmChange:appearance?.update,
+    theme:appearance?.theme,themeSaved:appearance?.themeSaved,themeTemporary:appearance?.themeTemporary,onThemeChange:appearance?.updateTheme,
+    agentActivity,
     shareContext:stage,draftPrompt:stage,
     liveWork,sessionId:sessionId||undefined,sessionTitle:'Builder',hostRevision:sourceRevision,
     onRepositoryChange};
@@ -54,7 +60,11 @@ export default function CodeForestSurface({projectId,onDraft,liveWork,sessionId,
       if(options.current)mounted.current?.update(options.current);
     }
   },[sourceRevision]);
-  useEffect(()=>{if(options.current)mounted.current?.update(options.current);},[appearance?.theme.paper,appearance?.theme.relationship,onDraft,liveWork,sessionId,sourceRevision,repositoryRoot]);
+  useEffect(()=>{if(options.current)mounted.current?.update(options.current);},[
+    appearance?.film,appearance?.theme,appearance?.saved,appearance?.temporary,appearance?.themeSaved,
+    appearance?.themeTemporary,appearance?.update,appearance?.updateTheme,agentActivity,onDraft,liveWork,
+    sessionId,sourceRevision,repositoryRoot,
+  ]);
 
   return <div style={{height:'100%',width:'100%',minWidth:0,minHeight:0}}>
     {error&&<p role="alert">CodeForest is unavailable. {error}</p>}

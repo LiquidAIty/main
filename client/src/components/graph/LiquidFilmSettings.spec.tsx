@@ -1,19 +1,23 @@
 // @vitest-environment jsdom
 // Entity: Application Shell
-// Relationship: Checks interchangeable film optics, swatch-only preset controls, untrusted values, graph tint tokens and the original material fallback.
+// Relationship: Checks shared atmosphere and film optics, per-Project persistence, non-remounting updates, activity state and the edge illumination contract.
 // Entity: Projects
-// Relationship: Verifies owner-listed Project isolation, reload, template defaults and storage failures without remounting the workspace.
+// Relationship: Verifies owner-listed Project isolation and Joomla template defaults without mounting a second appearance editor.
 import { useEffect } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { webcrypto } from 'node:crypto';
-import { LiquidFilmSettings, WorkspaceFilm } from './LiquidFilmSettings';
+import { readFileSync } from 'node:fs';
+import { WorkspaceFilm, useLiquidFilmAppearance } from './LiquidFilmSettings';
 import {
-  approvedGlass, smokeGlass, defaultTheme, filmGraphTokens, filmTokens, filmPreferenceKey, films,
-  templateFilm, themePreferenceKey, themeTokens, validFilm, validTheme, type Film,
+  APPEARANCE_TOKENS, BUTTERFLY_WHEEL, butterflyOpposite, defaultFilm, defaultTheme, filmGraphTokens, filmPreferenceKey,
+  filmTokens, templateFilm, themePreferenceKey, themeTokens, validFilm, validTheme, type Film, type Theme,
 } from './liquidFilm';
+import { CALM_STATE_COLORS, SOLARPUNK_PALETTE } from './graphVisualTokens';
 
-const presetNames = Object.fromEntries(Object.entries(films)) as Record<Film['preset'], string>;
+const filmCss = readFileSync('client/src/components/graph/liquidFilm.css', 'utf8');
+const pair = { dominant: '#8a5ccf', secondary: '#c9b37a' };
+
 afterEach(() => {
   cleanup();
   localStorage.removeItem(filmPreferenceKey('a'));
@@ -24,138 +28,186 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('derives independent material roles and a graph tint from the same validated optical inputs', () => {
-  expect(filmTokens(approvedGlass)).toEqual({});
-  const tokens = (Object.keys(films) as Film['preset'][]).filter(key => key !== 'approved')
-    .map(preset => filmTokens({ ...approvedGlass, preset }) as Record<string, string>);
-  expect(new Set(tokens.map(value => value['--film-main-fill'])).size).toBe(7);
-  expect(tokens[0]['--film-main-filter']).toBe('blur(4.05px) saturate(112%)');
-  expect(tokens[0]['--film-inspector-filter']).toBe('blur(3.00px) saturate(112%)');
-  expect(tokens[0]['--film-tool-filter']).toBe('blur(2.10px) saturate(112%)');
-  expect(tokens[0]['--film-main-thickness']).toBe('1.35px');
-  expect(tokens[0]['--film-tool-thickness']).toBeUndefined();
-  expect(tokens[0]['--film-main-fill']).not.toBe(tokens[0]['--film-inspector-fill']);
-  const graph = filmGraphTokens(approvedGlass) as Record<string, string>;
-  expect(graph['--film-graph-fill']).toMatch(/^rgb\(/);
-  expect(graph['--film-graph-softness']).toBe('0.22px');
-  const dark = filmTokens({ ...approvedGlass, preset: 'black', transmission: 32 });
-  expect(dark).not.toEqual(filmTokens({ ...approvedGlass, preset: 'black' }));
-  expect(validFilm({ preset: '__proto__', tint: 'url(https://bad.invalid)', blur: Infinity })).toEqual(approvedGlass);
-  expect(validFilm({ tint: '#FF00ff', transmission: 999, density: -12, reflection: 900 }))
-    .toMatchObject({ tint: '#FF00ff', transmission: 90, density: 0, reflection: 100 });
-});
-
-it('uses visual preset buttons without a dropdown and applies every film without remounting', () => {
-  const mounted = vi.fn();
-  function Child() { useEffect(() => { mounted(); }, []); return <textarea aria-label="Draft" />; }
-  const { container } = render(<WorkspaceFilm projectId="a"><Child /><LiquidFilmSettings /></WorkspaceFilm>);
-  const glass = container.firstElementChild as HTMLElement;
-  expect(glass.querySelector('select')).toBeNull();
-  const draft = screen.getByLabelText('Draft');
-  fireEvent.change(draft, { target: { value: 'unsent' } });
-  for (const preset of Object.keys(films) as Film['preset'][]) {
-    const button = screen.getByRole('button', { name: presetNames[preset] });
-    fireEvent.click(button);
-    expect(glass.getAttribute('data-liquid-film')).toBe(preset);
-    expect(button.getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByLabelText('Draft')).toBe(draft);
-    expect((draft as HTMLTextAreaElement).value).toBe('unsent');
+it('uses the supplied palette and hard-links every chosen colour to its mathematical opposite', () => {
+  expect(BUTTERFLY_WHEEL).toHaveLength(16);
+  expect(new Set(BUTTERFLY_WHEEL.map(colour => colour.color)).size).toBe(16);
+  expect(BUTTERFLY_WHEEL[0]).toEqual({ name: 'Butterfly Blue', color: '#d6e8f2' });
+  expect(BUTTERFLY_WHEEL[butterflyOpposite(3)].color).toBe('#c9b37a');
+  expect(BUTTERFLY_WHEEL[butterflyOpposite(8)].color).toBe('#d6e8f2');
+  expect(defaultTheme).toEqual({ dominant: SOLARPUNK_PALETTE.sea.toLowerCase(), secondary: SOLARPUNK_PALETTE.sun.toLowerCase() });
+  for (let index = 0; index < BUTTERFLY_WHEEL.length; index++) {
+    expect(butterflyOpposite(butterflyOpposite(index))).toBe(index);
+    expect(butterflyOpposite(index)).toBe(index + 8 < 16 ? index + 8 : index - 8);
   }
+  expect(APPEARANCE_TOKENS.semantic.graph).toBe(SOLARPUNK_PALETTE);
+  expect(APPEARANCE_TOKENS.semantic.agentState).toBe(CALM_STATE_COLORS);
+});
+
+it('keeps atmosphere, film material, semantics, typography, spacing, edges and surfaces separated', () => {
+  expect(Object.keys(APPEARANCE_TOKENS)).toEqual([
+    'atmosphere', 'material', 'semantic', 'typography', 'spacing', 'edges', 'surfaces',
+  ]);
+  expect(APPEARANCE_TOKENS.material.default).toEqual(defaultFilm);
+  expect(APPEARANCE_TOKENS.semantic.tradingObserved).toEqual({ up: '#26a65b', down: '#ef5350' });
+  expect(APPEARANCE_TOKENS.semantic.agentState).toEqual(CALM_STATE_COLORS);
+  expect(APPEARANCE_TOKENS.semantic.graph).toEqual(SOLARPUNK_PALETTE);
+  expect(APPEARANCE_TOKENS.typography.sans).toContain('Public Sans');
+  expect(APPEARANCE_TOKENS.edges.radiusPanel).toBe(14);
+  expect(APPEARANCE_TOKENS.spacing.panel).toBe(12);
+});
+
+it('derives one material set from shared optics and the linked atmosphere pair', () => {
+  const tokens = filmTokens(defaultFilm, defaultTheme) as Record<string, string>;
+  expect(tokens['--film-canvas-filter']).toBe('blur(2.10px) saturate(112%)');
+  expect(tokens['--film-chat-filter']).toBe('blur(4.05px) saturate(112%)');
+  expect(tokens['--film-navigation-filter']).toBe('blur(2.55px) saturate(112%)');
+  expect(tokens['--film-inspector-filter']).toBe('blur(3.00px) saturate(112%)');
+  expect(tokens['--film-card-filter']).toBe('blur(2.55px) saturate(112%)');
+  expect(tokens['--film-edge-filter']).toBe('blur(1.05px) saturate(112%)');
+  expect(tokens['--film-chat-thickness']).toBe('1.35px');
+  expect(tokens['--film-inspector-fill']).not.toBe(tokens['--film-chat-fill']);
+  expect(tokens['--film-graph-fill']).toMatch(/^rgb\(/);
+  expect(tokens['--film-graph-softness']).toBe('0.22px');
+  const custom = filmTokens(defaultFilm, defaultTheme, { chat: 0.5 }) as Record<string, string>;
+  expect(custom['--film-chat-filter']).toBe('blur(1.50px) saturate(112%)');
+  const other = filmTokens(defaultFilm, pair) as Record<string, string>;
+  expect(other['--film-graph-fill']).not.toBe(tokens['--film-graph-fill']);
+  expect(other['--film-highlight']).not.toBe(tokens['--film-highlight']);
+  expect(filmGraphTokens(defaultFilm)).toEqual({
+    '--film-graph-fill': tokens['--film-graph-fill'],
+    '--film-graph-softness': tokens['--film-graph-softness'],
+    '--film-graph-glint': tokens['--film-graph-glint'],
+  });
+  const dark = filmTokens({ ...defaultFilm, transmission: 32 }, defaultTheme) as Record<string, string>;
+  expect(dark['--film-chat-fill']).not.toBe(tokens['--film-chat-fill']);
+});
+
+it('validates legacy stored shapes and does not allow malformed preferences through', () => {
+  expect(validFilm({ preset: '__proto__', tint: 'url(https://bad.invalid)', blur: Infinity })).toEqual(defaultFilm);
+  expect(validFilm({ tint: '#FF00ff', transmission: 999, density: -12, reflection: 900 }))
+    .toMatchObject({ transmission: 90, density: 0, reflection: 100 });
+  expect(validFilm({ preset: 'black', transmission: 55, blur: 4, reduced: true })).toEqual({
+    transmission: 55, density: 10, blur: 4, reflection: 55, reduced: true,
+  });
+  expect(validTheme({ primary: '#ABCDEF', secondary: '#123456', background: '#ffffff' }))
+    .toEqual({ dominant: '#abcdef', secondary: '#123456' });
+  expect(validTheme({ dominant: 'red', secondary: '#ABCDEF' })).toEqual({
+    dominant: defaultTheme.dominant, secondary: '#abcdef',
+  });
+});
+
+it('emits a restrained atmospheric tint, an opposing edge gradient, tinted grid values and live CSS variables', () => {
+  const defaultTokens = themeTokens(defaultTheme) as Record<string, string>;
+  const custom = themeTokens(pair) as Record<string, string>;
+  expect(custom['--app-accent-primary']).toBe(pair.dominant);
+  expect(custom['--app-accent-secondary']).toBe(pair.secondary);
+  expect(custom['--app-surface-base']).not.toBe(defaultTokens['--app-surface-base']);
+  expect(custom['--app-surface-panel']).not.toBe(defaultTokens['--app-surface-panel']);
+  expect(custom['--app-graph-paper']).not.toBe(defaultTokens['--app-graph-paper']);
+  expect(custom['--app-grid-rgb']).toMatch(/^\d+ \d+ \d+$/);
+  expect(custom['--app-grid-rgb']).not.toBe(defaultTokens['--app-grid-rgb']);
+  expect(custom['--app-edge-gradient']).toContain('rgb(201 179 122');
+  expect(custom['--app-illumination']).toContain('201 179 122');
+  expect(custom['--app-accent-primary']).not.toBe('var(--film-highlight)');
+  expect(custom['--app-graph-relationship']).toBeUndefined();
+});
+
+it('applies per-Project changes live without remounting children, then persists and resets both stores', async () => {
+  const mounted = vi.fn();
+  const appearance: { current: ReturnType<typeof useLiquidFilmAppearance> } = { current: null };
+  function Probe() { appearance.current = useLiquidFilmAppearance(); return null; }
+  function Child() { useEffect(() => { mounted(); }, []); return <textarea aria-label="Draft" />; }
+  const { container, rerender } = render(<WorkspaceFilm projectId="a"><Probe /><Child /></WorkspaceFilm>);
+  const glass = container.firstElementChild as HTMLElement;
+  const draft = screen.getByLabelText('Draft');
+  draft.setAttribute('data-draft', 'unsent');
+  expect(appearance.current?.film).toEqual(defaultFilm);
+  expect(appearance.current?.theme).toEqual(defaultTheme);
   expect(mounted).toHaveBeenCalledOnce();
-  fireEvent.change(screen.getByLabelText('Custom tint'), { target: { value: '#fa3456' } });
-  fireEvent.change(screen.getByLabelText('Transmission'), { target: { value: '63' } });
-  expect(localStorage.getItem(filmPreferenceKey('a'))).toContain('#fa3456');
-  expect(screen.getByText('63%')).toBeTruthy();
-  fireEvent.click(screen.getByLabelText('Apply to graph'));
-  expect(glass.getAttribute('data-film-graph')).toBe('on');
-  expect(glass.style.getPropertyValue('--film-graph-fill')).toMatch(/^rgb\(/);
-  fireEvent.click(screen.getByLabelText('Reduce transparency'));
-  expect(glass.getAttribute('data-reduce-transparency')).toBe('true');
-  expect(screen.getByRole('status').textContent).toContain('Optics off');
-});
 
-it('never writes an unlisted Project and restores each listed Project on reload', async () => {
-  const surface = (projectId: string) => <WorkspaceFilm projectId={projectId}><LiquidFilmSettings /></WorkspaceFilm>;
-  const { rerender, unmount } = render(surface(''));
-  expect(screen.queryByRole('button', { name: presetNames.smoke })).toBeNull();
-  rerender(surface('a'));
-  fireEvent.click(screen.getByRole('button', { name: presetNames.solar }));
-  rerender(surface('b'));
-  expect(screen.getByRole('button', { name: presetNames.smoke }).getAttribute('aria-pressed')).toBe('true');
-  fireEvent.click(screen.getByRole('button', { name: presetNames.clear }));
-  unmount();
-  render(surface('a'));
-  await waitFor(() => expect(screen.getByRole('button', { name: presetNames.solar }).getAttribute('aria-pressed')).toBe('true'));
-  fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+  const nextFilm: Film = { ...defaultFilm, transmission: 63, blur: 4 };
+  const nextTheme: Theme = pair;
+  act(() => { appearance.current?.update(nextFilm); appearance.current?.updateTheme(nextTheme); });
+  expect(glass.style.getPropertyValue('--app-accent-primary')).toBe(pair.dominant);
+  expect(glass.style.getPropertyValue('--app-surface-base')).toBe(themeTokens(pair)['--app-surface-base']);
+  expect(glass.style.getPropertyValue('--film-chat-filter')).toBe('blur(5.40px) saturate(112%)');
+  expect(JSON.parse(localStorage.getItem(filmPreferenceKey('a'))!)).toEqual(nextFilm);
+  expect(JSON.parse(localStorage.getItem(themePreferenceKey('a'))!)).toEqual(nextTheme);
+  expect(screen.getByLabelText('Draft')).toBe(draft);
+  expect(draft.getAttribute('data-draft')).toBe('unsent');
+  expect(mounted).toHaveBeenCalledOnce();
+
+  rerender(<WorkspaceFilm projectId="b"><Probe /><Child /></WorkspaceFilm>);
+  expect(appearance.current?.film).toEqual(defaultFilm);
+  expect(appearance.current?.theme).toEqual(defaultTheme);
+  expect((container.firstElementChild as HTMLElement).style.getPropertyValue('--film-chat-filter')).toBe('blur(4.05px) saturate(112%)');
+
+  rerender(<WorkspaceFilm projectId="a"><Probe /><Child /></WorkspaceFilm>);
+  expect(appearance.current?.film).toEqual(nextFilm);
+  expect(appearance.current?.theme).toEqual(nextTheme);
+  act(() => { appearance.current?.update(null); appearance.current?.updateTheme(null); });
   expect(localStorage.getItem(filmPreferenceKey('a'))).toBeNull();
-  expect(JSON.parse(localStorage.getItem(filmPreferenceKey('b'))!).preset).toBe('clear');
+  expect(localStorage.getItem(themePreferenceKey('a'))).toBeNull();
+  expect(appearance.current?.film).toEqual(defaultFilm);
+  expect(appearance.current?.theme).toEqual(defaultTheme);
+  expect(appearance.current?.saved).toBe(false);
+  expect(appearance.current?.themeSaved).toBe(false);
 });
 
-it('resolves Joomla overrides by the matching project digest and handles invalid defaults', async () => {
+it('resolves template optical defaults by the matching project digest and handles invalid values', async () => {
   vi.stubGlobal('crypto', webcrypto);
   const projectFilms = JSON.stringify({
-    ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb: { preset: 'solar', transmission: 81 },
+    ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb: { transmission: 81, blur: 4 },
   });
-  expect(await templateFilm('a', { film:'black', projectFilms })).toMatchObject({preset:'solar',transmission:81});
-  expect(await templateFilm('b', { film:'black', projectFilms })).toMatchObject({preset:'black'});
-  expect(await templateFilm('a', { film:'invalid', projectFilms:'{' })).toEqual(smokeGlass);
+  expect(await templateFilm('a', { film: 'black', filmTransmission: '65', projectFilms }))
+    .toEqual({ ...defaultFilm, transmission: 81, blur: 4 });
+  expect(await templateFilm('b', { film: 'black', filmTransmission: '65', projectFilms }))
+    .toEqual({ ...defaultFilm, transmission: 65 });
+  expect(await templateFilm('a', { film: 'invalid', projectFilms: '{' })).toEqual(defaultFilm);
 });
 
-it('uses the original charcoal on first paint, after host defaults load and on Reset', async () => {
-  document.body.dataset.film='approved';
-  try {
-    const {container}=render(<WorkspaceFilm projectId="a"><LiquidFilmSettings /></WorkspaceFilm>);
-    const glass=container.firstElementChild as HTMLElement;
-    expect(glass.dataset.liquidFilm).toBe('smoke');
-    expect(glass.style.getPropertyValue('--film-main-filter')).toBe('blur(8.10px) saturate(112%)');
-    expect(glass.style.getPropertyValue('--film-main-fill')).toContain('rgb(31 31 31 /');
-    expect((await templateFilm('a', document.body.dataset)).preset).toBe('smoke');
-    expect(screen.getByRole('button',{name:'Dark Blue'})).toBeTruthy();
-    fireEvent.click(screen.getByRole('button',{name:'Dark Blue'}));
-    expect(glass.dataset.liquidFilm).toBe('approved');
-    fireEvent.click(screen.getByRole('button',{name:'Reset'}));
-    await waitFor(()=>expect(glass.dataset.liquidFilm).toBe('smoke'));
-    expect(localStorage.getItem(filmPreferenceKey('a'))).toBeNull();
-  } finally {
-    delete document.body.dataset.film;
-  }
-});
-
-it('discloses a session-only change when browser storage fails', () => {
+it('keeps changes for the session and says so when browser storage is unavailable', () => {
   vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('denied'); });
-  render(<WorkspaceFilm projectId="a"><LiquidFilmSettings /></WorkspaceFilm>);
-  fireEvent.click(screen.getByRole('button', { name: presetNames.black }));
-  expect(screen.getByText(/Browser storage unavailable/).textContent).toContain('session');
+  const appearance: { current: ReturnType<typeof useLiquidFilmAppearance> } = { current: null };
+  function Probe() { appearance.current = useLiquidFilmAppearance(); return null; }
+  render(<WorkspaceFilm projectId="a"><Probe /></WorkspaceFilm>);
+  act(() => { appearance.current?.update({ ...defaultFilm, transmission: 50 }); appearance.current?.updateTheme(pair); });
+  expect(appearance.current?.film.transmission).toBe(50);
+  expect(appearance.current?.theme).toEqual(pair);
+  expect(appearance.current?.temporary).toBe(true);
+  expect(appearance.current?.themeTemporary).toBe(true);
+  expect(screen.queryByRole('button', { name: 'Reset colors' })).toBeNull();
 });
 
-it('shows optics directly and keeps theme colors independent of the film',
-  async () => {
-    const { container } = render(<WorkspaceFilm projectId="a"><LiquidFilmSettings /></WorkspaceFilm>);
-    const glass = container.firstElementChild as HTMLElement;
-    expect(container.querySelector('details, summary')).toBeNull();
-    for (const label of ['Transmission', 'Density', 'Blur', 'Reflection']) {
-      expect(screen.getByLabelText(label)).toBeTruthy();
-    }
-    fireEvent.click(screen.getByRole('button', { name: 'Aqua Film' }));
-    fireEvent.change(screen.getByLabelText('Background'), { target: { value: '#123456' } });
-    expect(glass.style.getPropertyValue('--app-surface-base')).toBe('#123456');
-    expect(glass.style.getPropertyValue('--app-surface-panel')).toBe(defaultTheme.surface);
-    expect(glass.dataset.liquidFilm).toBe('aqua');
-    expect(JSON.parse(localStorage.getItem(themePreferenceKey('a'))!)).toMatchObject({ background: '#123456' });
-    fireEvent.change(screen.getByLabelText('Primary accent'), { target: { value: '#abcdef' } });
-    expect(glass.style.getPropertyValue('--app-accent-primary')).toBe('#abcdef');
-    expect(glass.style.getPropertyValue('--app-accent-secondary')).toBe(defaultTheme.secondary);
-    fireEvent.change(screen.getByLabelText('Relationships'), { target: { value: '#654321' } });
-    fireEvent.change(screen.getByLabelText('Graph paper'), { target: { value: '#223344' } });
-    expect(glass.style.getPropertyValue('--app-graph-relationship')).toBe('#654321');
-    expect(glass.style.getPropertyValue('--app-graph-paper')).toBe('#223344');
-    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
-    expect(glass.style.getPropertyValue('--app-surface-base')).toBe('#123456');
-    fireEvent.click(screen.getByRole('button', { name: 'Reset colors' }));
-    expect(glass.style.getPropertyValue('--app-surface-base')).toBe(defaultTheme.background);
-    expect(localStorage.getItem(themePreferenceKey('a'))).toBeNull();
-    expect(validTheme({ background: '#123456', primary: 'red', edge: '#ABCDEF' })).toEqual({
-      ...defaultTheme, background: '#123456', edge: '#abcdef',
-    });
-    expect(themeTokens(defaultTheme)['--app-accent-primary']).not.toBe('var(--film-highlight)');
-  });
+it('emits the static shift-at-rest contract and gates the single slow sweep on real activity', async () => {
+  expect(filmCss).toContain('[data-agent-activity="running"] [data-film-edge]::after');
+  expect(filmCss).toContain('[data-agent-activity="running"][data-film-edge]::after');
+  expect(filmCss).toContain('animation:app-edge-sweep 7.5s linear infinite');
+  expect(filmCss).toContain('[data-film-edge]::before { opacity:.58; }');
+  expect(filmCss).toContain('[data-film-edge]::after {');
+  expect(filmCss).toContain('@keyframes app-edge-sweep');
+  expect(filmCss).toContain('@media (prefers-reduced-motion:reduce)');
+  expect(filmCss).toContain('[data-film-edge]::after { display:none !important; animation:none !important; }');
+  expect(filmCss).not.toContain('film-preset');
+  expect(filmCss).not.toContain('data-film-graph');
+
+  const surface = (activity: 'idle' | 'running') => <WorkspaceFilm projectId="a" activity={activity} />;
+  const { container, rerender } = render(surface('running'));
+  const glass = container.firstElementChild as HTMLElement;
+  expect(glass.getAttribute('data-agent-activity')).toBe('running');
+  expect(glass.getAttribute('data-film-edge')).toBe('application');
+  expect(glass.getAttribute('data-liquid-film')).toBe('');
+  rerender(surface('idle'));
+  expect(container.firstElementChild?.getAttribute('data-agent-activity')).toBe('idle');
+});
+
+it('mirrors film and atmosphere changes into the mounted store through storage events', async () => {
+  const appearance: { current: ReturnType<typeof useLiquidFilmAppearance> } = { current: null };
+  function Probe() { appearance.current = useLiquidFilmAppearance(); return null; }
+  render(<WorkspaceFilm projectId="a"><Probe /></WorkspaceFilm>);
+  localStorage.setItem(filmPreferenceKey('a'), JSON.stringify({ ...defaultFilm, transmission: 58 }));
+  localStorage.setItem(themePreferenceKey('a'), JSON.stringify(pair));
+  await act(async () => { window.dispatchEvent(new StorageEvent('storage', { key: filmPreferenceKey('a') })); });
+  await waitFor(() => expect(appearance.current?.film.transmission).toBe(58));
+  expect(appearance.current?.theme).toEqual(pair);
+});

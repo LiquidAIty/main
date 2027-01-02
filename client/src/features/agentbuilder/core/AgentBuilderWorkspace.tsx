@@ -107,6 +107,8 @@ export default function AgentBuilderWorkspace({
         >
           <div
             data-testid="workspace-large-region"
+            data-material="chat"
+            data-film-edge="chat"
             data-surface={surfaceName}
             data-main-over-companion={companionUnderMain ? 'true' : undefined}
             data-chat-only={chatOnly || undefined}

@@ -72,6 +72,7 @@ export default function AgentCardNode({
     <div
       className="rounded-xl border bg-zinc-900 text-white"
       data-card-shape="rounded"
+      data-material="card"
       style={
         graphGlassCardStyle({
           position: 'relative',

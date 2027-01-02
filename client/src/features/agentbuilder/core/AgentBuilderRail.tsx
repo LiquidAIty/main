@@ -281,6 +281,7 @@ export default function AgentBuilderRail({
   const menuState = navigationOpen ? 'selected' : stateFor('menu');
   return (
     <aside
+      data-material="navigation"
       className="h-full flex flex-col items-center gap-3 pb-3"
       style={{
         paddingTop: RAIL_TOP_CLEARANCE,

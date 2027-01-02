@@ -1,21 +1,26 @@
-/* Shared LiquidAIty shell tokens. Workspace-specific media/graph colors stay with their owners. */
+/* Shared LiquidAIty shell tokens. Workspace-specific media, trading and graph-semantic colors stay with their owners. */
 :root {
+  /* Typography */
   --app-font-sans: "Public Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --app-font-mono: "Cascadia Code", Consolas, "SFMono-Regular", Menlo, monospace;
   --app-text: #f5f7fa;
   --app-text-muted: #a7b0ba;
   --app-text-faint: #6f7a85;
-  --app-accent-primary: #4fa2ad;
-  --app-accent-bright: #4fa2ad;
-  --app-accent-secondary: #dda77d;
-  --app-accent-tertiary: #a7b0ba;
-  --app-surface-base: #17191b;
-  --app-surface-panel: #2b2b2b;
-  --app-edge: #3a3a3a;
+
+  /* Edges, surfaces and motion */
+  --app-surface-base: #132025;
+  --app-surface-raised: #17232a;
+  --app-surface-panel: #17242b;
+  --app-edge: rgb(221 167 125 / .48);
   --app-line: var(--app-edge);
-  --app-line-strong: var(--app-edge);
-  --app-graph-paper: #0b0e12;
-  --app-graph-relationship: #4fa2ad;
+  --app-line-strong: rgb(221 167 125 / .78);
+  --app-graph-paper: #142126;
+  --app-grid-rgb: 148 173 183;
+  --app-workspace-background: radial-gradient(ellipse at 12% 8%, rgb(79 162 173 / .22), transparent 40%), radial-gradient(ellipse at 88% 16%, rgb(221 167 125 / .14), transparent 38%), linear-gradient(155deg, #132025, #17232a);
+  --app-paper-wash: radial-gradient(circle at 18% 14%, rgb(79 162 173 / .18), transparent 38%), radial-gradient(circle at 78% 18%, rgb(221 167 125 / .10), transparent 38%), linear-gradient(180deg, rgb(79 162 173 / .04), transparent 64%);
+  --app-edge-gradient: linear-gradient(135deg, rgb(221 167 125 / .78), rgb(221 167 125 / .12) 38%, transparent 60%, rgb(79 162 173 / .34));
+  --app-illumination: rgb(221 167 125 / .76);
+  --app-illumination-soft: rgb(221 167 125 / .14);
   --app-motion-fast: 140ms;
   --app-motion-panel: 230ms;
   --app-motion-settle: cubic-bezier(.2, .68, .18, 1);
@@ -23,47 +28,31 @@
   color-scheme: dark;
 }
 
-/* Appearance controls belong to the existing Project drawer and CodeForest Settings. */
-.film-settings { display:grid; gap:9px; min-width:0; margin:0; padding:0 0 12px; border:0; border-bottom:1px solid var(--app-line); color:var(--app-text); font:12px/1.4 var(--app-font-sans); }
-.film-settings legend { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--app-text-muted); padding:0 0 8px; }
-.film-presets { display:grid; grid-template-columns:repeat(auto-fit,minmax(64px,1fr)); gap:5px; }
-.film-preset { display:grid; justify-items:center; gap:4px; min-width:0; padding:5px 3px 4px; border:1px solid transparent; border-radius:8px; background:transparent; color:var(--app-text-muted); font:10px/1.2 var(--app-font-sans); text-align:center; transition:background-color var(--app-motion-fast), border-color var(--app-motion-fast), color var(--app-motion-fast); }
-.film-preset:hover { color:var(--app-text); border-color:var(--app-line); background:rgb(255 255 255 / .035); }
-.film-preset[aria-pressed="true"] { color:var(--app-text); border-color:var(--app-accent-secondary); background:color-mix(in srgb, var(--app-accent-primary) 16%, transparent); }
-.film-swatch { width:18px; height:18px; border-radius:50%; border:1px solid rgb(255 255 255 / .34); box-shadow:inset 0 1px 0 rgb(255 255 255 / .24), 0 1px 2px rgb(0 0 0 / .32); }
-.film-selector,.film-options { display:flex; justify-content:space-between; align-items:center; gap:7px; }
-.film-selector select { min-width:155px; padding:5px 7px; border-radius:7px; color:var(--app-text); border:1px solid var(--app-line-strong); background:var(--app-surface-panel); }
-.film-settings option { color:var(--app-text); background:var(--app-surface-panel); }
-.film-settings input,.film-settings summary,.film-settings button { cursor:pointer; accent-color:var(--app-accent-bright); }
-.film-settings :is(input,select,summary,button):focus-visible { outline:2px solid var(--app-accent-bright); outline-offset:2px; }
-.film-color { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px; font-variant-numeric:tabular-nums; color:var(--app-text); }
-.film-color-value { display:flex; align-items:center; justify-content:flex-end; gap:6px; min-width:0; }
-.film-color-code { color:var(--app-text-muted); }
-.film-color input { border:0; width:30px; height:26px; padding:0; background:transparent; }
-.film-range { display:grid; grid-template-columns:minmax(70px, 84px) 1fr 40px; gap:5px; min-height:25px; align-items:center; }
-.film-range input { width:100%; min-width:0; }
-.film-range output { text-align:right; font-variant-numeric:tabular-nums; color:var(--app-text-muted); }
-.film-options { flex-wrap:wrap; }
-.film-options label { display:inline-flex; align-items:center; gap:5px; color:var(--app-text); white-space:nowrap; }
-.film-options button { padding:2px 6px; color:var(--app-accent-secondary); border-radius:5px; }
-.film-note { color:var(--app-text-muted); font-size:11px; }
-.theme-settings { display:grid; gap:7px; padding:11px 0 0; border-top:1px solid var(--app-line); }
-.film-subhead { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--app-text-muted); }
+:root {
+  --app-atmosphere-dominant: #4fa2ad;
+  --app-atmosphere-secondary: #dda77d;
+  --app-accent-primary: #4fa2ad;
+  --app-accent-bright: #79b8c1;
+  --app-accent-secondary: #dda77d;
+  --app-accent-tertiary: #a7b0ba;
+}
+
 .glass-inspector-expand { position:absolute; z-index:6; right:11px; top:1px; height:18px; padding:0 5px; border:0; border-radius:5px; background:none; color:var(--app-accent-bright); font:13px/16px var(--app-font-sans); cursor:pointer; }
 .glass-inspector-expand:focus-visible { outline:2px solid var(--app-accent-bright); outline-offset:-2px; }
 .dg-inspector-drawer-body { min-height:0; flex:1 1 auto; overflow-y:auto; overflow-x:hidden; font-family:var(--app-font-sans); text-shadow:0 1px 2px rgb(0 0 0 / .75); }
+
+/* Canvas material: every graph-paper substrate receives the same restrained tint. */
 .graph-paper-background::after { content:""; position:absolute; inset:0; z-index:2; pointer-events:none; background:linear-gradient(125deg,var(--film-graph-glint),transparent 22%,transparent 79%,var(--film-graph-glint)),var(--film-graph-fill); backdrop-filter:blur(var(--film-graph-softness)); }
-[data-film-graph="off"] .graph-paper-background::after { display:none; }
 
 /* The approved material lives in graphVisualTokens. Only the surface that
    samples the actual scene gets a filter. No filters on the workspace root. */
-[data-liquid-film]:not([data-liquid-film="approved"]) {
+[data-liquid-film] {
   --film-glint:linear-gradient(119deg, var(--film-reflection), transparent 21%, transparent 74%, rgb(255 255 255 / .027));
   --film-bevel:linear-gradient(152deg, var(--film-highlight), transparent 8%, transparent 92%, var(--film-edge));
-  --main-material:var(--film-glint), var(--film-main-fill);
-  --main-filter:var(--film-main-filter);
+  --main-material:var(--film-glint), var(--film-chat-fill);
+  --main-filter:var(--film-chat-filter);
   --main-edge-light:var(--film-edge);
-  --main-reflection:inset -1px 0 var(--film-reflection), inset 0 var(--film-main-thickness) var(--film-reflection);
+  --main-reflection:inset -1px 0 var(--film-reflection), inset 0 var(--film-chat-thickness) var(--film-reflection);
   --inspector-material:var(--film-glint) padding-box, var(--film-inspector-fill) padding-box, var(--film-bevel) border-box;
   --film-illustration:rgb(12 17 21 / .27);
   --inspector-filter:var(--film-inspector-filter);
@@ -73,59 +62,98 @@
     inset var(--film-edge-shift) 0 var(--film-reflection),
     inset calc(-1 * var(--film-edge-shift)) -1px rgb(0 0 0 / .25),
     0 10px 23px rgb(0 0 0 / .25);
-  --paper-tools:var(--film-glint), linear-gradient(#08131b70,#08131b70), var(--film-tool-fill);
+  --paper-tools:var(--film-glint), linear-gradient(#08131b70,#08131b70), var(--film-canvas-fill);
   --paper-edge:1px solid var(--film-edge);
-  --paper-filter:var(--film-tool-filter);
+  --paper-filter:var(--film-canvas-filter);
   --film-prose:linear-gradient(160deg,rgb(13 19 25 / .65),rgb(10 16 21 / .68));
   --film-question:linear-gradient(160deg,rgb(30 37 45 / .70),rgb(19 27 33 / .73));
 }
-[data-liquid-film]:not([data-liquid-film="approved"]) [data-film-instrument] {
+
+/* Navigation rail, while the graph-paper and inspector surfaces consume their
+   category tokens above. Cards retain their semantic outlines and only use
+   this shared edge gradient through the ambient edge treatment. */
+[data-liquid-film] [data-material="navigation"] {
+  background:var(--film-navigation-fill) !important;
+  backdrop-filter:var(--film-navigation-filter);
+  -webkit-backdrop-filter:var(--film-navigation-filter);
+}
+
+[data-liquid-film] [data-film-instrument] {
   text-shadow:0 1px 2px rgb(0 0 0 / .9);
 }
-[data-liquid-film]:not([data-liquid-film="approved"]) [data-film-instrument] :is(.knowledge-authority-controls label,.knowledge-authority-controls h4,.knowledge-authority-controls summary) {
+[data-liquid-film] [data-film-instrument] :is(.knowledge-authority-controls label,.knowledge-authority-controls h4,.knowledge-authority-controls summary) {
   background:linear-gradient(90deg,rgb(5 14 21 / .54),rgb(5 14 21 / .16) 80%,transparent);
   border-radius:4px;
 }
-[data-liquid-film]:not([data-liquid-film="approved"]) [data-film-instrument] :is(.graph-layer-controls, .graph-know, .graph-note) {
+[data-liquid-film] [data-film-instrument] :is(.graph-layer-controls, .graph-know, .graph-note) {
   background-color:rgb(7 16 22 / .54);
 }
-[data-liquid-film]:not([data-liquid-film="approved"]) [data-film-instrument] [aria-label="Move panel"] {
+[data-liquid-film] [data-film-instrument] [aria-label="Move panel"] {
   background-color:rgb(5 13 19 / .48) !important;
 }
-[data-liquid-film]:not([data-liquid-film="approved"]) [data-film-instrument] .knowledge-authority-controls select {
+[data-liquid-film] [data-film-instrument] .knowledge-authority-controls select {
   color:#f1f7fa;
   background:rgb(10 19 25 / .67);
 }
 /* One graded coating behind the slide captions. Leave the thumbnail
    column clear and avoid painting a dark halo around each word. */
-[data-liquid-film]:not([data-liquid-film="approved"]) [data-testid="home-creative-inspector"] .overflow-y-auto:has(.home-slide) {
+[data-liquid-film] [data-testid="home-creative-inspector"] .overflow-y-auto:has(.home-slide) {
   background-image:linear-gradient(90deg, rgb(5 13 19 / .52) 36px, transparent 66px 82px,
     rgb(5 13 19 / .55) 128px) !important;
 }
-[data-liquid-film]:not([data-liquid-film="approved"]) [data-testid="workspace-chat-resize-handle"]:is(:hover,:active,:focus-visible) {
+[data-liquid-film] [data-testid="workspace-chat-resize-handle"]:is(:hover,:active,:focus-visible) {
   box-shadow:inset 1px 0 var(--film-highlight), inset -1px 0 var(--film-edge) !important;
 }
-[data-liquid-film]:not([data-liquid-film="approved"]) [data-film-instrument]:has([aria-label="Move panel"]:active) {
+[data-liquid-film] [data-film-instrument]:has([aria-label="Move panel"]:active) {
   box-shadow:inset 0 1px var(--film-highlight), inset 1px 0 var(--film-edge), 0 12px 24px #0004 !important;
 }
 
+/* One-pixel edge illumination. Idle is static and subdued; real agent
+   activity adds a single slow highlight and removing the activity state
+   removes the animation immediately. No timer or polling owns this state. */
+@property --app-edge-sweep {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+[data-film-edge] { position: relative; }
+[data-film-edge]::before,
+[data-film-edge]::after {
+  content:""; position:absolute; inset:0; z-index:60; pointer-events:none; border-radius:inherit;
+  padding:1px;
+  background:var(--app-edge-gradient, linear-gradient(135deg, rgb(221 167 125 / .48), transparent 60%)) border-box;
+  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite:exclude;
+}
+[data-film-edge]::before { opacity:.58; }
+[data-film-edge]::after {
+  display:none; opacity:.78;
+  background:conic-gradient(from var(--app-edge-sweep), transparent 0deg 304deg, var(--app-illumination, rgb(221 167 125 / .76)) 332deg, transparent 356deg);
+}
+[data-agent-activity="running"] [data-film-edge]::after,
+[data-agent-activity="running"][data-film-edge]::after { display:block; animation:app-edge-sweep 7.5s linear infinite; }
+@keyframes app-edge-sweep { to { --app-edge-sweep:360deg; } }
+
 [data-liquid-film][data-reduce-transparency] {
-  --film-illustration:#1c292f !important;
-  --main-material:#172228 !important; --main-filter:none !important;
-  --inspector-material:#1c292f !important; --inspector-filter:none !important;
-  --paper-tools:#1c292f !important; --paper-filter:none !important;
+  --film-illustration:var(--app-surface-panel) !important;
+  --main-material:var(--app-surface-panel) !important; --main-filter:none !important;
+  --inspector-material:var(--app-surface-panel) !important; --inspector-filter:none !important;
+  --paper-tools:var(--app-surface-panel) !important; --paper-filter:none !important;
 }
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
-  [data-liquid-film] { --main-material:#172228 !important; --inspector-material:#1c292f !important; --film-illustration:#1c292f !important; --paper-tools:#1c292f !important; }
+  [data-liquid-film] { --main-material:var(--app-surface-panel) !important; --inspector-material:var(--app-surface-panel) !important; --film-illustration:var(--app-surface-panel) !important; --paper-tools:var(--app-surface-panel) !important; }
 }
 @media (prefers-reduced-transparency:reduce), (prefers-contrast:more), (forced-colors:active) {
   [data-liquid-film] {
-    --film-illustration:#1c292f !important;
-    --main-material:#172228 !important; --main-filter:none !important;
-    --inspector-material:#1c292f !important; --inspector-filter:none !important;
-    --paper-tools:#1c292f !important; --paper-filter:none !important;
+    --film-illustration:var(--app-surface-panel) !important;
+    --main-material:var(--app-surface-panel) !important; --main-filter:none !important;
+    --inspector-material:var(--app-surface-panel) !important; --inspector-filter:none !important;
+    --paper-tools:var(--app-surface-panel) !important; --paper-filter:none !important;
   }
 }
 @media (prefers-reduced-motion:reduce) {
-  [data-liquid-film] :is([data-film-instrument], [data-wall-grip], [data-testid="workspace-large-region"], [data-testid="workspace-chat-resize-handle"], .film-preset) { transition:none !important; }
+  [data-liquid-film] :is([data-film-instrument], [data-wall-grip], [data-testid="workspace-large-region"], [data-testid="workspace-chat-resize-handle"]) { transition:none !important; }
+  [data-film-edge]::after { display:none !important; animation:none !important; }
 }

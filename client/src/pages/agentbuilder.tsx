@@ -150,13 +150,13 @@ void loadCardEditor();
 // No external deps. Persists per-project to localStorage. Includes mini force-graph.
 
 const C = {
-  primary: '#4FA2AD', // teal
-  bg: '#1F1F1F',
-  panel: '#2B2B2B',
-  border: '#3A3A3A',
-  text: '#FFFFFF',
-  neutral: '#E0DED5',
-  accent: '#8358A4',
+  primary: 'var(--app-accent-primary, #4FA2AD)',
+  bg: 'var(--app-surface-base, #10181d)',
+  panel: 'var(--app-surface-panel, #151f26)',
+  border: 'var(--app-edge, rgb(221 167 125 / .48))',
+  text: 'var(--app-text, #F5F7FA)',
+  neutral: 'var(--app-text-muted, #A7B0BA)',
+  accent: 'var(--app-accent-secondary, #DDA77D)',
   warn: '#D98458',
 };
 
@@ -1805,6 +1805,9 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
       onOpenNavigationDrawer={() => setOpenDrawer('navigation')}
     />
   );
+  // Existing Hermes runtime state drives the ambient film highlight. No timer,
+  // watcher or synthetic state is needed: removing activity removes the CSS animation.
+  const agentsRunning = mainChat.busy || builderActivity.active > 0 || canvasActivity.cards.length > 0;
 
   const [visitedHome,setVisitedHome]=useState('');
   useEffect(()=>{
@@ -1819,6 +1822,7 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
       codeForestSurface={workspaceView === 'codeforest' && canvasProjectId
         ? <Suspense fallback={null}><CodeForestSurface projectId={canvasProjectId} onDraft={stageBuilderContext}
           liveWork={builderActivity} sessionId={builderTerminal?.sessionId||null}
+          agentActivity={agentsRunning ? 'running' : 'idle'}
           sourceRevision={knowledgeGraphs.codeRevision} repositoryRoot={codeForestWorkspaceRoot}
           onRepositoryChange={changeCodeForestRepository}/></Suspense> : null}
       knowledgeSurface={
@@ -1987,8 +1991,9 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
         onEntityFocus={handleCanonicalEntityFocus} showGraph={() => setWorkspaceView('knowledge')}>
       <WorkspaceFilm
         projectId={builderProjects.some(project => project.id === activeProject) ? activeProject : ''}
+        activity={agentsRunning ? 'running' : 'idle'}
         className={`${embedded ? 'h-full' : 'h-screen'} w-full flex overflow-hidden`}
-        style={{ background: C.bg, color: C.text }}
+        style={{ background: 'var(--app-workspace-background, var(--app-surface-base))', color: C.text }}
       >
         <AgentBuilderWorkspace
           rail={workspaceRail}

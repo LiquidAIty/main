@@ -1,6 +1,6 @@
 /**
  * Entity: Projects
- * Relationship: Presents appearance and owned Projects, sends the chosen starter team and selects the new Project only after server readback.
+ * Relationship: Presents owned Projects, sends the chosen starter team and selects the new Project only after server readback.
  * Entity: Authentication
  * Relationship: This file exposes the authenticated user's sign-out action from the Project drawer and returns the browser to login after the session closes.
  */
@@ -9,7 +9,6 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 
 import BuilderDrawer from '../../../components/builder/BuilderDrawer';
-import { LiquidFilmSettings } from '../../../components/graph/LiquidFilmSettings';
 import { applicationFetch } from '../../../lib/applicationApi';
 import { signOutOfWorkspace } from '../../../lib/workspaceSession';
 import { safeText } from '../deck/deckPrimitives';
@@ -177,7 +176,6 @@ export default function AgentBuilderProjectDrawer({
   return (
     <BuilderDrawer title="Projects" onClose={onClose} colors={colors}>
       <div data-testid="navigation-drawer" className="space-y-3">
-        <LiquidFilmSettings />
         <div
           data-testid="drawer-projects-section"
           className="text-xs uppercase mb-2 flex items-center justify-between"

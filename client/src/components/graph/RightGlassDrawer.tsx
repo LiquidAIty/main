@@ -285,7 +285,8 @@ export default function RightGlassDrawer({
           caption={collapsedLabel === null ? null : collapsedLabel ?? title}
           onToggle={onOpen} onPull={setPull} pull={Math.max(-width,pull)} zIndex={zIndex}/>
       ) : null}
-      <aside ref={panelRef} data-film-instrument="" aria-label={title || openAriaLabel || 'Drawer'}
+      <aside ref={panelRef} data-film-instrument="" data-material="inspector" data-film-edge="inspector"
+        aria-label={title || openAriaLabel || 'Drawer'}
         aria-hidden={!isOpen} inert={!isOpen} data-testid={dataTestId} data-open={isOpen} data-layout="floating"
         onPointerMove={e=>track(e,false)} onPointerUp={e=>track(e,true)}
         onPointerCancel={e=>cancelDrag(e.pointerId)} onLostPointerCapture={e=>cancelDrag(e.pointerId)}

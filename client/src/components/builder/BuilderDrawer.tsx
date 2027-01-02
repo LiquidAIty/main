@@ -48,6 +48,8 @@ export default function BuilderDrawer({
         role="dialog"
         aria-modal="true"
         aria-label={title}
+        data-material="inspector"
+        data-film-edge="inspector"
         className="absolute top-0 left-0 h-full min-h-0 flex flex-col"
         style={{
           ...graphInspectorPanelStyle({
