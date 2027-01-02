@@ -2,7 +2,7 @@
 // Relationship: Mounts the shared CodeForest workspace beside the existing Project conversation.
 import {useEffect,useRef,useState} from 'react';
 import {useLiquidFilmAppearance, type AgentActivity} from '../../../components/graph/LiquidFilmSettings';
-import type {Film, Theme} from '../../../components/graph/liquidFilm';
+import type {Film, MoonObservation, Theme} from '../../../components/graph/liquidFilm';
 import type {BuilderActivity} from './useCodeForestActivity';
 
 type Props={projectId:string;onDraft:(text:string)=>void;liveWork:BuilderActivity;sessionId:string|null;sourceRevision:number;
@@ -13,6 +13,7 @@ type MountOptions={
   apiBase:string;
   film?:Film;filmSaved?:boolean;filmTemporary?:boolean;onFilmChange?:(value:Film|null)=>void;
   theme?:Theme;themeSaved?:boolean;themeTemporary?:boolean;onThemeChange?:(value:Theme|null)=>void;
+  observation?:MoonObservation|null;
   agentActivity:AgentActivity;
   shareContext:(text:string)=>Promise<void>;
   draftPrompt:(text:string)=>Promise<void>;
@@ -39,7 +40,8 @@ export default function CodeForestSurface({projectId,onDraft,liveWork,sessionId,
   const stage=async(text:string)=>{onDraft(text);};
   options.current={repositoryId:repositoryRoot,apiBase,
     film:appearance?.film,filmSaved:appearance?.saved,filmTemporary:appearance?.temporary,onFilmChange:appearance?.update,
-    theme:appearance?.theme,themeSaved:appearance?.themeSaved,themeTemporary:appearance?.themeTemporary,onThemeChange:appearance?.updateTheme,
+    theme:appearance?.resolvedTheme ?? appearance?.theme,themeSaved:appearance?.themeSaved,themeTemporary:appearance?.themeTemporary,onThemeChange:appearance?.updateTheme,
+    observation:appearance?.observation ?? null,
     agentActivity,
     shareContext:stage,draftPrompt:stage,
     liveWork,sessionId:sessionId||undefined,sessionTitle:'Builder',hostRevision:sourceRevision,
@@ -61,7 +63,7 @@ export default function CodeForestSurface({projectId,onDraft,liveWork,sessionId,
     }
   },[sourceRevision]);
   useEffect(()=>{if(options.current)mounted.current?.update(options.current);},[
-    appearance?.film,appearance?.theme,appearance?.saved,appearance?.temporary,appearance?.themeSaved,
+    appearance?.film,appearance?.theme,appearance?.resolvedTheme,appearance?.saved,appearance?.temporary,appearance?.themeSaved,appearance?.observation,
     appearance?.themeTemporary,appearance?.update,appearance?.updateTheme,agentActivity,onDraft,liveWork,
     sessionId,sourceRevision,repositoryRoot,
   ]);

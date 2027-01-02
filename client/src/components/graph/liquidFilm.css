@@ -136,6 +136,48 @@
 [data-agent-activity="running"][data-film-edge]::after { display:block; animation:app-edge-sweep 7.5s linear infinite; }
 @keyframes app-edge-sweep { to { --app-edge-sweep:360deg; } }
 
+/* Experimental Optical Film: a lower-opacity compositor-friendly profile.
+   It is a rendering variant of the same clock, palette and data surfaces. */
+[data-optical="on"][data-film-edge="application"] {
+  box-shadow:inset 0 0 100px rgb(0 0 0 / .12), inset 0 0 28px var(--app-illumination-soft);
+}
+[data-optical="on"] [data-film-edge]::before { padding:2px; opacity:.85; }
+[data-optical="on"] .graph-paper-background::after { backdrop-filter:none; filter:saturate(118%) brightness(var(--app-optical-brightness, 1)); }
+[data-optical="on"] [data-material="card"] { opacity:.82; }
+[data-optical="on"] [data-material="navigation"],
+[data-optical="on"] [data-film-instrument] { backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }
+[data-optical="on"] [data-film-instrument] :is(.graph-layer-controls, .graph-know, .graph-note) { background-color:rgb(7 16 22 / .32); }
+[data-optical="on"] .graph-paper-background::after { background:linear-gradient(125deg,var(--film-graph-glint),transparent 22%,transparent 79%,var(--film-graph-glint)),var(--film-graph-fill); }
+
+@property --app-clock-x { syntax:"<percentage>"; inherits:false; initial-value:50%; }
+@property --app-clock-y { syntax:"<percentage>"; inherits:false; initial-value:0%; }
+.film-perimeter {
+  position:absolute; inset:0; z-index:58; box-sizing:border-box; padding:18px; border-radius:inherit;
+  pointer-events:none; opacity:var(--app-perimeter-opacity, .32);
+  background:
+    radial-gradient(circle at var(--app-clock-x, 50%) var(--app-clock-y, 0%), var(--app-illumination, rgb(182 201 244 / .7)) 0, transparent min(14vw, 150px)),
+    radial-gradient(circle at var(--app-clock-x, 50%) var(--app-clock-y, 0%), var(--app-illumination-soft, rgb(182 201 244 / .18)) 0, transparent min(32vw, 360px));
+  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite:exclude;
+  transition:--app-clock-x var(--app-clock-duration, 120000ms) linear, --app-clock-y var(--app-clock-duration, 120000ms) linear;
+}
+.film-frost {
+  position:absolute; inset:0; z-index:57; box-sizing:border-box; padding:22px; border-radius:inherit; pointer-events:none;
+  opacity:var(--app-frost-opacity, .04);
+  background-image:
+    radial-gradient(circle, rgb(255 255 255 / .75) 0 1px, transparent 1.4px),
+    radial-gradient(circle, var(--app-frost-color) 0 1.2px, transparent 1.7px),
+    radial-gradient(circle, var(--app-illumination-soft) 0 1.8px, transparent 2.4px);
+  background-position:0 0, 11px 17px, 23px 7px;
+  background-size:37px 41px, 53px 59px, 71px 67px;
+  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite:exclude;
+}
+
 [data-liquid-film][data-reduce-transparency] {
   --film-illustration:var(--app-surface-panel) !important;
   --main-material:var(--app-surface-panel) !important; --main-filter:none !important;
@@ -152,8 +194,10 @@
     --inspector-material:var(--app-surface-panel) !important; --inspector-filter:none !important;
     --paper-tools:var(--app-surface-panel) !important; --paper-filter:none !important;
   }
+  .film-perimeter, .film-frost { display:none !important; }
 }
 @media (prefers-reduced-motion:reduce) {
+  .film-perimeter { transition:none !important; }
   [data-liquid-film] :is([data-film-instrument], [data-wall-grip], [data-testid="workspace-large-region"], [data-testid="workspace-chat-resize-handle"]) { transition:none !important; }
   [data-film-edge]::after { display:none !important; animation:none !important; }
 }

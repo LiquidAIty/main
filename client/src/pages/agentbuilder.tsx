@@ -83,6 +83,7 @@ import useAgentBuilderDeckLoad from '../features/agentbuilder/state/useAgentBuil
 import useAgentBuilderProject from '../features/agentbuilder/state/useAgentBuilderProject';
 import AgentBuilderProjectDrawer from '../features/agentbuilder/project/AgentBuilderProjectDrawer';
 import { WorkspaceFilm } from '../components/graph/LiquidFilmSettings';
+import type { MoonObservation } from '../components/graph/lunarBioluminescence';
 import useAgentBuilderSelection from '../features/agentbuilder/state/useAgentBuilderSelection';
 import useAgentBuilderKnowledgeGraphs from '../features/agentbuilder/state/useAgentBuilderKnowledgeGraphs';
 import TradingUI from './tradingui';
@@ -464,6 +465,10 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
     [deck.nodes],
   );
   const [builderTerminal,setBuilderTerminal]=useState<BuilderTerminalConnection|null>(null);
+  const [moonObservation, setMoonObservation] = useState<MoonObservation | null>(null);
+  const onMooncyclerFrame = useCallback((observation: MoonObservation) => {
+    setMoonObservation(observation);
+  }, []);
   const builderProfile=hermesBound&&builderCard?.runtime.kind==='hermes'?builderCard.runtime.profile:'';
   const {liveWork:builderActivity,nativeGoal:builderGoal}=useCodeForestActivity(builderProfile,builderTerminal);
   const builderCodingActive=builderActivity.active>0||builderGoal?.goal.phase==='active';
@@ -1789,7 +1794,7 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
       agentsRunning={canvasActivity.cards.length > 0}
       codeForestRunning={builderActivity.available && builderActivity.commands.some(command =>
         command.state === 'running' && command.name.startsWith('codeforest_'))}
-      moonOrb={<WorldcyclerOrb />}
+      moonOrb={<WorldcyclerOrb onFrame={onMooncyclerFrame} />}
       onShowWorldviewWorkspace={showWorldviewWorkspace}
       onShowCanvasWorkspace={showCanvasWorkspace}
       onShowCodeForestWorkspace={showCodeForestWorkspace}
@@ -1992,6 +1997,7 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
       <WorkspaceFilm
         projectId={builderProjects.some(project => project.id === activeProject) ? activeProject : ''}
         activity={agentsRunning ? 'running' : 'idle'}
+        observation={moonObservation}
         className={`${embedded ? 'h-full' : 'h-screen'} w-full flex overflow-hidden`}
         style={{ background: 'var(--app-workspace-background, var(--app-surface-base))', color: C.text }}
       >

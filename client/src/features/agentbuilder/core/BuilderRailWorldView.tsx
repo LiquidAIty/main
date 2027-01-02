@@ -15,6 +15,7 @@ import {
   type WorldcyclerFrame,
   type WorldcyclerReference,
 } from './WorldcyclerTiming';
+import { daylightBlend, illuminationFromPhase, type MoonObservation } from '../../../components/graph/lunarBioluminescence';
 
 const GLOBE_PIXELS = 112;
 const GLOBE_RADIUS = GLOBE_PIXELS / 2 - .4;
@@ -184,7 +185,9 @@ function paintWorldcycler(
   context.putImageData(pixels, 0, 0);
 }
 
-export function WorldcyclerOrb({ size = 28 }: { size?: number } = {}) {
+export function WorldcyclerOrb({ size = 28, onFrame }: {
+  size?: number; onFrame?: (observation: MoonObservation) => void;
+} = {}) {
   const canvas = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -228,6 +231,18 @@ export function WorldcyclerOrb({ size = 28 }: { size?: number } = {}) {
         // An offset-only or unknown zone has no geographic reference for a solar transition.
         const frame: WorldcyclerFrame = reference ? worldcyclerFrameAt(now, events, motion?.matches ?? false)
           : { day: false, phase01: phaseWithoutLocation, nextAt: now + CLOCK_CHECK_MS };
+        const lunarPhase = worldViewMoonPhase(new Date(now));
+        const dateForClock = new Date(now);
+        const dayProgress = (dateForClock.getHours() * 3600 + dateForClock.getMinutes() * 60
+          + dateForClock.getSeconds() + dateForClock.getMilliseconds() / 1000) / 86400;
+        onFrame?.({
+          phase: lunarPhase,
+          illumination: illuminationFromPhase(lunarPhase),
+          daylight: daylightBlend(frame),
+          dayProgress,
+          now,
+          nextAt: Math.min(frame.nextAt, now + CLOCK_CHECK_MS),
+        });
         const key = [frame.phase01, frame.day, frame.eclipse?.sunrise, frame.eclipse?.progress].join('|');
         const clockMinute = Math.floor(now / 60_000);
         if (clockMinute !== lastClockMinute) {
@@ -269,7 +284,7 @@ export function WorldcyclerOrb({ size = 28 }: { size?: number } = {}) {
       disposed = true;
       stop?.();
     };
-  }, []);
+  }, [onFrame]);
 
   return <canvas ref={canvas} width={GLOBE_PIXELS} height={GLOBE_PIXELS} role="img"
     aria-label="WorldView" style={{ width: size, height: size, display: 'block' }} />;
